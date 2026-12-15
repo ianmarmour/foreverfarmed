@@ -80,7 +80,18 @@ ATT's own parser does for its Forever build (`.contrib/src/Parser/Program.cs`), 
 How they combine: a mob's table is every item any source lists for it that still exists in Forever's client. A
 rate is Forever's measured rate, pulled toward the 1.12 rate while there are too few corpses to tell (the 1.12 rate
 weighs as much as the corpses it would take to see 3 drops), so common items follow Forever's counts after a few
-dozen corpses and rare world drops aren't written off early.
+dozen corpses and rare world drops aren't written off early. When Forever's counts rule the 1.12 rate out (say 23
+Pitchforks from 189 Hillsbrad Farmers against 1.12's 0.16%), the 1.12 rate only weighs 10 corpses.
+
+To check the result against its sources:
+
+```bash
+npm run audit -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
+```
+
+It lists every rate on a mob with 30+ recorded corpses that the Forever counts rule out, items players saw drop
+that a table leaves out, recipes at 1%+ that no Forever count backs, and (given the dump) every 1.12 rate that
+doesn't match the CMaNGOS row it came from. The dump is optional.
 
 To remake `source/classic.json.gz` (only if CMaNGOS fixes its 1.12 data):
 
@@ -103,6 +114,7 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 | `src/pipeline/icons.ts` | item icons as sprite sheets: `public/data/icons/` (the artifact can't load remote images) |
 | `src/pipeline/lib/sources.ts`, `lib/att.ts` | downloading and reading the upstream sources |
 | `src/pipeline/state.ts`, `changed.ts` | keeping state between runs, and what to republish |
+| `src/pipeline/audit.ts` | checks the loot data against its sources |
 
 ## Licence
 

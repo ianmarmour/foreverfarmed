@@ -28,11 +28,12 @@ import { loadAtt } from './lib/att.ts';
 import { api, token, type LocalizedName } from './lib/blizzard.ts';
 import { CLASSIC_FILE, loadClassic, type LootTable } from './lib/classic.ts';
 import { LANGS, type Lang, Sources } from './lib/sources.ts';
-import { OUT as DATA, ROOT, STATE, logger, readJson, writeJson } from './lib/util.ts';
+import { OUT as DATA, ROOT, STATE, logger, readJson, surprise, writeJson } from './lib/util.ts';
 
 const OUT = path.join(DATA, 'loot');
 const POOL_CHUNKS = 64;
 const PRIOR = 10; // the 1.12 rate weighs at least as much as this many looted Forever corpses
+const CONFLICT = 12; // surprise() above this: about 1 in 160,000 or less that the 1.12 rate explains Forever's counts
 const force = process.argv.includes('--force');
 const log = logger('loot');
 const sig = (v: number, n = 3): number => (v === 0 ? 0 : +v.toPrecision(n));
@@ -396,8 +397,11 @@ for (const npc of npcIds) {
       // corpses to expect 3 drops (at least PRIOR corpses): a common item's rate soon follows Forever's counts, while
       // a 0.01% world drop isn't written off because a few hundred corpses didn't have one. Items with no 1.12 rate
       // for this mob (new mobs, new drops) lean on the item's usual Forever rate instead, worth 5 corpses.
-      let prior = c ? Math.min(1, c[0] / rec.lootShare) : (typicalRate.get(item) ?? 0);
-      const k = c ? (prior > 0 ? Math.max(PRIOR, Math.min(1e6, 3 / prior)) : 0) : 5;
+      // When Forever's counts rule the 1.12 rate out (Hillsbrad Farmers drop Pitchforks at 12%, not 0.16%),
+      // the 1.12 rate only weighs PRIOR corpses.
+      const prior = c ? Math.min(1, c[0] / rec.lootShare) : (typicalRate.get(item) ?? 0);
+      let k = c ? (prior > 0 ? Math.max(PRIOR, Math.min(1e6, 3 / prior)) : 0) : 5;
+      if (c && surprise(seen?.drops ?? 0, rec.opened, prior) > CONFLICT) k = Math.min(k, PRIOR);
       pct = rec.lootShare * (((seen?.drops ?? 0) + k * prior) / (rec.opened + k)) * 100;
       if (rec.opened >= 10) { flags |= 8; measuredPairs++; }
       if (c && !seen && rec.opened * prior >= 3) flags |= 16;

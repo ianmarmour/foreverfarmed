@@ -130,11 +130,13 @@ function evaluate(rows: LootRow[], refs: Map<number, LootRow[]>, mult = 1, out =
     if (g) g.push(r);
     else groups.set(r[2], [r]);
   }
-  // A few world-drop references list every item at 100% ungrouped (34010: 33 greens, one is meant to drop):
-  // when ungrouped chances add up past 200% over many items, read them as one group.
-  if (loose.length > 5 && loose.filter((r) => r[3] > 0).reduce((s, r) => s + Math.abs(r[1]), 0) > 200) {
-    groups.set('loose', loose.filter((r) => r[3] > 0).map((r): LootRow => [r[0], 0, r[2], r[3], r[4]]));
-    loose = loose.filter((r) => r[3] < 0);
+  // One world-drop reference (34010) lists 33 greens ungrouped, each at 100%, where one is meant to drop:
+  // read a table like that as one equal group. Only when every ungrouped item row is at 100%: ordinary
+  // creature tables also add up past 100% ungrouped, and their chances are independent.
+  const items = loose.filter((r) => r[3] > 0);
+  if (items.length > 5 && items.length === loose.length && items.every((r) => r[1] >= 100)) {
+    groups.set('loose', items.map((r): LootRow => [r[0], 0, r[2], r[3], r[4]]));
+    loose = [];
   }
   for (const r of loose) give(r, Math.min(Math.abs(r[1]), 100) / 100);
   for (const g of groups.values()) {

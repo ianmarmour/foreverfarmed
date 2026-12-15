@@ -67,3 +67,12 @@ export function groupBy<T, K>(list: Iterable<T>, key: (v: T) => K): Map<K, T[]> 
   }
   return m;
 }
+
+/** How surprising d drops in n corpses are at rate q: n·KL(d/n ‖ q), a Chernoff bound on -ln P. */
+export function surprise(d: number, n: number, q: number): number {
+  if (n <= 0) return 0;
+  const f = d / n;
+  q = Math.min(Math.max(q, 1e-9), 1 - 1e-9);
+  const t = (a: number, b: number): number => (a > 0 ? a * Math.log(a / b) : 0);
+  return n * (t(f, q) + t(1 - f, 1 - q));
+}
