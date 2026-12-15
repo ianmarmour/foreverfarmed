@@ -1,0 +1,115 @@
+// The data files the pipeline writes to public/data and the web app reads. One definition for both sides.
+// Types only (the browser build imports nothing at run time), so flag values are listed in comments.
+
+/** Quality letters: Poor Common Uncommon Rare Epic Legendary Artifact Heirloom. */
+export type Quality = 'P' | 'C' | 'U' | 'R' | 'E' | 'L' | 'A' | 'H';
+
+/** Ways to get an item: mob drop, skinning, herbalism, mining (ore), fishing. */
+export type SourceKind = 'm' | 's' | 'h' | 'o' | 'f';
+
+/** A mob or skinning source: [kind, chance %, units per kill, notFarm (rare/boss/raid/town...), npc id]. */
+export type MobSource = ['m' | 's', number, number, 0 | 1, number];
+/** A node or fishing source: [kind, chance %, units per gather, 0, name, zone, skill]. */
+export type NodeSource = ['h' | 'o' | 'f', number, number, 0, string, string, number];
+export type Source = MobSource | NodeSource;
+
+/** null: new in Forever with no known source yet; 'v': vendors sell it without limit; else the best sources. */
+export type Sources = null | 'v' | Source[];
+
+/**
+ * items.json: id -> [name, quality, category, icon key, vendor sell price, sources, flags, source count, required level]
+ * flags: 1 binds on pickup, 2 quest item, 4 new in Forever, 8 made by a profession
+ */
+export type ItemRow = [string, Quality, string, string | null, number, Sources, number, number, number];
+export type Items = Record<string, ItemRow>;
+
+/** Where a mob lives: w(orld) d(ungeon) r(aid) b(attleground) t(own) u(nknown). */
+export type Kind = 'w' | 'd' | 'r' | 'b' | 't' | 'u';
+
+/**
+ * A loot pool entry: [item, chance %, units per kill, flags]
+ * flags: 1 quest-only, 2 rate unknown, 4 skinning measured in Forever, 8 measured in Forever (10+ corpses),
+ *        16 in the 1.12 table but not seen in Forever, 32 rough (few corpses, nothing to compare with)
+ */
+export type PoolEntry = [number, number, number, number];
+
+/**
+ * mobs.json: [id, name, min level, max level, rank, place, kind, spawns, coin per kill, corpses looted in Forever,
+ *             flags, notable drops, pool size]
+ * flags: 1 faction NPC, 2 event only, 4 new in Forever, 8 skinnable, 16 coin measured in Forever, 32 skull level
+ */
+export type MobRow = [number, string, number, number, number, string, Kind, number, number, number, number, PoolEntry[], number];
+
+/** pool/<n>.json: every mob's full loot (l) and skinning (s) tables; a mob is in chunk id % pools. */
+export type PoolChunk = Record<string, { l: PoolEntry[]; s: PoolEntry[] }>;
+
+/** names/<lang>.json: item and mob names in that language (only where they differ from English). */
+export interface Names {
+  i: Record<string, string>;
+  n: Record<string, string>;
+}
+
+export interface Category {
+  key: string;
+  label: string;
+  farm: boolean;
+}
+
+export interface Version {
+  hash: string;
+  build: string;
+  builtAt: number;
+  pools: number;
+  forever: { kills: number; mobs: number; submissions: number; recordedUntil: string };
+  sources: { title: string; repo: string; licence?: string; rev?: string }[];
+}
+
+export type Faction = 'alliance' | 'horde' | 'neutral';
+
+export interface House {
+  key: string;
+  region: string;
+  id: number;
+  faction: Faction;
+  group: string;
+  ruleset: string;
+  ts: number;
+  items: number;
+}
+
+/** meta.json: the auction houses and when the data was made. */
+export interface Meta {
+  generated: number;
+  houses: House[];
+  categories: Category[];
+  loot: { build: string; hash: string; kills: number };
+}
+
+/** A row of a house file: [item, market price, cheapest, units listed, 24h change %, sold/day, gold/day, price history, listed history, last seen]. */
+export type MarketRow = [number, number | null, number | null, number, number | null, number, number, (number | null)[], number[], number | null];
+
+/** A mob's value on one house: [id, copper per 100 kills, of which from AH sales, best AH drops [item, chance %]]. */
+export type MobValue = [number, number, number, [number, number][]];
+
+/** h/<key>.json: one auction house. */
+export interface HouseFile {
+  ts: number;
+  refTs: number;
+  flowHours: number;
+  spark: number[];
+  rows: MarketRow[];
+  mobs: MobValue[];
+  loot: string;
+}
+
+/**
+ * icons.json: where each icon sits on the sprite sheets data/icons/<sheet>.webp (cols icons of size px per row).
+ * An item's icon key is its items.json icon, else items[id] here (looked up from the Blizzard API).
+ */
+export interface Icons {
+  size: number;
+  cols: number;
+  sheets: string[];
+  at: Record<string, [number, number]>;
+  items: Record<string, string>;
+}
