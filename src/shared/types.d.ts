@@ -35,10 +35,11 @@ export type PoolEntry = [number, number, number, number];
 
 /**
  * mobs.json: [id, name, min level, max level, rank, place, kind, spawns, coin per kill, corpses looted in Forever,
- *             flags, notable drops, pool size]
+ *             flags, notable drops, pool size, respawn seconds (0 unknown), how many are up at once]
+ * Respawn and up-at-once come from the 1.12 spawn tables (a rare that picks one of five spots is up 1 at a time).
  * flags: 1 faction NPC, 2 event only, 4 new in Forever, 8 skinnable, 16 coin measured in Forever, 32 skull level
  */
-export type MobRow = [number, string, number, number, number, string, Kind, number, number, number, number, PoolEntry[], number];
+export type MobRow = [number, string, number, number, number, string, Kind, number, number, number, number, PoolEntry[], number, number, number];
 
 /** pool/<n>.json: every mob's full loot (l) and skinning (s) tables; a mob is in chunk id % pools. */
 export type PoolChunk = Record<string, { l: PoolEntry[]; s: PoolEntry[] }>;

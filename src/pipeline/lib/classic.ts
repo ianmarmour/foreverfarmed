@@ -13,6 +13,10 @@ export type ClassicItem = [number, number, number, number, number, number, strin
 export interface ClassicCreature {
   gold: [number, number];
   spawns: number;
+  /** Typical respawn timer in seconds (averaged so that live * 3600 / respawn is the kills per hour all spawns allow). */
+  respawn?: number;
+  /** How many are up at once: spawn points that pick among several mobs, and pools that keep only some points alive, count in part. */
+  live?: number;
   type: number;
   rank: number;
   event?: 1;

@@ -51,11 +51,13 @@ const COLS: Col[] = [
 const MOB_COLS: Col[] = [
   { key: 'rk', label: '#', cls: 'col-rk', nosort: true },
   { key: 'name', label: 'Mob', l: true },
+  { key: 'perHour', label: 'Gold / hour' },
   { key: 'per100', label: 'Gold / 100 kills' },
   { key: 'ahShare', label: 'From AH sales', cls: 'col-ah' },
   { key: 'drops', label: 'Best drops on your auction house', l: true, cls: 'col-drops', nosort: true },
   { key: 'pool', label: 'Loot table', cls: 'col-pool' },
   { key: 'spawns', label: 'Spawns', cls: 'col-spawns' },
+  { key: 'respawn', label: 'Respawn', cls: 'col-spawns' },
 ];
 
 /** A source of an item, resolved for display. */
@@ -108,6 +110,13 @@ interface MobView {
   place: string;
   kind: Kind;
   spawns: number;
+  respawn: number;
+  live: number;
+  /** Kills an hour the spawns allow, however fast you kill. */
+  cap: number;
+  /** Kills an hour at your pace, capped by the spawns. */
+  kph: number;
+  perHour: number;
   coin: number;
   kills: number;
   flags: number;
@@ -147,6 +156,15 @@ const MOB_MENU: [string, string[]][] = [
   ['Only', ['hostile', 'newf', 'measured']],
 ];
 const AH_CUT = 0.95; // the auction house keeps 5% of each sale
+// Gold an hour = what a kill earns * kills an hour: your pace, unless the mob can't keep up. A mob allows
+// up-at-once * 3600 / respawn kills an hour in the open world. Dungeons reset (5 instances an hour);
+// raids are one clear per lockout (Zul'Gurub and Ruins of Ahn'Qiraj every 3 days, the rest weekly).
+const PACES = [30, 60, 90, 120, 180, 240, 360];
+const DEFAULT_PACE = 120;
+const RESETS_PER_HOUR = 5;
+const LOCKOUT_HOURS: Record<string, number> = { "Zul'Gurub": 72, "Ruins of Ahn'Qiraj": 72 };
+const RAID_LOCKOUT = 168;
+const ASSUMED_RESPAWN = 300; // a mob 1.12 doesn't know: the usual open-world timer
 const PAGE = 100;
 const DEFAULT_FILTERS = ['farm'];
 const DEFAULT_MOB_FILTERS = ['world', 'normal', 'hostile']; // solo farming: elites take far longer per kill
@@ -179,6 +197,7 @@ const S = {
   mfilters: new Set(DEFAULT_MOB_FILTERS),
   msort: null as Sort | null,
   mob: 0,
+  pace: DEFAULT_PACE,
   pools: new Map<number, Promise<PoolChunk>>(),
   loot: { all: false, by: 'value' as 'value' | 'chance', q: '' },
 };
@@ -205,6 +224,13 @@ function moneyText(c: number | null | undefined): string {
   return g ? `${fmtInt(g)}g ${s}s` : s ? `${s}s ${cp}c` : `${cp}c`;
 }
 const goldText = (c: number): string => (c >= 10000 ? `${fmtInt(Math.floor(c / 10000))}g` : moneyText(c));
+function durText(secs: number): string {
+  if (secs < 90) return `${Math.round(secs)} s`;
+  if (secs < 90 * 60) return `${Math.round(secs / 60)} min`;
+  if (secs < 48 * 3600) return `${+(secs / 3600).toFixed(secs < 10 * 3600 ? 1 : 0)} h`;
+  return `${Math.round(secs / 86400)} days`;
+}
+const kphText = (v: number): string => (v >= 10 ? fmtInt(v) : v >= 1 ? v.toFixed(1) : v > 0 ? String(+v.toPrecision(1)) : '0');
 function chg(v: number | null): string {
   if (v === null) return '<span class="new">new</span>';
   if (v === 0) return '<span class="flat">0.0%</span>';
@@ -350,7 +376,7 @@ function buildMobRows(): void {
   // file predates the loot tables, fall back to each mob's notable drops.
   const vals = data().loot === version().hash ? new Map(data().mobs.map((v) => [v[0], v])) : new Map<number, HouseFile['mobs'][number]>();
   S.mobRows = S.mobs.map((m): MobView => {
-    const [id, name, min, max, rank, place, kind, spawns, coin, kills, flags, notable, pool] = m;
+    const [id, name, min, max, rank, place, kind, spawns, coin, kills, flags, notable, pool, respawn = 0, live = spawns] = m;
     let per100: number, ah: number, top: [number, number][];
     const v = vals.get(id);
     if (v) [, per100, ah, top] = v;
@@ -367,8 +393,23 @@ function buildMobRows(): void {
       }
       top = t.sort((a, b) => b[0] - a[0]).slice(0, 3).map((x): [number, number] => [x[1], x[2]]);
     }
-    return { id, m, name, min, max, rank, place, kind, spawns, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top };
+    const cap = capOf(kind, place, live, respawn);
+    const kph = Math.min(S.pace, cap);
+    return { id, m, name, min, max, rank, place, kind, spawns, respawn, live, cap, kph, perHour: (per100 / 100) * kph, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top };
   });
+}
+
+/** Kills an hour a mob's spawns allow (0: nowhere to find it). */
+function capOf(kind: Kind, place: string, live: number, respawn: number): number {
+  if (!live) return 0;
+  if (kind === 'd') return live * RESETS_PER_HOUR;
+  if (kind === 'r') return live / (LOCKOUT_HOURS[place] ?? RAID_LOCKOUT);
+  return (live * 3600) / (respawn || ASSUMED_RESPAWN);
+}
+function respawnText(m: MobView): string {
+  if (m.kind === 'd') return 'resets';
+  if (m.kind === 'r') return `${durText((LOCKOUT_HOURS[m.place] ?? RAID_LOCKOUT) * 3600)} lockout`;
+  return m.respawn ? durText(m.respawn) : '';
 }
 
 async function loadHouse(key: string): Promise<void> {
@@ -435,7 +476,17 @@ function view(): Row[] {
   });
 }
 
-const mobValue = (m: MobView, key: string): number => (key === 'ahShare' ? m.ahShare : key === 'pool' ? m.pool : key === 'spawns' ? m.spawns : m.per100);
+function mobValue(m: MobView, key: string): number {
+  switch (key) {
+    case 'perHour': return m.perHour;
+    case 'ahShare': return m.ahShare;
+    case 'pool': return m.pool;
+    case 'spawns': return m.spawns;
+    case 'respawn': return m.kind === 'd' || m.kind === 'r' ? 1e9 : m.respawn || 1e8; // unknown and instances last when shortest first
+    default: return m.per100;
+  }
+}
+const MOB_SORT: Sort = ['perHour', -1];
 function mobView(): MobView[] {
   let rows = S.mobRows;
   if (S.q) {
@@ -452,8 +503,8 @@ function mobView(): MobView[] {
     const tests = ids.map((id) => MOB_FILTERS[id]!.test);
     rows = g === 'only' ? rows.filter((m) => tests.every((t) => t(m))) : rows.filter((m) => tests.some((t) => t(m)));
   }
-  const [key, dir] = S.msort ?? ['per100', -1];
-  return [...rows].sort((a, b) => (key === 'name' ? dir * mobName(a.m).localeCompare(mobName(b.m)) : dir * (mobValue(a, key) - mobValue(b, key))) || b.per100 - a.per100);
+  const [key, dir] = S.msort ?? MOB_SORT;
+  return [...rows].sort((a, b) => (key === 'name' ? dir * mobName(a.m).localeCompare(mobName(b.m)) : dir * (mobValue(a, key) - mobValue(b, key))) || b.perHour - a.perHour || b.per100 - a.per100);
 }
 
 function filterLabel(id: string): string {
@@ -561,7 +612,7 @@ function renderMore(total: number): void {
 
 function renderMobTable(): void {
   const rows = mobView();
-  const [skey, sdir] = S.msort ?? ['per100', -1];
+  const [skey, sdir] = S.msort ?? MOB_SORT;
   $('#grid thead').innerHTML = head(MOB_COLS, skey, sdir);
   const shown = rows.slice(0, S.limit);
   $('#grid tbody').innerHTML = shown.length
@@ -570,19 +621,21 @@ function renderMobTable(): void {
       return `<tr data-mob="${m.id}">
         <td class="rk col-rk">${i + 1}</td>
         <td class="item mob"><b>${esc(mobName(m.m))}</b><small>${mobLine(m)}</small>${first ? `<small class="m-top">${icon(first[0], 16)}${esc(itemName(first[0]))} ${pct(first[1])}</small>` : ''}</td>
-        <td class="gold big">${money(m.per100, true)}</td>
+        <td class="gold big">${m.cap ? money(m.perHour, true) : '<span class="flat">—</span>'}${m.cap && m.cap < S.pace ? `<small class="capped" title="Its spawns allow only ${kphText(m.cap)} kills an hour">${kphText(m.cap)} kills/h max</small>` : ''}</td>
+        <td class="gold">${money(m.per100, true)}</td>
         <td class="col-ah">${m.per100 ? `${Math.round(m.ahShare * 100)}%` : '—'}</td>
         <td class="col-drops l">${m.top.length ? `<div class="drops">${m.top.map(([id, p]) => {
           const r = itemRef(id);
           return `<span class="drop" title="${esc(itemName(id))}: ${pct(p)} drop">${icon(id, 20)}<span class="dn q-${r.q}">${esc(itemName(id))}</span><span class="dp">${pct(p)}</span></span>`;
         }).join('')}</div>` : '<span class="flat">Coin and vendor items only</span>'}</td>
         <td class="col-pool pool">${fmtInt(m.pool)}<small>items</small></td>
-        <td class="col-spawns">${m.spawns ? fmtInt(m.spawns) : '<span class="flat">—</span>'}</td>
+        <td class="col-spawns">${m.spawns ? fmtInt(m.spawns) : '<span class="flat">—</span>'}${m.spawns && m.live < m.spawns - 0.5 ? `<small>${kphText(m.live)} up at once</small>` : ''}</td>
+        <td class="col-spawns">${respawnText(m) || `<span class="flat" title="Not in the 1.12 spawn tables: counted as ${durText(ASSUMED_RESPAWN)}">?</span>`}</td>
       </tr>`;
     }).join('')
     : `<tr><td class="empty" colspan="${MOB_COLS.length}">No mob matches. Try another search or remove a filter.</td></tr>`;
   renderMore(rows.length);
-  $('#hint').innerHTML = `<b>${fmtInt(rows.length)}</b> of ${fmtInt(S.mobRows.length)} mobs${S.q ? ` matching “${esc(S.q)}” (mob, zone or a drop)` : ''}, ranked by what 100 kills earn on this auction house over their <b>full loot table</b>: each item at today's price minus the 5% AH cut, for as many as sell in a day, vendor value for the rest, plus coin. Click a mob for every item it can drop.`;
+  $('#hint').innerHTML = `<b>${fmtInt(rows.length)}</b> of ${fmtInt(S.mobRows.length)} mobs${S.q ? ` matching “${esc(S.q)}” (mob, zone or a drop)` : ''}. <b>Gold / hour</b> at <label class="pace"><select id="pace" aria-label="Your kill pace">${PACES.map((p) => `<option value="${p}" ${p === S.pace ? 'selected' : ''}>${p} kills</option>`).join('')}</select> an hour</label>, fewer when a mob's spawns can't keep up (spawns up at once × 3600 ÷ respawn; dungeons reset 5 times an hour, raids once a lockout). A kill is worth its <b>full loot table</b> on this auction house: each item at today's price minus the 5% AH cut, for as many as sell in a day, vendor value for the rest, plus coin. Click a mob for every item it can drop.`;
 }
 
 function renderTable(): void {
@@ -768,6 +821,20 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
     ${skins.length ? `<h3 class="d-h">If you skin it (per 100 skins)</h3><div class="loot">${lh}${lootRows(skins)}</div>` : ''}`;
 }
 
+function spawnNote(m: MobView): string {
+  if (!m.cap) return '<p class="d-note">Nobody has recorded where it spawns, so it has no gold an hour.</p>';
+  let supply: string;
+  if (m.kind === 'd') supply = `${kphText(m.live)} in each run, and you can enter ${RESETS_PER_HOUR} instances an hour`;
+  else if (m.kind === 'r') supply = `${kphText(m.live)} each ${durText((LOCKOUT_HOURS[m.place] ?? RAID_LOCKOUT) * 3600)} lockout`;
+  else {
+    const up = m.live < m.spawns - 0.5 ? `${fmtInt(m.spawns)} spawn points, ${kphText(m.live)} up at once` : `${fmtInt(m.live)} up at once`;
+    supply = `${up}, respawning in ${m.respawn ? `about ${durText(m.respawn)}` : `an unknown time (counted as ${durText(ASSUMED_RESPAWN)})`}`;
+  }
+  const limit = m.cap < S.pace ? `Its spawns allow only <b>${kphText(m.cap)} kills an hour</b>, under your pace of ${S.pace}` : `Its spawns allow up to ${kphText(m.cap)} kills an hour, so your pace of ${S.pace} sets the rate`;
+  return `<div class="d-price">${money(m.perHour)}<span class="d-chg flat">per hour</span></div>
+    <p class="d-note">${supply}. ${limit}: ${kphText(m.kph)} kills × ${moneyText(m.per100 / 100)} a kill. Respawn timers and spawn pools are from the 1.12 spawn tables; Forever may differ, and crowded areas respawn faster.</p>`;
+}
+
 async function openMob(id: number, push = true): Promise<void> {
   const m = S.mobRows.find((x) => x.id === id);
   if (!m) return closeItem();
@@ -780,6 +847,7 @@ async function openMob(id: number, push = true): Promise<void> {
     <div class="d-head"><div><div class="d-name">${esc(local)}${rankBadge(m.rank)}</div><div class="d-sub">${esc(m.place)} (${esc(KINDS[m.kind])}) · level ${lvlText(m.min, m.max, m.flags)} · ${m.spawns ? `${fmtInt(m.spawns)} spawns` : 'spawns unknown'}${local !== m.name ? ` · ${esc(m.name)}` : ''}</div></div></div>
     <div class="d-price">${money(m.per100)}<span class="d-chg flat">per 100 kills</span></div>
     <p class="d-note">On ${houseLabel()}, at today's prices. ${Math.round(m.ahShare * 100)}% comes from auction house sales.${m.flags & 1 ? ' Faction NPC: only the other faction can kill it.' : ''}${m.flags & 2 ? ' Only spawns during a world event.' : ''}</p>
+    ${spawnNote(m)}
     ${confidence(m)}
     <h3 class="d-h">Full loot table <span class="tools">
       <input id="loot-q" type="search" placeholder="Filter items…" value="${esc(S.loot.q)}">
@@ -839,10 +907,10 @@ function sync(): void {
   }
   save();
 }
-interface Saved { h?: string; lang?: string; f?: string[]; mf?: string[]; v?: string }
+interface Saved { h?: string; lang?: string; f?: string[]; mf?: string[]; v?: string; p?: number }
 function save(): void {
   try {
-    const s: Saved = { h: S.house?.key, lang: S.lang, f: [...S.filters], mf: [...S.mfilters], v: S.view };
+    const s: Saved = { h: S.house?.key, lang: S.lang, f: [...S.filters], mf: [...S.mfilters], v: S.view, p: S.pace };
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch { /* storage unavailable: preferences just aren't remembered */ }
 }
@@ -903,8 +971,8 @@ document.addEventListener('click', (e) => {
   if (d.sort) {
     const k = d.sort;
     if (S.view === 'mobs') {
-      const cur = S.msort ?? ['per100', -1];
-      S.msort = cur[0] === k ? [k, -cur[1]] : [k, k === 'name' ? 1 : -1];
+      const cur = S.msort ?? MOB_SORT;
+      S.msort = cur[0] === k ? [k, -cur[1]] : [k, k === 'name' || k === 'respawn' ? 1 : -1];
     } else {
       const cur = S.sort ?? defaultSort();
       S.sort = cur[0] === k ? [k, -cur[1]] : [k, k === 'name' || k === 'supply' ? 1 : -1];
@@ -915,6 +983,12 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target as HTMLSelectElement;
   if (t.id === 'ruleset') switchHouse({ ruleset: t.value });
+  if (t.id === 'pace' && PACES.includes(+t.value)) {
+    S.pace = +t.value;
+    buildMobRows();
+    renderTable();
+    save();
+  }
   if (t.id === 'lang' && isLang(t.value)) {
     S.lang = t.value;
     save();
@@ -966,6 +1040,7 @@ void (async function boot() {
   S.lang = isLang(saved.lang) ? saved.lang : isLang(guess) ? guess : 'en';
   if (Array.isArray(saved.f)) S.filters = new Set(saved.f.filter((x) => typeof x === 'string'));
   if (Array.isArray(saved.mf)) S.mfilters = new Set(saved.mf.filter((x) => x in MOB_FILTERS));
+  if (typeof saved.p === 'number' && PACES.includes(saved.p)) S.pace = saved.p;
   S.view = link?.view ?? (saved.v === 'items' ? 'items' : 'mobs');
   S.mob = link?.mob ?? 0;
   S.item = link?.item ?? 0;

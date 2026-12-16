@@ -1,6 +1,6 @@
 // Builds the loot side of the site, our own WoW Forever loot database:
 //   public/data/loot/items.json          every item: name, quality, category, icon, vendor price, where to get it
-//   public/data/loot/mobs.json           every mob: level, rank, place, spawns, coin, notable drops
+//   public/data/loot/mobs.json           every mob: level, rank, place, spawns, respawn, coin, notable drops
 //   public/data/loot/pool/<n>.json       every mob's FULL loot pool (every item it can drop), split in chunks
 //   public/data/loot/names/<lang>.json   item and mob names in each language
 //
@@ -28,7 +28,7 @@ import { loadAtt } from './lib/att.ts';
 import { api, token, type LocalizedName } from './lib/blizzard.ts';
 import { CLASSIC_FILE, loadClassic, type LootTable } from './lib/classic.ts';
 import { LANGS, type Lang, Sources } from './lib/sources.ts';
-import { OUT as DATA, ROOT, STATE, logger, readJson, surprise, writeJson } from './lib/util.ts';
+import { OUT as DATA, ROOT, STATE, logger, readJson, round, surprise, writeJson } from './lib/util.ts';
 
 const OUT = path.join(DATA, 'loot');
 const POOL_CHUNKS = 64;
@@ -453,8 +453,11 @@ for (const [npc, list] of pools) {
   const maxL = dt?.maxLevel || q?.maxLevel || minL;
   if (maxL >= 63 || (q?.maxLevel ?? 0) >= 63) flags |= 32; // skull level
   const spawns = Math.max(cl?.spawns ?? 0, countPoints(q?.spawns));
+  // Respawn timers and pools come from 1.12. When Forever has more spawn points than 1.12, the extra ones count too.
+  const respawn = cl?.respawn ?? 0;
+  const live = cl?.live ? round(cl.live * (cl.spawns > 0 ? Math.max(1, spawns / cl.spawns) : 1), 2) : spawns;
   const notable = list.filter((d) => d[1] >= 0.1 || d[3] & 1).slice(0, 60);
-  mobs.push([npc, name, minL, maxL, q?.rank ?? cl?.rank ?? 0, place, kind, spawns, Math.round(coin), rec?.opened ?? 0, flags, notable, list.length]);
+  mobs.push([npc, name, minL, maxL, q?.rank ?? cl?.rank ?? 0, place, kind, spawns, Math.round(coin), rec?.opened ?? 0, flags, notable, list.length, respawn, live]);
 }
 // Bosses summoned by a script have no spawn anywhere (Ragnaros, Sapphiron...): place them in the instance whose
 // mobs share most of their loot.

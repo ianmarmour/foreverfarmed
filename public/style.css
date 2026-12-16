@@ -136,6 +136,9 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 .drop .dp { color: var(--mute); }
 .pool { color: var(--ink2); }
 .pool small { color: var(--mute); display: block; font-size: 11px; }
+.grid td > small { display: block; color: var(--mute); font-size: 11px; font-weight: 400; }
+.grid td > small.capped { color: var(--down); }
+.pace select { background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: 5px; padding: 1px 4px; font: inherit; }
 .more { display: block; margin: 16px auto 0; padding: 9px 20px; border-radius: var(--r); border: 1px solid var(--line2); background: var(--panel); color: var(--ink2); }
 .q-poor { color: var(--q-poor); } .q-common { color: var(--q-common); } .q-uncommon { color: var(--q-uncommon); }
 .q-rare { color: var(--q-rare); } .q-epic { color: var(--q-epic); } .q-legendary { color: var(--q-legendary); } .q-artifact { color: var(--q-artifact); }

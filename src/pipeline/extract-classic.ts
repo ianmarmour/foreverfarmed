@@ -13,7 +13,7 @@ type Value = string | number | null;
 type Row = Record<string, Value>;
 
 const WANT = new Set([
-  'item_template', 'creature', 'creature_template', 'game_event_creature', 'gameobject', 'gameobject_template',
+  'item_template', 'creature', 'creature_template', 'creature_spawn_entry', 'pool_creature', 'pool_creature_template', 'pool_template', 'spawn_group', 'spawn_group_spawn', 'game_event_creature', 'gameobject', 'gameobject_template',
   'spell_template', 'npc_vendor', 'npc_vendor_template', 'creature_loot_template', 'skinning_loot_template',
   'gameobject_loot_template', 'fishing_loot_template', 'reference_loot_template',
 ]);
@@ -173,6 +173,50 @@ function countBy(rows: Row[] = [], key: string): Map<number, number> {
   return m;
 }
 
+/**
+ * creature -> [typical respawn seconds, how many are up at once]. A spawn point either holds one creature or (id 0)
+ * picks one of several (creature_spawn_entry); a pool or spawn group with a limit keeps only some of its points alive
+ * (one rare among its five spots). Respawn is averaged by kill rate: up-at-once * 3600 / respawn = kills an hour.
+ */
+function respawnOf(rows: (name: string) => Row[]): Map<number, [number, number]> {
+  const entries = new Map<number, number[]>();
+  for (const r of rows('creature_spawn_entry')) entries.set(num(r.guid), [...(entries.get(num(r.guid)) ?? []), num(r.entry)]);
+  const alive = new Map<number, number>(); // spawn point -> share of the time it's up
+  const limit = (guid: number, share: number): void => { alive.set(guid, Math.min(alive.get(guid) ?? 1, share)); };
+  const groupMax = new Map(rows('spawn_group').filter((r) => num(r.Type) === 0).map((r) => [num(r.Id), num(r.MaxCount)]));
+  const groupSize = countBy(rows('spawn_group_spawn'), 'Id');
+  for (const r of rows('spawn_group_spawn')) {
+    const max = groupMax.get(num(r.Id)) ?? 0;
+    if (max > 0) limit(num(r.Guid), max / (groupSize.get(num(r.Id)) ?? 1));
+  }
+  // A pool lists spawn points (pool_creature) or every spawn of a creature (pool_creature_template).
+  const poolMax = new Map(rows('pool_template').map((r) => [num(r.entry), num(r.max_limit)]));
+  const guidsOf = new Map<number, number[]>();
+  for (const r of rows('creature')) guidsOf.set(num(r.id), [...(guidsOf.get(num(r.id)) ?? []), num(r.guid)]);
+  const members = new Map<number, number[]>();
+  const add = (pool: number, guids: number[]): void => { members.set(pool, [...(members.get(pool) ?? []), ...guids]); };
+  for (const r of rows('pool_creature')) add(num(r.pool_entry), [num(r.guid)]);
+  for (const r of rows('pool_creature_template')) add(num(r.pool_entry), guidsOf.get(num(r.id)) ?? []);
+  for (const [pool, guids] of members) {
+    const max = poolMax.get(pool) ?? 0;
+    if (max > 0 && guids.length) for (const guid of guids) limit(guid, max / guids.length);
+  }
+  const sum = new Map<number, [number, number]>(); // creature -> [up at once, kills an hour]
+  for (const r of rows('creature')) {
+    const guid = num(r.guid);
+    const ids = num(r.id) ? [num(r.id)] : (entries.get(guid) ?? []);
+    const secs = Math.max(1, (num(r.spawntimesecsmin) + Math.max(num(r.spawntimesecsmax), num(r.spawntimesecsmin))) / 2);
+    const share = (alive.get(guid) ?? 1) / Math.max(1, ids.length);
+    for (const id of ids) {
+      const s = sum.get(id) ?? [0, 0];
+      s[0] += share;
+      s[1] += (share * 3600) / secs;
+      sum.set(id, s);
+    }
+  }
+  return new Map([...sum].filter(([, [live, rate]]) => live > 0 && rate > 0).map(([id, [live, rate]]) => [id, [Math.round((live * 3600) / rate), round(live, 2)]]));
+}
+
 async function main(): Promise<void> {
   const file = process.argv[2];
   if (!file) throw new Error('usage: npm run classic -- <path to ClassicDB_*.sql.gz>');
@@ -196,6 +240,8 @@ async function main(): Promise<void> {
     perMap.set(id, maps);
   }
 
+  const respawn = respawnOf(rows);
+
   const creatureLoot = evaluateAll(lootRows(rows('creature_loot_template')), refs);
   const skinLoot = evaluateAll(lootRows(rows('skinning_loot_template')), refs);
   const creatures: Classic['creatures'] = {};
@@ -203,6 +249,8 @@ async function main(): Promise<void> {
     const e = num(r.Entry);
     const c: ClassicCreature = { gold: [num(r.MinLootGold), num(r.MaxLootGold)], spawns: spawns.get(e) ?? 0, type: num(r.CreatureType), rank: num(r.Rank) };
     if (allEvent.get(e)) c.event = 1;
+    const rs = respawn.get(e);
+    if (rs) [c.respawn, c.live] = rs;
     const loot = creatureLoot.get(num(r.LootId));
     if (loot) c.loot = loot;
     const skin = skinLoot.get(num(r.SkinningLootId));

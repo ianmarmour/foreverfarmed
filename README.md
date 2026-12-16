@@ -14,6 +14,10 @@ can share), plus:
 - **Our own Forever loot database**, rebuilt automatically from maintained sources (see below). Drop chances
   follow what players actually loot **in Forever**, and fall back on the 1.12 rate only until enough corpses are
   recorded to tell. Each mob shows how many Forever corpses its rates rest on.
+- **Gold per hour**: mobs are ranked by what a kill earns times the kills you manage in an hour (a pace you
+  pick, 120 to start), capped by what the mob's spawns allow: spawns up at once × 3600 ÷ respawn time. A mob
+  with 2 spawns can't feed you like one with 40. A rare that picks one of five spots counts once. Dungeons allow
+  5 instances an hour, raids one clear per lockout. Spawn counts, respawn times and "up at once" are columns too.
 - Every source of every item (mobs, skinning, herb and mining nodes, fishing), with links between items and mobs.
 
 Everything is TypeScript: a static page (no framework, no server code) and a few Node scripts that build its data.
@@ -71,7 +75,7 @@ Each source is downloaded by the build itself; nothing is copied by hand, and ev
 | [QuestieDB](https://github.com/Questie/QuestieDB) Forever data (GPL-3.0) | NPC levels, rank, spawns, faction; which NPCs and objects drop each item; NPC names in every language | on every commit |
 | [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) Forever database (MIT) | Forever-only mobs, their drop lists and where they are (dungeons included); items never put in the game | on every commit |
 | Blizzard Battle.net API | names of new Forever mobs and items, icons the client tables lack | as they appear |
-| `source/classic.json.gz`, made once by `src/pipeline/extract-classic.ts` from [CMaNGOS classic-db](https://github.com/cmangos/classic-db) (GPL-3.0) | the full 1.12 loot table of every mob (world drops included), stack sizes, node and fishing rates | static |
+| `source/classic.json.gz`, made once by `src/pipeline/extract-classic.ts` from [CMaNGOS classic-db](https://github.com/cmangos/classic-db) (GPL-3.0) | the full 1.12 loot table of every mob (world drops included), stack sizes, node and fishing rates; respawn timers and spawn pools (`creature`, `creature_spawn_entry`, `pool_*`, `spawn_group*`) | static |
 
 AllTheThings' files are read as text, none of their code runs. Its `-- #if` build directives are applied the way
 ATT's own parser does for its Forever build (`.contrib/src/Parser/Program.cs`), with the tags and patch from its
