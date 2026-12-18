@@ -126,6 +126,8 @@ interface MobView {
   ah: number;
   ahShare: number;
   top: [number, number][];
+  /** What skinning every corpse adds per 100 kills (counted in per100 while the Count skins filter is on). */
+  skin100: number;
 }
 
 // Filters: inside a group any may match; across groups all must. 'only' filters each must hold.
@@ -148,12 +150,16 @@ const MOB_FILTERS: Record<string, { label: string; group: string; test: (m: MobV
   hostile: { label: 'No guards or event spawns', group: 'only', test: (m) => !(m.flags & 3) },
   newf: { label: 'New in Forever', group: 'only', test: (m) => !!(m.flags & 4) },
   measured: { label: 'Rates measured in Forever', group: 'only', test: (m) => m.kills >= 20 },
+  // Not a filter: it adds each skinnable mob's skins to its gold, so every mob stays listed.
+  skin: { label: 'Count skins in the gold', group: 'skin', test: () => true },
+  skinnable: { label: 'Skinnable only', group: 'only', test: (m) => !!(m.flags & 8) },
 };
 const MOB_MENU: [string, string[]][] = [
   ['Where', ['world', 'dungeon', 'raid', 'bg', 'town', 'unknown']],
   ['Mob', ['normal', 'elite', 'rare', 'boss']],
   ['Mob level', ['lv55', 'lv45', 'lv35', 'lv25', 'lv1']],
   ['Only', ['hostile', 'newf', 'measured']],
+  ['Skinning', ['skin', 'skinnable']],
 ];
 const AH_CUT = 0.95; // the auction house keeps 5% of each sale
 // Gold an hour = what a kill earns * kills an hour: your pace, unless the mob can't keep up. A mob allows
@@ -198,6 +204,7 @@ const S = {
   msort: null as Sort | null,
   mob: 0,
   pace: DEFAULT_PACE,
+  builtSkin: false,
   pools: new Map<number, Promise<PoolChunk>>(),
   loot: { all: false, by: 'value' as 'value' | 'chance', q: '' },
 };
@@ -375,12 +382,22 @@ function buildMobRows(): void {
   // Gold per 100 kills over each mob's FULL loot table is worked out with the hourly data (data/h/*.json); if that
   // file predates the loot tables, fall back to each mob's notable drops.
   const vals = data().loot === version().hash ? new Map(data().mobs.map((v) => [v[0], v])) : new Map<number, HouseFile['mobs'][number]>();
+  const skinOn = (S.builtSkin = S.mfilters.has('skin'));
   S.mobRows = S.mobs.map((m): MobView => {
     const [id, name, min, max, rank, place, kind, spawns, coin, kills, flags, notable, pool, respawn = 0, live = spawns] = m;
-    let per100: number, ah: number, top: [number, number][];
+    let per100: number, ah: number, top: [number, number][], skin100 = 0;
     const v = vals.get(id);
-    if (v) [, per100, ah, top] = v;
-    else {
+    if (v) {
+      [, per100, ah, top] = v;
+      if (v.length === 7) {
+        skin100 = v[4];
+        if (skinOn) {
+          per100 += v[4];
+          ah += v[5];
+          top = v[6];
+        }
+      }
+    } else {
       per100 = coin * 100;
       ah = 0;
       const t: [number, number, number][] = [];
@@ -395,7 +412,7 @@ function buildMobRows(): void {
     }
     const cap = capOf(kind, place, live, respawn);
     const kph = Math.min(S.pace, cap);
-    return { id, m, name, min, max, rank, place, kind, spawns, respawn, live, cap, kph, perHour: (per100 / 100) * kph, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top };
+    return { id, m, name, min, max, rank, place, kind, spawns, respawn, live, cap, kph, perHour: (per100 / 100) * kph, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top, skin100 };
   });
 }
 
@@ -488,6 +505,7 @@ function mobValue(m: MobView, key: string): number {
 }
 const MOB_SORT: Sort = ['perHour', -1];
 function mobView(): MobView[] {
+  if (S.builtSkin !== S.mfilters.has('skin')) buildMobRows();
   let rows = S.mobRows;
   if (S.q) {
     const q = norm(S.q);
@@ -635,7 +653,7 @@ function renderMobTable(): void {
     }).join('')
     : `<tr><td class="empty" colspan="${MOB_COLS.length}">No mob matches. Try another search or remove a filter.</td></tr>`;
   renderMore(rows.length);
-  $('#hint').innerHTML = `<b>${fmtInt(rows.length)}</b> of ${fmtInt(S.mobRows.length)} mobs${S.q ? ` matching “${esc(S.q)}” (mob, zone or a drop)` : ''}. <b>Gold / hour</b> at <label class="pace"><select id="pace" aria-label="Your kill pace">${PACES.map((p) => `<option value="${p}" ${p === S.pace ? 'selected' : ''}>${p} kills</option>`).join('')}</select> an hour</label>, fewer when a mob's spawns can't keep up (spawns up at once × 3600 ÷ respawn; dungeons reset 5 times an hour, raids once a lockout). A kill is worth its <b>full loot table</b> on this auction house: each item at today's price minus the 5% AH cut, for as many as sell in a day, vendor value for the rest, plus coin. Click a mob for every item it can drop.`;
+  $('#hint').innerHTML = `<b>${fmtInt(rows.length)}</b> of ${fmtInt(S.mobRows.length)} mobs${S.q ? ` matching “${esc(S.q)}” (mob, zone or a drop)` : ''}. <b>Gold / hour</b> at <label class="pace"><select id="pace" aria-label="Your kill pace">${PACES.map((p) => `<option value="${p}" ${p === S.pace ? 'selected' : ''}>${p} kills</option>`).join('')}</select> an hour</label>, fewer when a mob's spawns can't keep up (spawns up at once × 3600 ÷ respawn; dungeons reset 5 times an hour, raids once a lockout). A kill is worth its <b>full loot table</b> on this auction house: each item at today's price minus the 5% AH cut, for as many as sell in a day, vendor value for the rest, plus coin${S.builtSkin ? ', <b>plus the skins</b> of every skinnable corpse' : ''}. Click a mob for every item it can drop.${S.builtSkin ? '' : ' Skinners: turn on <b>Count skins in the gold</b> under Filters.'}`;
 }
 
 function renderTable(): void {
@@ -818,7 +836,9 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
       <div class="lr total"><span class="li">Total per 100 kills${q ? ' (matching items)' : ''}</span><span></span><span></span><span></span><span class="gold">${money(itemsValue + (q ? 0 : m.coin * 100))}</span></div>
     </div>
     <p class="d-note">${fmtInt(total)} items in this mob's loot table. Drop chance is per kill; "Per 100" is how many you'd loot in 100 kills. Quest items only drop while you're on the quest. Units beyond what sells in a day are counted at vendor price.</p>
-    ${skins.length ? `<h3 class="d-h">If you skin it (per 100 skins)</h3><div class="loot">${lh}${lootRows(skins)}</div>` : ''}`;
+    ${skins.length ? `<h3 class="d-h">If you skin it (per 100 skins)</h3><div class="loot">${lh}${lootRows(skins)}
+      <div class="lr total"><span class="li">Skinning adds per 100 kills</span><span></span><span></span><span></span><span class="gold">${money(m.skin100)}</span></div></div>
+      <p class="d-note">${S.builtSkin ? 'Counted in this mob\'s gold above (Count skins in the gold is on).' : 'Not counted in the gold above: turn on <b>Count skins in the gold</b> under Filters to add it.'} A skin that also drops shares one day's sales with the drop.</p>` : ''}`;
 }
 
 function spawnNote(m: MobView): string {
@@ -845,7 +865,7 @@ async function openMob(id: number, push = true): Promise<void> {
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
     <div class="d-head"><div><div class="d-name">${esc(local)}${rankBadge(m.rank)}</div><div class="d-sub">${esc(m.place)} (${esc(KINDS[m.kind])}) · level ${lvlText(m.min, m.max, m.flags)} · ${m.spawns ? `${fmtInt(m.spawns)} spawns` : 'spawns unknown'}${local !== m.name ? ` · ${esc(m.name)}` : ''}</div></div></div>
-    <div class="d-price">${money(m.per100)}<span class="d-chg flat">per 100 kills</span></div>
+    <div class="d-price">${money(m.per100)}<span class="d-chg flat">per 100 kills${S.builtSkin && m.skin100 ? ', skins included' : ''}</span></div>
     <p class="d-note">On ${houseLabel()}, at today's prices. ${Math.round(m.ahShare * 100)}% comes from auction house sales.${m.flags & 1 ? ' Faction NPC: only the other faction can kill it.' : ''}${m.flags & 2 ? ' Only spawns during a world event.' : ''}</p>
     ${spawnNote(m)}
     ${confidence(m)}

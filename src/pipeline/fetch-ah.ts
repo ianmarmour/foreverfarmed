@@ -12,7 +12,7 @@
 //   /data/wow/ruleset/1/auctions/{house}/commodities stackable goods
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Category, Faction, House, HouseFile, Items, MarketRow, Meta, MobRow, MobValue, PoolChunk, Version } from '../shared/types.d.ts';
+import type { Category, Faction, House, HouseFile, Items, MarketRow, Meta, MobRow, MobValue, PoolChunk, PoolEntry, Version } from '../shared/types.d.ts';
 import { api, token } from './lib/blizzard.ts';
 import { OUT, STATE, logger, readJson, writeJson } from './lib/util.ts';
 
@@ -131,18 +131,37 @@ function mobValues(rowById: Map<number, { price: number | null; sold: number; go
     const ah = onAh * Math.min(r.price, r.gold / r.sold) * AH_CUT;
     return [ah + (units - onAh) * sell, ah];
   };
-  return mobs.map((m): MobValue => {
-    let per100 = m[8] * 100, ah = 0;
-    const top: [number, number, number][] = [];
-    for (const [id, chance, perKill, f] of pools[m[0]]?.l ?? []) {
+  // Units per 100 kills of each item, with its chance (best of loot and skin) for the drops column.
+  const units = (lists: PoolEntry[][]): Map<number, [number, number]> => {
+    const u = new Map<number, [number, number]>();
+    for (const list of lists) for (const [id, chance, perKill, f] of list) {
       if (f & 1 || !perKill) continue; // quest-only drops don't sell
-      const [v, a] = earn(id, perKill * 100);
-      per100 += v;
+      const [n, c] = u.get(id) ?? [0, 0];
+      u.set(id, [n + perKill * 100, Math.max(c, chance)]);
+    }
+    return u;
+  };
+  const worth = (u: Map<number, [number, number]>): [number, number, [number, number][]] => {
+    let v = 0, ah = 0;
+    const top: [number, number, number][] = [];
+    for (const [id, [n, chance]] of u) {
+      const [x, a] = earn(id, n);
+      v += x;
       ah += a;
       if (a > 0) top.push([a, id, chance]);
     }
     top.sort((x, y) => y[0] - x[0]);
-    return [m[0], Math.round(per100), Math.round(ah), top.slice(0, 3).map((t): [number, number] => [t[1], t[2]])];
+    return [v, ah, top.slice(0, 3).map((t): [number, number] => [t[1], t[2]])];
+  };
+  return mobs.map((m): MobValue => {
+    const p = pools[m[0]];
+    const coin = m[8] * 100;
+    const [v, ah, top] = worth(units([p?.l ?? []]));
+    const base: MobValue = [m[0], Math.round(coin + v), Math.round(ah), top];
+    if (!p?.s.length) return base;
+    // Skinning every corpse: value loot and skins together, so a skin that also drops shares one day's sales.
+    const [vs, ahs, tops] = worth(units([p.l, p.s]));
+    return [...base, Math.round(vs - v), Math.round(ahs - ah), tops];
   });
 }
 

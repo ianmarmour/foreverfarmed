@@ -18,6 +18,9 @@ can share), plus:
   pick, 120 to start), capped by what the mob's spawns allow: spawns up at once × 3600 ÷ respawn time. A mob
   with 2 spawns can't feed you like one with 40. A rare that picks one of five spots counts once. Dungeons allow
   5 instances an hour, raids one clear per lockout. Spawn counts, respawn times and "up at once" are columns too.
+- **Skinning**: the Skinning filters add each skinnable corpse's skins to its gold per kill and per hour
+  ("Count skins in the gold") or list only skinnable mobs. A skin that also drops shares one day's sales with the
+  drop, so nothing is counted twice.
 - Every source of every item (mobs, skinning, herb and mining nodes, fishing), with links between items and mobs.
 
 Everything is TypeScript: a static page (no framework, no server code) and a few Node scripts that build its data.

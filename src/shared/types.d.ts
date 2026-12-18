@@ -89,8 +89,15 @@ export interface Meta {
 /** A row of a house file: [item, market price, cheapest, units listed, 24h change %, sold/day, gold/day, price history, listed history, last seen]. */
 export type MarketRow = [number, number | null, number | null, number, number | null, number, number, (number | null)[], number[], number | null];
 
-/** A mob's value on one house: [id, copper per 100 kills, of which from AH sales, best AH drops [item, chance %]]. */
-export type MobValue = [number, number, number, [number, number][]];
+/**
+ * A mob's value on one house: [id, copper per 100 kills, of which from AH sales, best AH drops [item, chance %]].
+ * Skinnable mobs add what skinning every corpse adds on top (copper per 100 kills, of which AH) and the best AH
+ * items of loot and skins together. A skin that also drops shares one day's sales with the drop, so it is not
+ * counted twice.
+ */
+export type MobValue =
+  | [number, number, number, [number, number][]]
+  | [number, number, number, [number, number][], number, number, [number, number][]];
 
 /** h/<key>.json: one auction house. */
 export interface HouseFile {
