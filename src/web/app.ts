@@ -205,6 +205,12 @@ const S = {
   mob: 0,
   pace: DEFAULT_PACE,
   builtSkin: false,
+  /** Only drops at least this likely (% per kill, cast or node) count; 0 counts every drop. */
+  cut: 0,
+  /** Every mob's loot and skinning, once a cutoff needs them all (null until loaded). */
+  allPools: null as PoolChunk | null,
+  /** Mob values at the cutoff, worked out from allPools: key says for which cutoff, skinning and house. */
+  cutVals: { key: '', vals: new Map<number, [number, number, [number, number][], number]>() },
   pools: new Map<number, Promise<PoolChunk>>(),
   loot: { all: false, by: 'value' as 'value' | 'chance', q: '' },
 };
@@ -315,7 +321,7 @@ function sourcesOf(id: number): Srcs {
     return { k: s[0], pct: s[1], per: s[2], nf: 0, id: 0, name: s[4] || (s[0] === 'f' ? 'Open water' : ''), place: s[5], min: 0, max: 0, rank: 0, mflags: 0, skill: s[6] };
   });
 }
-const bestOf = (src: Srcs): Src | null => (Array.isArray(src) ? (src.find((s) => !s.nf && s.pct > 0) ?? null) : null);
+const bestOf = (src: Srcs): Src | null => (Array.isArray(src) ? (src.find((s) => !s.nf && s.pct > 0 && s.pct >= S.cut) ?? null) : null);
 
 /** An item as a table row, from its market data on this house (or none: not listed here). */
 function makeRow(id: number, m?: HouseFile['rows'][number]): Row {
@@ -383,11 +389,14 @@ function buildMobRows(): void {
   // file predates the loot tables, fall back to each mob's notable drops.
   const vals = data().loot === version().hash ? new Map(data().mobs.map((v) => [v[0], v])) : new Map<number, HouseFile['mobs'][number]>();
   const skinOn = (S.builtSkin = S.mfilters.has('skin'));
+  const cut = S.cut > 0 && S.allPools ? cutValues(skinOn) : null;
   S.mobRows = S.mobs.map((m): MobView => {
     const [id, name, min, max, rank, place, kind, spawns, coin, kills, flags, notable, pool, respawn = 0, live = spawns] = m;
     let per100: number, ah: number, top: [number, number][], skin100 = 0;
     const v = vals.get(id);
-    if (v) {
+    const c = cut?.get(id);
+    if (cut) [per100, ah, top, skin100] = c ?? [coin * 100, 0, [], 0];
+    else if (v) {
       [, per100, ah, top] = v;
       if (v.length === 7) {
         skin100 = v[4];
@@ -402,7 +411,7 @@ function buildMobRows(): void {
       ah = 0;
       const t: [number, number, number][] = [];
       for (const [item, chance, perKill, f] of notable) {
-        if (f & 1) continue;
+        if (f & 1 || chance < S.cut) continue;
         const e = earn(item, perKill * 100);
         per100 += e.total;
         ah += e.ah;
@@ -417,6 +426,54 @@ function buildMobRows(): void {
 }
 
 /** Kills an hour a mob's spawns allow (0: nowhere to find it). */
+/**
+ * Every mob's gold per 100 kills counting only drops at least S.cut % likely, from the full loot tables at this
+ * house's prices: the same sum the hourly job does for every drop (coin always counts). Kept until the cutoff,
+ * skinning or prices change.
+ */
+function cutValues(skinOn: boolean): Map<number, [number, number, [number, number][], number]> {
+  const key = `${S.cut}|${skinOn}|${S.house?.key}|${data().ts}`;
+  if (S.cutVals.key === key) return S.cutVals.vals;
+  const worth = (lists: PoolEntry[][]): [number, number, [number, number][]] => {
+    const units = new Map<number, [number, number]>();
+    for (const list of lists) for (const [item, chance, perKill, f] of list) {
+      if (f & 1 || !perKill || chance < S.cut) continue; // quest-only drops don't sell
+      const [n, c] = units.get(item) ?? [0, 0];
+      units.set(item, [n + perKill * 100, Math.max(c, chance)]);
+    }
+    let v = 0, ah = 0;
+    const top: [number, number, number][] = [];
+    for (const [item, [n, chance]] of units) {
+      const e = earn(item, n);
+      v += e.total;
+      ah += e.ah;
+      if (e.ah > 0) top.push([e.ah, item, chance]);
+    }
+    return [v, ah, top.sort((a, b) => b[0] - a[0]).slice(0, 3).map((t): [number, number] => [t[1], t[2]])];
+  };
+  const vals = new Map<number, [number, number, [number, number][], number]>();
+  for (const m of S.mobs) {
+    const p = S.allPools?.[m[0]];
+    const [v, ah, top] = worth([p?.l ?? []]);
+    let out: [number, number, [number, number][], number] = [m[8] * 100 + v, ah, top, 0];
+    if (p?.s.length) {
+      const [vs, ahs, tops] = worth([p.l, p.s]);
+      out = skinOn ? [m[8] * 100 + vs, ahs, tops, vs - v] : [out[0], ah, top, vs - v];
+    }
+    vals.set(m[0], out);
+  }
+  S.cutVals = { key, vals };
+  return vals;
+}
+
+/** Load every loot table (the cutoff needs them all), then rebuild the mob list. */
+async function loadAllPools(): Promise<void> {
+  if (S.allPools) return;
+  const n = version().pools;
+  const parts = await Promise.all(Array.from({ length: n }, (_, i) => pool(i).then(() => S.pools.get(i)!)));
+  S.allPools = Object.assign({}, ...parts) as PoolChunk;
+}
+
 function capOf(kind: Kind, place: string, live: number, respawn: number): number {
   if (!live) return 0;
   if (kind === 'd') return live * RESETS_PER_HOUR;
@@ -437,6 +494,7 @@ async function loadHouse(key: string): Promise<void> {
   S.limit = PAGE;
   save();
   renderAll();
+  if (S.cut > 0 && !S.allPools) void loadAllPools().then(() => { buildMobRows(); renderAll(); }, () => undefined);
 }
 
 async function loadLang(lang: Lang): Promise<void> {
@@ -474,7 +532,7 @@ function view(): Row[] {
   // Filtering by how you get it: judge and show each item by its best source of that kind.
   if (srcs.length)
     rows = rows.flatMap((r) => {
-      const s = Array.isArray(r.src) ? r.src.find((x) => srcs.includes(x.k) && !x.nf && x.pct >= FARM.minDrop) : undefined;
+      const s = Array.isArray(r.src) ? r.src.find((x) => srcs.includes(x.k) && !x.nf && x.pct >= Math.max(FARM.minDrop, S.cut)) : undefined;
       return s ? [s === r.best ? r : withSource(r, s)] : [];
     });
   if (S.q) {
@@ -653,7 +711,7 @@ function renderMobTable(): void {
     }).join('')
     : `<tr><td class="empty" colspan="${MOB_COLS.length}">No mob matches. Try another search or remove a filter.</td></tr>`;
   renderMore(rows.length);
-  $('#hint').innerHTML = `<b>${fmtInt(rows.length)}</b> of ${fmtInt(S.mobRows.length)} mobs${S.q ? ` matching “${esc(S.q)}” (mob, zone or a drop)` : ''}. <b>Gold / hour</b> at <label class="pace"><select id="pace" aria-label="Your kill pace">${PACES.map((p) => `<option value="${p}" ${p === S.pace ? 'selected' : ''}>${p} kills</option>`).join('')}</select> an hour</label>, fewer when a mob's spawns can't keep up (spawns up at once × 3600 ÷ respawn; dungeons reset 5 times an hour, raids once a lockout). A kill is worth its <b>full loot table</b> on this auction house: each item at today's price minus the 5% AH cut, for as many as sell in a day, vendor value for the rest, plus coin${S.builtSkin ? ', <b>plus the skins</b> of every skinnable corpse' : ''}. Click a mob for every item it can drop.${S.builtSkin ? '' : ' Skinners: turn on <b>Count skins in the gold</b> under Filters.'}`;
+  $('#hint').innerHTML = `<b>${fmtInt(rows.length)}</b> of ${fmtInt(S.mobRows.length)} mobs${S.q ? ` matching “${esc(S.q)}” (mob, zone or a drop)` : ''}. <b>Gold / hour</b> at <label class="pace"><select id="pace" aria-label="Your kill pace">${PACES.map((p) => `<option value="${p}" ${p === S.pace ? 'selected' : ''}>${p} kills</option>`).join('')}</select> an hour</label>, fewer when a mob's spawns can't keep up (spawns up at once × 3600 ÷ respawn; dungeons reset 5 times an hour, raids once a lockout). A kill is worth its <b>full loot table</b> on this auction house: each item at today's price minus the 5% AH cut, for as many as sell in a day, vendor value for the rest, plus coin${S.builtSkin ? ', <b>plus the skins</b> of every skinnable corpse' : ''}${S.cut > 0 ? `. Only drops of <b>${pct(S.cut)}+</b> count (Min drop)${S.allPools ? '' : ': loading every loot table…'}` : ''}. Click a mob for every item it can drop.${S.builtSkin ? '' : ' Skinners: turn on <b>Count skins in the gold</b> under Filters.'}`;
 }
 
 function renderTable(): void {
@@ -682,6 +740,7 @@ function renderTable(): void {
   $('#hint').innerHTML = S.filters.has('farm')
     ? `${n} worth farming${S.q ? ` matching “${esc(S.q)}”` : ''}. Each is a raw material that drops at least ${FARM.minDrop}% of the time from a mob you can farm, a node or a fishing spot, sells ${FARM.minSold}+ a day, trades ${FARM.minGold / 10000}g+ a day, has under ${FARM.maxStock} days of stock listed and earns ${FARM.minPer100 / 10000}g+ per 100 kills, nodes or casts. Click an item to see each check and every source.`
     : `${n}${S.q ? ` matching “${esc(S.q)}”` : ''}. Add <b>Worth farming</b> to keep only what's worth your time.`;
+  if (S.cut > 0) $('#hint').innerHTML += ` Each item is judged by its best source that gives it at least <b>${pct(S.cut)}</b> of the time (Min drop).`;
 }
 
 function emptyText(): string {
@@ -815,7 +874,7 @@ function lootRows(list: LootLine[]): string {
 function renderLoot(m: MobView, p: PoolChunk[string]): string {
   const L = S.loot;
   const value = (list: PoolEntry[]): LootLine[] => list.map(([id, pc, per, f]) => {
-    const e = f & 1 ? { total: 0, ah: 0 } : earn(id, per * 100);
+    const e = f & 1 || pc < S.cut ? { total: 0, ah: 0 } : earn(id, per * 100);
     return { id, pct: pc, per, f, value: e.total, ah: e.ah };
   });
   let rows = value(p.l);
@@ -835,7 +894,7 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
       <div class="lr total"><span class="li">Coin</span><span></span><span></span><span></span><span class="gold">${money(m.coin * 100)}</span></div>
       <div class="lr total"><span class="li">Total per 100 kills${q ? ' (matching items)' : ''}</span><span></span><span></span><span></span><span class="gold">${money(itemsValue + (q ? 0 : m.coin * 100))}</span></div>
     </div>
-    <p class="d-note">${fmtInt(total)} items in this mob's loot table. Drop chance is per kill; "Per 100" is how many you'd loot in 100 kills. Quest items only drop while you're on the quest. Units beyond what sells in a day are counted at vendor price.</p>
+    <p class="d-note">${S.cut > 0 ? `Drops under ${pct(S.cut)} count nothing here: your <b>Min drop</b> setting. ` : ''}${fmtInt(total)} items in this mob's loot table. Drop chance is per kill; "Per 100" is how many you'd loot in 100 kills. Quest items only drop while you're on the quest. Units beyond what sells in a day are counted at vendor price.</p>
     ${skins.length ? `<h3 class="d-h">If you skin it (per 100 skins)</h3><div class="loot">${lh}${lootRows(skins)}
       <div class="lr total"><span class="li">Skinning adds per 100 kills</span><span></span><span></span><span></span><span class="gold">${money(m.skin100)}</span></div></div>
       <p class="d-note">${S.builtSkin ? 'Counted in this mob\'s gold above (Count skins in the gold is on).' : 'Not counted in the gold above: turn on <b>Count skins in the gold</b> under Filters to add it.'} A skin that also drops shares one day's sales with the drop.</p>` : ''}`;
@@ -927,10 +986,10 @@ function sync(): void {
   }
   save();
 }
-interface Saved { h?: string; lang?: string; f?: string[]; mf?: string[]; v?: string; p?: number }
+interface Saved { h?: string; lang?: string; f?: string[]; mf?: string[]; v?: string; p?: number; c?: number }
 function save(): void {
   try {
-    const s: Saved = { h: S.house?.key, lang: S.lang, f: [...S.filters], mf: [...S.mfilters], v: S.view, p: S.pace };
+    const s: Saved = { h: S.house?.key, lang: S.lang, f: [...S.filters], mf: [...S.mfilters], v: S.view, p: S.pace, c: S.cut };
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch { /* storage unavailable: preferences just aren't remembered */ }
 }
@@ -1015,12 +1074,34 @@ document.addEventListener('change', (e) => {
     void loadLang(S.lang).then(renderAll);
   }
 });
-let typing = 0, lootTyping = 0;
+let typing = 0, lootTyping = 0, cutTyping = 0;
+/** A cutoff the user typed: a percentage from 0 to 100 (anything else means no cutoff). */
+const cutOf = (x: number): number => (Number.isFinite(x) && x > 0 ? Math.min(100, x) : 0);
+/** Apply a new cutoff everywhere: item sources, mob values (after loading every loot table) and an open drawer. */
+function setCut(c: number): void {
+  if (c === S.cut) return;
+  S.cut = c;
+  save();
+  if (!S.meta || !S.data) return;
+  buildRows();
+  buildMobRows();
+  renderTable();
+  if (S.mob) void refreshLoot();
+  if (c > 0 && !S.allPools)
+    void loadAllPools().then(() => { buildMobRows(); renderTable(); if (S.mob) void openMob(S.mob, false); }, () => {
+      $('#hint').innerHTML += ' <b>Couldn\'t load the loot tables for Min drop: try again in a minute.</b>';
+    });
+}
 document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
   if (t.id === 'loot-q') {
     clearTimeout(lootTyping);
     lootTyping = setTimeout(() => { S.loot.q = t.value.trim(); void refreshLoot(); }, 120);
+    return;
+  }
+  if (t.id === 'cut') {
+    clearTimeout(cutTyping);
+    cutTyping = setTimeout(() => setCut(cutOf(parseFloat(t.value))), 400);
     return;
   }
   if (t.id !== 'q') return;
@@ -1061,6 +1142,8 @@ void (async function boot() {
   if (Array.isArray(saved.f)) S.filters = new Set(saved.f.filter((x) => typeof x === 'string'));
   if (Array.isArray(saved.mf)) S.mfilters = new Set(saved.mf.filter((x) => x in MOB_FILTERS));
   if (typeof saved.p === 'number' && PACES.includes(saved.p)) S.pace = saved.p;
+  if (typeof saved.c === 'number') S.cut = cutOf(saved.c);
+  $<HTMLInputElement>('#cut').value = S.cut ? String(S.cut) : '';
   S.view = link?.view ?? (saved.v === 'items' ? 'items' : 'mobs');
   S.mob = link?.mob ?? 0;
   S.item = link?.item ?? 0;
