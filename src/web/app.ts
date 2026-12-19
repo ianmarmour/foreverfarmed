@@ -166,6 +166,11 @@ const AH_CUT = 0.95; // the auction house keeps 5% of each sale
 // up-at-once * 3600 / respawn kills an hour in the open world. Dungeons reset (5 instances an hour);
 // raids are one clear per lockout (Zul'Gurub and Ruins of Ahn'Qiraj every 3 days, the rest weekly).
 const PACES = [30, 60, 90, 120, 180, 240, 360];
+// Layering: every layer has its own copy of the open world's spawns, and you can hop up to 10 times an hour.
+// Each hop lands you among a fresh set of the mob (up at once), on top of what respawns where you are.
+const LAYER_HOPS = [0, 1, 2, 3, 4, 5, 6, 8, 10];
+const DEFAULT_LAYER_HOPS = 10;
+const layered = (k: Kind): boolean => k === 'w' || k === 't';
 const DEFAULT_PACE = 120;
 const RESETS_PER_HOUR = 5;
 const LOCKOUT_HOURS: Record<string, number> = { "Zul'Gurub": 72, "Ruins of Ahn'Qiraj": 72 };
@@ -204,6 +209,8 @@ const S = {
   msort: null as Sort | null,
   mob: 0,
   pace: DEFAULT_PACE,
+  /** Layer hops an hour (0 = layering off). */
+  hops: DEFAULT_LAYER_HOPS,
   builtSkin: false,
   /** Only drops at least this likely (% per kill, cast or node) count; 0 counts every drop. */
   cut: 0,
@@ -478,7 +485,8 @@ function capOf(kind: Kind, place: string, live: number, respawn: number): number
   if (!live) return 0;
   if (kind === 'd') return live * RESETS_PER_HOUR;
   if (kind === 'r') return live / (LOCKOUT_HOURS[place] ?? RAID_LOCKOUT);
-  return (live * 3600) / (respawn || ASSUMED_RESPAWN);
+  const own = (live * 3600) / (respawn || ASSUMED_RESPAWN);
+  return layered(kind) ? own + live * S.hops : own;
 }
 function respawnText(m: MobView): string {
   if (m.kind === 'd') return 'resets';
@@ -711,7 +719,7 @@ function renderMobTable(): void {
     }).join('')
     : `<tr><td class="empty" colspan="${MOB_COLS.length}">No mob matches. Try another search or remove a filter.</td></tr>`;
   renderMore(rows.length);
-  $('#hint').innerHTML = `<b>${fmtInt(rows.length)}</b> of ${fmtInt(S.mobRows.length)} mobs${S.q ? ` matching “${esc(S.q)}” (mob, zone or a drop)` : ''}. <b>Gold / hour</b> at <label class="pace"><select id="pace" aria-label="Your kill pace">${PACES.map((p) => `<option value="${p}" ${p === S.pace ? 'selected' : ''}>${p} kills</option>`).join('')}</select> an hour</label>, fewer when a mob's spawns can't keep up (spawns up at once × 3600 ÷ respawn; dungeons reset 5 times an hour, raids once a lockout). A kill is worth its <b>full loot table</b> on this auction house: each item at today's price minus the 5% AH cut, for as many as sell in a day, vendor value for the rest, plus coin${S.builtSkin ? ', <b>plus the skins</b> of every skinnable corpse' : ''}${S.cut > 0 ? `. Only drops of <b>${pct(S.cut)}+</b> count (Min drop)${S.allPools ? '' : ': loading every loot table…'}` : ''}. Click a mob for every item it can drop.${S.builtSkin ? '' : ' Skinners: turn on <b>Count skins in the gold</b> under Filters.'}`;
+  $('#hint').innerHTML = `<b>${fmtInt(rows.length)}</b> of ${fmtInt(S.mobRows.length)} mobs${S.q ? ` matching “${esc(S.q)}” (mob, zone or a drop)` : ''}. <b>Gold / hour</b> at <label class="pace"><select id="pace" aria-label="Your kill pace">${PACES.map((p) => `<option value="${p}" ${p === S.pace ? 'selected' : ''}>${p} kills</option>`).join('')}</select> an hour</label> with <label class="pace"><select id="hops" aria-label="Layer hops an hour">${LAYER_HOPS.map((n) => `<option value="${n}" ${n === S.hops ? 'selected' : ''}>${n ? `${n} layer hop${n === 1 ? '' : 's'}` : 'no layering'}</option>`).join('')}</select> an hour</label>, fewer when a mob's spawns can't keep up (spawns up at once × 3600 ÷ respawn${S.hops ? `, plus a fresh set of the open-world spawns on each of ${S.hops} layer hop${S.hops === 1 ? '' : 's'}` : ''}; dungeons reset 5 times an hour, raids once a lockout). A kill is worth its <b>full loot table</b> on this auction house: each item at today's price minus the 5% AH cut, for as many as sell in a day, vendor value for the rest, plus coin${S.builtSkin ? ', <b>plus the skins</b> of every skinnable corpse' : ''}${S.cut > 0 ? `. Only drops of <b>${pct(S.cut)}+</b> count (Min drop)${S.allPools ? '' : ': loading every loot table…'}` : ''}. Click a mob for every item it can drop.${S.builtSkin ? '' : ' Skinners: turn on <b>Count skins in the gold</b> under Filters.'}`;
 }
 
 function renderTable(): void {
@@ -908,6 +916,7 @@ function spawnNote(m: MobView): string {
   else {
     const up = m.live < m.spawns - 0.5 ? `${fmtInt(m.spawns)} spawn points, ${kphText(m.live)} up at once` : `${fmtInt(m.live)} up at once`;
     supply = `${up}, respawning in ${m.respawn ? `about ${durText(m.respawn)}` : `an unknown time (counted as ${durText(ASSUMED_RESPAWN)})`}`;
+    if (layered(m.kind) && S.hops) supply += `, plus ${kphText(m.live)} fresh on each of your ${S.hops} layer hop${S.hops === 1 ? '' : 's'} an hour (every layer has its own spawns)`;
   }
   const limit = m.cap < S.pace ? `Its spawns allow only <b>${kphText(m.cap)} kills an hour</b>, under your pace of ${S.pace}` : `Its spawns allow up to ${kphText(m.cap)} kills an hour, so your pace of ${S.pace} sets the rate`;
   return `<div class="d-price">${money(m.perHour)}<span class="d-chg flat">per hour</span></div>
@@ -986,10 +995,10 @@ function sync(): void {
   }
   save();
 }
-interface Saved { h?: string; lang?: string; f?: string[]; mf?: string[]; v?: string; p?: number; c?: number }
+interface Saved { h?: string; lang?: string; f?: string[]; mf?: string[]; v?: string; p?: number; c?: number; ly?: number }
 function save(): void {
   try {
-    const s: Saved = { h: S.house?.key, lang: S.lang, f: [...S.filters], mf: [...S.mfilters], v: S.view, p: S.pace, c: S.cut };
+    const s: Saved = { h: S.house?.key, lang: S.lang, f: [...S.filters], mf: [...S.mfilters], v: S.view, p: S.pace, c: S.cut, ly: S.hops };
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch { /* storage unavailable: preferences just aren't remembered */ }
 }
@@ -1062,6 +1071,13 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target as HTMLSelectElement;
   if (t.id === 'ruleset') switchHouse({ ruleset: t.value });
+  if (t.id === 'hops' && LAYER_HOPS.includes(+t.value)) {
+    S.hops = +t.value;
+    buildMobRows();
+    renderTable();
+    if (S.mob) void openMob(S.mob, false);
+    save();
+  }
   if (t.id === 'pace' && PACES.includes(+t.value)) {
     S.pace = +t.value;
     buildMobRows();
@@ -1142,6 +1158,7 @@ void (async function boot() {
   if (Array.isArray(saved.f)) S.filters = new Set(saved.f.filter((x) => typeof x === 'string'));
   if (Array.isArray(saved.mf)) S.mfilters = new Set(saved.mf.filter((x) => x in MOB_FILTERS));
   if (typeof saved.p === 'number' && PACES.includes(saved.p)) S.pace = saved.p;
+  if (typeof saved.ly === 'number' && LAYER_HOPS.includes(saved.ly)) S.hops = saved.ly;
   if (typeof saved.c === 'number') S.cut = cutOf(saved.c);
   $<HTMLInputElement>('#cut').value = S.cut ? String(S.cut) : '';
   S.view = link?.view ?? (saved.v === 'items' ? 'items' : 'mobs');

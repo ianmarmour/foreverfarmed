@@ -18,6 +18,9 @@ can share), plus:
   pick, 120 to start), capped by what the mob's spawns allow: spawns up at once × 3600 ÷ respawn time. A mob
   with 2 spawns can't feed you like one with 40. A rare that picks one of five spots counts once. Dungeons allow
   5 instances an hour, raids one clear per lockout. Spawn counts, respawn times and "up at once" are columns too.
+- **Layering**: each layer has its own copy of the open world's spawns, so every layer hop (up to 10 an hour, a setting
+  next to the pace; 10 to start, or no layering) adds a fresh set of the mob: cap = up at once × 3600 ÷ respawn +
+  up at once × hops. Dungeons, raids and battlegrounds are not layered.
 - **Skinning**: the Skinning filters add each skinnable corpse's skins to its gold per kill and per hour
   ("Count skins in the gold") or list only skinnable mobs. A skin that also drops shares one day's sales with the
   drop, so nothing is counted twice.
