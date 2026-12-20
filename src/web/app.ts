@@ -746,7 +746,7 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
   return `
     <div class="loot">${lh}
       ${lootRows(list, riskItems(m))}
-      <div class="lr total"><span class="li">Coin</span><span></span><span></span><span></span><span class="gold">${money(m.coin * 100)}</span></div>
+      <div class="lr total"><span class="li">Money dropped</span><span></span><span></span><span></span><span class="gold">${money(m.coin * 100)}</span></div>
       <div class="lr total"><span class="li">Total per 100 kills${q ? ' (matching items)' : ''}</span><span></span><span></span><span></span><span class="gold">${money(itemsValue + (q ? 0 : m.coin * 100))}</span></div>
     </div>
     ${S.cut > 0 ? `<p class="d-note">Only drops of ${pct(S.cut)} or more count.</p>` : ''}
