@@ -670,7 +670,7 @@ function sourcesBlock(r: Row): string {
     const where = (isMob ? [`level ${lvlText(s.min, s.max, s.mflags)}`, s.place] : [s.skill ? `skill ${s.skill}` : '', s.place]).filter(Boolean).join(' · ');
     return `<div class="srow${s.nf ? ' nf' : ''}"${isMob ? ` data-mob="${s.id}"` : ''}><span class="sk">${esc(SOURCES[s.k])}</span><div><b>${esc(s.name)}</b>${isMob ? rankBadge(s.rank) : ''}<small>${esc(where)}</small></div><span class="sp2">${pct(s.pct)}</span></div>`;
   }).join('');
-  return `<div class="d-src"><div class="srow sh"><span>Type</span><span>Source</span><span>Drop</span></div>${rows}</div>`;
+  return `<div class="d-src"><div class="srow sh"><span>Type</span><span>Source</span><span>Drop Chance</span></div>${rows}</div>`;
 }
 
 function openItem(id: number, push = true): void {
@@ -684,6 +684,9 @@ function openItem(id: number, push = true): void {
   const tags = [flags & 1 ? 'Binds when picked up' : '', flags & 4 ? 'New in Forever' : '', it?.[8] ? `Requires level ${it[8]}` : ''].filter(Boolean);
   const sell = it?.[4] ?? 0;
   const from = S.back ? S.mobById.get(S.back.mob) : undefined;
+  const seen = r.sp.filter((v): v is number => v !== null && v > 0);
+  const ts = data().spark;
+  const span = ts.length > 1 ? Math.round((ts[ts.length - 1]! - ts[0]!) / 3600) : 0;
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
     ${from ? `<button class="back" id="back" aria-label="Back to ${esc(mobName(from))}" title="Back to ${esc(mobName(from))}">←</button>` : ''}
@@ -694,12 +697,12 @@ function openItem(id: number, push = true): void {
     </div>
     ${r.sp.some((v) => v !== null) ? `<h3 class="d-h">Price History</h3>${chart(r)}` : ''}
     <div class="d-stats">
-      <div><span>Cheapest now</span><b>${money(r.min)}</b></div>
       <div><span>Listed now</span><b>${fmtInt(r.qty)}</b></div>
       <div><span>Stock lasts</span><b>${supply(r)}</b></div>
       <div><span>Sold / day (est.)</span><b>${fmtInt(r.sold)}</b></div>
       <div><span>Gold / day (est.)</span><b class="gold">${money(r.gold, true)}</b></div>
-      <div><span>Item ID</span><b>${r.id}</b></div>
+      <div><span>Lowest price (${span}h)</span><b>${seen.length ? money(Math.min(...seen)) : '<span class="flat">—</span>'}</b></div>
+      <div><span>Highest price (${span}h)</span><b>${seen.length ? money(Math.max(...seen)) : '<span class="flat">—</span>'}</b></div>
     </div>
     <h3 class="d-h">Drop Sources</h3>
     ${sourcesBlock(r)}
@@ -739,7 +742,7 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
   const list = rows;
   list.sort(L.by === 'chance' ? (a, b) => b.pct - a.pct || b.value - a.value : (a, b) => b.value - a.value || b.pct - a.pct);
   const skins = value(p.s).sort((a, b) => b.value - a.value);
-  const lh = `<div class="lh"><span>Item</span><span>Drop</span><span>Sells / day</span><span>Earns</span></div>`;
+  const lh = `<div class="lh"><span>Item</span><span>Drop Chance</span><span>Sells / day</span><span>Earns</span></div>`;
   return `
     <div class="loot">${lh}
       ${lootRows(list, riskItems(m))}
