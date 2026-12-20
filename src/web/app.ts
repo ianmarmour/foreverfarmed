@@ -205,7 +205,7 @@ const S = {
   maps: null as Promise<Maps> | null,
   /** The zone shown on the open mob's spawn map. */
   mapZone: '',
-  loot: { all: false, by: 'value' as 'value' | 'chance', q: '' },
+  loot: { by: 'value' as 'value' | 'chance', q: '' },
 };
 const meta = (): Meta => S.meta!;
 const version = (): Version => S.version!;
@@ -719,7 +719,7 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
   let rows = value(p.l);
   const q = norm(L.q);
   if (q) rows = rows.filter((x) => norm(itemName(x.id)).includes(q) || norm(S.items[x.id]?.[0] ?? '').includes(q));
-  const list = L.all || q ? rows : rows.filter((x) => x.value >= 1 || x.f & 1);
+  const list = rows;
   list.sort(L.by === 'chance' ? (a, b) => b.pct - a.pct || b.value - a.value : (a, b) => b.value - a.value || b.pct - a.pct);
   const itemsValue = rows.reduce((s, x) => s + x.value, 0);
   const skins = value(p.s).sort((a, b) => b.value - a.value);
@@ -764,7 +764,7 @@ function spikeNote(m: MobView): string {
 async function openMob(id: number, push = true): Promise<void> {
   const m = S.mobRows.find((x) => x.id === id);
   if (!m) return closeItem();
-  if (S.mob !== m.id) S.loot = { all: false, by: 'value', q: '' };
+  if (S.mob !== m.id) S.loot = { by: 'value', q: '' };
   S.mob = m.id;
   S.item = 0;
   const local = mobName(m.m);
@@ -778,7 +778,6 @@ async function openMob(id: number, push = true): Promise<void> {
     <h3 class="d-h">Loot Table <span class="tools">
       <input id="loot-q" type="search" placeholder="Filter items…" value="${esc(S.loot.q)}">
       <span class="seg"><button data-lootby="value" aria-pressed="${S.loot.by === 'value'}">By value</button><button data-lootby="chance" aria-pressed="${S.loot.by === 'chance'}">By chance</button></span>
-      <span class="seg"><button data-lootall="0" aria-pressed="${!S.loot.all}">Worth something</button><button data-lootall="1" aria-pressed="${S.loot.all}">Every item</button></span>
     </span></h3>
     <div id="loot"><div class="loading">Loading every item this mob drops…</div></div>
     <div class="d-links"><a href="https://www.wowhead.com/forever/npc=${m.id}" target="_blank" rel="noopener">Map and loot on Wowhead ↗</a><a href="#${house().key}-mob-${m.id}">Link to this mob</a></div>`;
@@ -794,7 +793,6 @@ async function refreshLoot(): Promise<void> {
   if (!m) return;
   $('#loot').innerHTML = renderLoot(m, await pool(m.id));
   document.querySelectorAll<HTMLElement>('[data-lootby]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lootby === S.loot.by)));
-  document.querySelectorAll<HTMLElement>('.tools [data-lootall]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.lootall === '1') === S.loot.all)));
 }
 
 /** The open mob's spawn points on its zone's map (the zone with the most of them first; others as tabs). */
@@ -892,7 +890,7 @@ function toggle(set: Set<string>, id: string): void {
 /* ---------- events ---------- */
 document.addEventListener('click', (e) => {
   const target = e.target as Element | null;
-  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootall],[data-lootby],[data-mapzone],[data-mobsearch],#add,#clear,#more,#close,#scrim');
+  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootby],[data-mapzone],[data-mobsearch],#add,#clear,#more,#close,#scrim');
   if (S.menu && !target?.closest('#menu, #add')) {
     S.menu = false;
     renderFilters();
@@ -903,7 +901,6 @@ document.addEventListener('click', (e) => {
   if (t.id === 'more') { S.limit += PAGE; return renderTable(); }
   if (t.id === 'add') { S.menu = !S.menu; return renderFilters(); }
   if (t.id === 'clear') { S.mfilters.clear(); return refilter(); }
-  if (d.lootall) { e.preventDefault(); S.loot.all = d.lootall === '1'; return void refreshLoot(); }
   if (d.mapzone) {
     S.mapZone = d.mapzone;
     const id = S.mob;
