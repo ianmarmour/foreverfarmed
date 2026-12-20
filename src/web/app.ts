@@ -694,7 +694,6 @@ function openItem(id: number, push = true): void {
     <div class="d-price"><span>${money(r.price)}</span><span class="d-chg flat" title="Average of the cheapest 15% of units listed">Auction Price</span><span class="d-chg">${r.price ? chg(r.chg) : `<span class="flat">not listed${r.gone ? `, last seen ${utc(r.gone)} UTC` : ''}</span>`}</span></div>
     </div>
     ${r.sp.some((v) => v !== null) ? `<h3 class="d-h">Price History</h3>${chart(r)}` : ''}
-    <h3 class="d-h">Auction Stats</h3>
     <div class="d-stats">
       <div><span>Cheapest now</span><b>${money(r.min)}</b></div>
       <div><span>Listed now</span><b>${fmtInt(r.qty)}</b></div>
