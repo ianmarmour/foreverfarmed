@@ -831,7 +831,18 @@ async function renderSpawnMap(id: number, points: Record<string, number[]>, fres
     <div class="mmap"><img src="data/maps/${map[0]}.webp" alt="Map of ${esc(map[1])}" loading="lazy">${dots.join('')}</div>`;
 }
 
+/**
+ * While the side panel is open the page behind it doesn't scroll, so the scrollbar at the window's edge (the panel's)
+ * scrolls the panel. The page keeps the room its scrollbar took, so nothing behind the panel shifts.
+ */
+function lockPage(on: boolean): void {
+  const root = document.documentElement;
+  if (on === root.classList.contains('locked')) return;
+  document.body.style.paddingRight = on ? `${window.innerWidth - root.clientWidth}px` : '';
+  root.classList.toggle('locked', on);
+}
 function showDrawer(): void {
+  lockPage(true);
   const d = $('#drawer');
   d.classList.add('on');
   d.setAttribute('aria-hidden', 'false');
@@ -844,6 +855,7 @@ function closeItem(): void {
   d.classList.remove('on');
   d.setAttribute('aria-hidden', 'true');
   $('#scrim').classList.remove('on');
+  lockPage(false);
   sync();
 }
 
