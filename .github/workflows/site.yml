@@ -1,6 +1,6 @@
 # Builds the site, refreshes its data and deploys it to Cloudflare.
 #   push to main / manual run / every hour: type-check, refresh the data (auction houses, loot tables, icons, maps),
-#     save it to the state, cache and artifact branches, and deploy public/ to the Cloudflare Worker.
+#     save it to the state and cache branches, and deploy public/ to the Cloudflare Worker.
 #   pull request: type-check and package the site without deploying (no secrets needed).
 # Repository secrets: BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET (Battle.net API client), CLOUDFLARE_API_TOKEN
 # (made from the "Edit Cloudflare Workers" token template, with the domain's zone when SITE_DOMAIN is set),
@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write # the refresh pushes the state, cache and artifact branches
+  contents: write # the refresh pushes the state and cache branches
 
 jobs:
   site:

@@ -1,5 +1,5 @@
 // Battle.net API access. Credentials: BLIZZARD_CLIENT_ID / BLIZZARD_CLIENT_SECRET, or none when a proxy adds them
-// (the Claude environment this runs in injects the saved key into requests to oauth.battle.net).
+// (such as a network proxy that injects the saved key into requests to oauth.battle.net).
 import { sleep } from './util.ts';
 
 export async function token(): Promise<string> {

@@ -1,8 +1,7 @@
-// Keeps what the pipeline needs between runs in three branches of this repository, so each hourly run can start
+// Keeps what the pipeline needs between runs in two branches of this repository, so each hourly run can start
 // from a fresh clone:
 //   state  (pushed every run)       auction snapshots and 48h history, API lookups
 //   cache  (pushed when it changed) downloaded upstream tables, icons, and the built loot tables
-//   artifact (pushed when it changed) which site files the Claude artifact was last published with
 // The state branch also holds the latest auction house files (public/data/h, meta.json), so the whole site can be
 // rebuilt from the branches without asking Blizzard. Each run pushes only the branches whose files it changed.
 // Each branch holds one commit, replaced on push.
@@ -19,7 +18,6 @@ interface Branch { name: string; paths: string[]; skip: (rel: string) => boolean
 const BRANCHES: Branch[] = [
   { name: 'state', paths: ['state', 'public/data/h', 'public/data/meta.json'], skip: (rel) => rel.startsWith('state/src') || rel.startsWith('state/icons') || rel.startsWith('state/maps') },
   { name: 'cache', paths: ['state/src', 'state/icons', 'state/maps', 'public/data/loot', 'public/data/icons', 'public/data/icons.json', 'public/data/maps', 'public/data/maps.json'], skip: (rel) => rel.startsWith('state/src/att/') || rel === 'state/src/att' || rel.startsWith('state/maps/raw') },
-  { name: 'artifact', paths: ['.artifact'], skip: () => false },
 ];
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const origin = (): string => git(ROOT, 'remote', 'get-url', 'origin');

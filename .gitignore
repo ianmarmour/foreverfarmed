@@ -6,4 +6,3 @@ public/app.js
 node_modules/
 .env
 .cloudflare/
-.artifact/

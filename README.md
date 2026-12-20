@@ -63,19 +63,12 @@ Set these in the repository (Settings → Secrets and variables → Actions):
 | `BLIZZARD_CLIENT_ID`, `BLIZZARD_CLIENT_SECRET` | secrets | a Battle.net API client, so the workflow refreshes the data itself |
 | `SITE_DOMAIN` | variable | optional: the custom domain to serve the site on, such as `foreverfarmed.com` (a zone on the same account) |
 
-The site is also published as a **Claude artifact** by an hourly scheduled Claude task (at :08). It restores the
-branches, and when the data is under 60 minutes old (`npm run age`) it only builds the page; when the workflow has
-stopped refreshing it, it runs `npm run update` and `npm run state:push` itself. Then `npm run changed` lists the
-files that differ from the artifact's last publish, the task publishes just those and records them with
-`node src/pipeline/changed.ts --commit`.
-
-Between runs, three branches of this repository hold one commit each, replaced on every push:
+Between runs, two branches of this repository hold one commit each, replaced on every push:
 
 | Branch | Holds | Pushed |
 |---|---|---|
 | `state` | the last auction snapshot and 48h of prices and sales per house, Blizzard API lookups, and the latest auction house files the site serves | by every refresh |
 | `cache` | the downloaded upstream tables, the icons, the zone maps and the built loot tables | when they changed |
-| `artifact` | which files the Claude artifact was last published with | when the artifact is published |
 
 Sales numbers need two snapshots, so "Sold / day" fills in from the second run and covers a full day after 24
 hours. `REGIONS` (default `us,eu`) picks the regions.
@@ -147,9 +140,9 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 | `src/web/app.ts` | the page (compiled to `public/app.js`) |
 | `src/pipeline/build-loot.ts` | the Forever loot database: `public/data/loot/` |
 | `src/pipeline/fetch-ah.ts` | every auction house: `public/data/h/`, `public/data/meta.json` |
-| `src/pipeline/icons.ts` | item icons as sprite sheets: `public/data/icons/` (the artifact can't load remote images) |
+| `src/pipeline/icons.ts` | item icons as sprite sheets: `public/data/icons/` (one request per sheet instead of one per icon) |
 | `src/pipeline/lib/sources.ts`, `lib/att.ts` | downloading and reading the upstream sources |
-| `src/pipeline/state.ts`, `changed.ts` | keeping state between runs, and what to republish |
+| `src/pipeline/state.ts` | keeping state between runs (the state and cache branches) |
 | `src/pipeline/audit.ts` | checks the loot data against its sources |
 
 ## Licence
