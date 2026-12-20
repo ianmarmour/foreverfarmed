@@ -26,6 +26,7 @@
   --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
   --r: 6px;
+  --field: 36px; /* height of the inputs above the board */
 }
 * { box-sizing: border-box; }
 html { color-scheme: dark; }
@@ -82,7 +83,7 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 .opt[aria-pressed='true']::before { content: '✓ '; }
 .opt small { display: block; color: var(--mute); font-size: 11px; }
 .search { position: relative; display: flex; align-items: center; }
-.search input { width: 320px; max-width: 80vw; background: var(--panel); border: 1px solid var(--line2); border-radius: var(--r); padding: 8px 34px 8px 12px; color: var(--ink); font: inherit; }
+.search input { width: 280px; max-width: 80vw; height: var(--field); box-sizing: border-box; background: var(--panel); border: 1px solid var(--line2); border-radius: var(--r); padding: 0 34px 0 12px; color: var(--ink); font: inherit; font-size: 13px; }
 .search input:focus { outline: 2px solid #d9a44166; outline-offset: 1px; }
 .search kbd { position: absolute; right: 10px; font: 11px var(--mono); color: var(--mute); border: 1px solid var(--line2); border-radius: 4px; padding: 0 5px; }
 .hint { color: var(--mute); font-size: 13px; margin: -4px 0 12px; max-width: 1000px; }
@@ -139,9 +140,9 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 .grid td .warn { color: #f2b33d; font-size: 13px; margin-left: 6px; vertical-align: 1px; }
 .risk-note { border-left: 3px solid #f2b33d; padding-left: 10px; color: var(--ink2); }
 .cut { display: flex; align-items: center; gap: 6px; color: var(--mute); font-size: 13px; white-space: nowrap; }
-.cut select { background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: 6px; padding: 6px 4px; font: inherit; }
+/* DPS, Layer hops and Min drop: one size, the same height as the search box */
+.cut input, .cut select { width: 72px; height: var(--field); box-sizing: border-box; background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: var(--r); padding: 0 10px; font: inherit; font-size: 13px; }
 .hint:empty { display: none; }
-.cut input { width: 64px; background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: 6px; padding: 6px 8px; font: inherit; }
 .pace select { background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: 5px; padding: 1px 4px; font: inherit; }
 .more { display: block; margin: 16px auto 0; padding: 9px 20px; border-radius: var(--r); border: 1px solid var(--line2); background: var(--panel); color: var(--ink2); }
 .q-poor { color: var(--q-poor); } .q-common { color: var(--q-common); } .q-uncommon { color: var(--q-uncommon); }
