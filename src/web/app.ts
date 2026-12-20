@@ -172,14 +172,10 @@ const AH_CUT = 0.95; // the auction house keeps 5% of each sale
 // Gold an hour = what a kill earns * kills an hour: your pace, unless the mob can't keep up. A mob allows
 // up-at-once * 3600 / respawn kills an hour in the open world. Dungeons reset (5 instances an hour);
 // raids are one clear per lockout (Zul'Gurub and Ruins of Ahn'Qiraj every 3 days, the rest weekly).
-// Your pace on each mob: a kill takes its health / your DPS, plus pulling it, the run to the next one and looting,
-// and a share of every hour goes to eating, drinking, repairs and selling. Each layer hop costs some time too.
+// Your pace on each mob: a kill takes its health / your DPS, then you run to the next one and loot.
 const DEFAULT_DPS = 350; // about the median of the classes at level 60
 const RUN_SPEED = 7; // yards a second on foot
-const PULL_SECS = 5; // getting in range and the mob closing in
-const LOOT_SECS = 3; // looting
-const REST_SHARE = 0.25; // of the hour spent eating, drinking, repairing and selling
-const HOP_SECS = 30; // a layer hop: the invite, the load and finding the mob again
+const LOOT_SECS = 3; // looting and pulling the next one
 // Layering: every layer has its own copy of the open world's spawns, and you can hop up to 10 times an hour.
 // Each hop lands you among a fresh set of the mob (up at once), on top of what respawns where you are.
 const LAYER_HOPS = [0, 1, 2, 3, 4, 5, 6, 8, 10];
@@ -445,8 +441,8 @@ function buildMobRows(): void {
     const hp = hp0 || typicalHp(rank, max);
     // With only some spawn points up at once (a pool), the nearest live one is further away: spacing grows with sqrt.
     const gap = spawns > 1 ? (gap0 || S.typical.gap) * Math.sqrt(Math.max(1, spawns / Math.max(live, 1))) : 0;
-    const secs = hp / S.dps + PULL_SECS + gap / RUN_SPEED + LOOT_SECS;
-    const kph = Math.min(paceOf(kind, secs), cap);
+    const secs = hp / S.dps + gap / RUN_SPEED + LOOT_SECS;
+    const kph = Math.min(3600 / secs, cap);
     return { id, m, name, min, max, rank, place, kind, spawns, respawn, live, cap, hp, gap, secs, kph, perHour: (per100 / 100) * kph, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top, skin100,
       spike: (data().loot === version().hash && data().spikes?.[id]) || null };
   });
@@ -515,12 +511,6 @@ function learnTypical(): void {
   }
   const median = (a: number[]): number => a.sort((x, y) => x - y)[a.length >> 1] ?? 0;
   S.typical = { hp: new Map([...by].map(([k, v]) => [k, median(v)])), gap: median(gaps) || 30 };
-}
-
-/** Kills an hour at your own pace: the hour less rest and layer hops, over the seconds a kill takes. */
-function paceOf(kind: Kind, secs: number): number {
-  const hops = layered(kind) ? S.hops * HOP_SECS : 0;
-  return ((3600 - hops) * (1 - REST_SHARE)) / secs;
 }
 
 function capOf(kind: Kind, place: string, live: number, respawn: number): number {
@@ -761,7 +751,7 @@ function renderMobTable(): void {
     }).join('')
     : `<tr><td class="empty" colspan="${MOB_COLS.length}">No mob matches. Try another search or remove a filter.</td></tr>`;
   renderMore(rows.length);
-  $('#hint').innerHTML = `<b>${fmtInt(rows.length)}</b> of ${fmtInt(S.mobRows.length)} mobs${S.q ? ` matching “${esc(S.q)}” (mob, zone or a drop)` : ''}. <b>Gold / hour</b> = what a kill earns × kills an hour at your <b>DPS</b> (set above): each kill takes the mob's health ÷ DPS, plus ${PULL_SECS} s to pull, the run to its next spawn at ${RUN_SPEED} yards a second and ${LOOT_SECS} s to loot, with ${Math.round(REST_SHARE * 100)}% of the hour resting and ${HOP_SECS} s per hop, with <label class="pace"><select id="hops" aria-label="Layer hops an hour">${LAYER_HOPS.map((n) => `<option value="${n}" ${n === S.hops ? 'selected' : ''}>${n ? `${n} layer hop${n === 1 ? '' : 's'}` : 'no layering'}</option>`).join('')}</select> an hour</label>; fewer when its spawns can't keep up (spawns up at once × 3600 ÷ respawn${S.hops ? `, plus a fresh set of the open-world spawns on each of ${S.hops} layer hop${S.hops === 1 ? '' : 's'}` : ''}; dungeons reset 5 times an hour, raids once a lockout). A kill is worth its <b>full loot table</b> on this auction house: each item at today's price minus the 5% AH cut, for as many as sell in a day, vendor value for the rest, plus coin${S.builtSkin ? ', <b>plus the skins</b> of every skinnable corpse' : ''}${S.cut > 0 ? `. Only drops of <b>${pct(S.cut)}+</b> count (Min drop)${S.allPools ? '' : ': loading every loot table…'}` : ''}. Click a mob for every item it can drop.${S.builtSkin ? '' : ' Skinners: turn on <b>Count skins in the gold</b> under Filters.'}`;
+  $('#hint').innerHTML = `<b>${fmtInt(rows.length)}</b> of ${fmtInt(S.mobRows.length)} mobs${S.q ? ` matching “${esc(S.q)}” (mob, zone or a drop)` : ''}. <b>Gold / hour</b> = what a kill earns × kills an hour at your <b>DPS</b> (set above): each kill takes the mob's health ÷ DPS, plus the run to its next spawn at ${RUN_SPEED} yards a second and ${LOOT_SECS} s to loot, with <label class="pace"><select id="hops" aria-label="Layer hops an hour">${LAYER_HOPS.map((n) => `<option value="${n}" ${n === S.hops ? 'selected' : ''}>${n ? `${n} layer hop${n === 1 ? '' : 's'}` : 'no layering'}</option>`).join('')}</select> an hour</label>; fewer when its spawns can't keep up (spawns up at once × 3600 ÷ respawn${S.hops ? `, plus a fresh set of the open-world spawns on each of ${S.hops} layer hop${S.hops === 1 ? '' : 's'}` : ''}; dungeons reset 5 times an hour, raids once a lockout). A kill is worth its <b>full loot table</b> on this auction house: each item at today's price minus the 5% AH cut, for as many as sell in a day, vendor value for the rest, plus coin${S.builtSkin ? ', <b>plus the skins</b> of every skinnable corpse' : ''}${S.cut > 0 ? `. Only drops of <b>${pct(S.cut)}+</b> count (Min drop)${S.allPools ? '' : ': loading every loot table…'}` : ''}. Click a mob for every item it can drop.${S.builtSkin ? '' : ' Skinners: turn on <b>Count skins in the gold</b> under Filters.'}`;
 }
 
 function renderTable(): void {
@@ -952,7 +942,7 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
 
 /** The kills an hour behind a mob's gold an hour, for the hover text on that number. */
 function paceTip(m: MobView): string {
-  const own = paceOf(m.kind, m.secs);
+  const own = 3600 / m.secs;
   return m.cap < own
     ? `${kphText(m.cap)} kills an hour: its spawns allow only that many (you could kill ${kphText(own)} at ${fmtInt(S.dps)} DPS)`
     : `${kphText(m.kph)} kills an hour at ${fmtInt(S.dps)} DPS, ${durText(m.secs)} a kill`;

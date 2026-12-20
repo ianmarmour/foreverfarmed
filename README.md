@@ -16,8 +16,7 @@ can share), plus:
   recorded to tell. Each mob shows how many Forever corpses its rates rest on.
 - **Gold per hour**: mobs are ranked by what a kill earns times the kills you manage in an hour on that mob: health ÷
   your DPS (350 to start, about the median class at 60) + the run to the next spawn point (the typical distance between
-  its 1.12 spawn points, at 7 yards a second) + 5 s to pull + 3 s to loot, with 25% of the hour spent eating, drinking,
-  repairing and selling, and 30 s lost on each layer hop. That is capped by what the mob's spawns allow: spawns up at once × 3600 ÷ respawn time. A mob
+  its 1.12 spawn points, at 7 yards a second) + 3 s to loot. That is capped by what the mob's spawns allow: spawns up at once × 3600 ÷ respawn time. A mob
   with 2 spawns can't feed you like one with 40. A rare that picks one of five spots counts once. Dungeons allow
   5 instances an hour, raids one clear per lockout. Spawn counts, respawn times and "up at once" are columns too.
 - **Layering**: each layer has its own copy of the open world's spawns, so every layer hop (up to 10 an hour, a setting
