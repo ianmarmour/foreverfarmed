@@ -669,9 +669,10 @@ function sourcesBlock(r: Row): string {
   const rows = r.src.map((s) => {
     const isMob = s.k === 'm' || s.k === 's';
     const where = (isMob ? [`level ${lvlText(s.min, s.max, s.mflags)}`, s.place] : [s.skill ? `skill ${s.skill}` : '', s.place]).filter(Boolean).join(' · ');
-    return `<div class="srow${s.nf ? ' nf' : ''}"${isMob ? ` data-mob="${s.id}"` : ''}><span class="sk">${esc(SOURCES[s.k])}</span><div><b>${esc(s.name)}</b>${isMob ? rankBadge(s.rank) : ''}<small>${esc(where)}</small></div><span class="su">${units(s.per * 100)} / 100</span><span class="sp2">${pct(s.pct)}</span></div>`;
+    return `<div class="srow${s.nf ? ' nf' : ''}"${isMob ? ` data-mob="${s.id}"` : ''}><span class="sk">${esc(SOURCES[s.k])}</span><div><b>${esc(s.name)}</b>${isMob ? rankBadge(s.rank) : ''}<small>${esc(where)}</small></div><span class="sp2">${pct(s.pct)}</span><span class="su">${units(s.per * 100)}</span></div>`;
   }).join('');
-  return `<div class="d-src">${rows}</div>`;
+  // Same columns as a mob's loot table: the chance per kill, then how many drop per 100 kills (stacks can make it over 100).
+  return `<div class="d-src"><div class="srow sh"><span>Type</span><span>Source</span><span>Drop</span><span>Per 100</span></div>${rows}</div>`;
 }
 
 function openItem(id: number, push = true): void {

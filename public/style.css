@@ -210,13 +210,15 @@ html.locked { overflow: hidden; }
 .d-note { color: var(--mute); font-size: 12.5px; margin: 6px 0; }
 .d-h { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink2); margin: 24px 0 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .d-src { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.srow { display: grid; grid-template-columns: 82px 1fr auto auto; gap: 12px; align-items: center; padding: 7px 10px; background: var(--bg2); font-size: 13px; }
+.srow { display: grid; grid-template-columns: 82px minmax(0, 1fr) 62px 70px; gap: 12px; align-items: center; padding: 7px 10px; background: var(--bg2); font-size: 13px; }
 .srow[data-mob] { cursor: pointer; }
 .srow[data-mob]:hover { background: var(--panel2); }
 .srow .sk { color: var(--mute); font-size: 11.5px; }
 .srow small { display: block; color: var(--mute); font-size: 11.5px; }
 .srow .sp2 { font-weight: 600; text-align: right; }
-.srow .su { color: var(--mute); font-size: 12px; text-align: right; min-width: 70px; }
+.srow .su { color: var(--mute); font-size: 12px; text-align: right; }
+.srow.sh { background: var(--panel2); color: var(--mute); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding-top: 6px; padding-bottom: 6px; }
+.srow.sh span:nth-child(n+3) { text-align: right; }
 .srow.nf { opacity: .72; }
 .chart { width: 100%; height: auto; }
 .chart text { fill: var(--mute); font: 10.5px var(--mono); }
@@ -266,6 +268,9 @@ html.locked { overflow: hidden; }
   .item { min-width: 0; }
   .set-pop { left: 0; right: auto; width: calc(100vw - 48px); }
   .controls { flex-basis: 100%; }
+  /* Drop Sources: no Type column, so the names have room */
+  .srow { grid-template-columns: minmax(0, 1fr) 48px 56px; gap: 10px; }
+  .srow > .sk, .srow.sh > span:first-child { display: none; }
   .controls:empty { min-height: 75px; } /* the house buttons, held at their wrapped height while the market loads */
   /* Ribbon: Auction Data and Drop Data side by side, timestamps only */
   .status { flex-wrap: nowrap; gap: 14px; padding-left: 16px; padding-right: 16px; white-space: nowrap; }
