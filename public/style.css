@@ -134,7 +134,11 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 .empty { text-align: center !important; padding: 40px !important; color: var(--mute); white-space: normal !important; }
 /* Best drops stack one per line (up to three), so a mob's row is as tall whatever the item names. */
 .drops { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.grid tbody tr[data-mob] { height: 108px; }
+.grid tbody tr[data-mob] { height: 62px; }
+/* Top drops: just the icons, edged in their quality colour (name and chance on hover) */
+.chips-ic { display: flex; gap: 6px; }
+.ic-q { display: inline-flex; border: 1.5px solid currentColor; border-radius: 6px; padding: 1px; line-height: 0; }
+.ic-q .ic { border-radius: 4px; }
 .drop { display: inline-flex; align-items: center; gap: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 2px 7px 2px 3px; font-size: 12px; }
 .drop .dn { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 .drop .dp { color: var(--mute); }
@@ -229,8 +233,8 @@ html.locked { overflow: hidden; }
 }
 @media (max-width: 640px) {
   .item b, .item small { max-width: 52vw; }
-  .grid tbody tr[data-mob] { height: 76px; }
-  .col-drops { display: none; }
+  .grid tbody tr[data-mob] { height: 58px; }
+  .col-place, .col-drops { display: none; }
   .search input { width: 100%; }
   .search { width: 100%; }
   .d-stats { grid-template-columns: repeat(2, 1fr); }

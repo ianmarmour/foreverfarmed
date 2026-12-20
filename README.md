@@ -33,7 +33,7 @@ plus:
   ("Count skins in the gold") or list only skinnable mobs. A skin that also drops shares one day's sales with the
   drop, so nothing is counted twice.
 - **Min drop**: type a drop chance (e.g. 1) and only drops at least that likely count: a mob's gold per kill and per
-  hour, its best drops and its loot table total, and each item's best source. Coin always counts. The browser loads
+  hour, its top drops and its loot table total. Coin always counts. The browser loads
   every loot table once and re-prices each mob at this house's prices with the same sum the hourly job uses.
 - Every source of every item (mobs, skinning, herb and mining nodes, fishing), with links between items and mobs.
 
