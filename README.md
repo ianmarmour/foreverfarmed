@@ -41,26 +41,39 @@ Everything is TypeScript: a static page (no framework, no server code) and a few
 
 ## Where it runs
 
-The site is a **Claude artifact** published from `public/`. An hourly scheduled Claude task:
+**Cloudflare** serves the site: `public/` deployed as an assets-only Worker named `foreverfarmed`
+(`cloudflare.config.ts`) by the GitHub Actions workflow `.github/workflows/site.yml`. It runs on every push to
+`main`, every hour (at :48) and on demand (Actions → Site → Run workflow):
 
-1. clones this repository and runs `npm ci`;
-2. `npm run state:pull` restores what earlier runs kept (see below);
-3. `npm run update` compiles the page, rebuilds the loot tables when an upstream source changed, reads every
-   auction house, and refreshes the icon sheets;
-4. `npm run changed` lists the files that differ from the last publish; the task publishes just those to the
-   artifact, then records them with `node src/pipeline/changed.ts --commit`;
-5. `npm run state:push` saves the state for the next run.
+1. `npm ci` and `npm run typecheck`;
+2. `npm run state:pull` restores the data the branches below hold;
+3. with the Blizzard secrets set, `npm run update` compiles the page, rebuilds the loot tables when an upstream
+   source changed, reads every auction house and refreshes the icons and zone maps, then `npm run state:push`
+   saves it. Without them the page is built from the saved data alone;
+4. with the Cloudflare secrets set, `npx cf deploy ./public` deploys the site.
 
-The Blizzard API key is saved in the Claude environment the task runs in (its proxy adds it to requests to
-oauth.battle.net), so it never appears in this repository. Elsewhere, set `BLIZZARD_CLIENT_ID` and
-`BLIZZARD_CLIENT_SECRET`.
+Pull requests only type-check and package the site (`cf deploy --dry-run`).
 
-Between runs, two branches of this repository hold one commit each, replaced on every push:
+Set these in the repository (Settings → Secrets and variables → Actions):
+
+| Name | Kind | What |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | secret | an API token with **Workers Scripts: Edit** (plus **Zone: Workers Routes: Edit** on the zone, with a custom domain) |
+| `CLOUDFLARE_ACCOUNT_ID` | secret | the Cloudflare account to deploy to |
+| `BLIZZARD_CLIENT_ID`, `BLIZZARD_CLIENT_SECRET` | secrets | a Battle.net API client, so the workflow refreshes the data itself |
+| `SITE_DOMAIN` | variable | optional: the custom domain to serve the site on, such as `foreverfarmed.com` (a zone on the same account) |
+
+The site is also published as a **Claude artifact** by an hourly scheduled Claude task, which runs `npm run changed`
+to list the files that differ from the artifact's last publish, publishes just those, and records them with
+`node src/pipeline/changed.ts --commit`.
+
+Between runs, three branches of this repository hold one commit each, replaced on every push:
 
 | Branch | Holds | Pushed |
 |---|---|---|
-| `state` | the last auction snapshot and 48h of prices and sales per house, Blizzard API lookups, what was last published | every run |
-| `cache` | the downloaded upstream tables, the icons, and the built loot tables | when they changed |
+| `state` | the last auction snapshot and 48h of prices and sales per house, Blizzard API lookups, and the latest auction house files the site serves | by every refresh |
+| `cache` | the downloaded upstream tables, the icons, the zone maps and the built loot tables | when they changed |
+| `artifact` | which files the Claude artifact was last published with | when the artifact is published |
 
 Sales numbers need two snapshots, so "Sold / day" fills in from the second run and covers a full day after 24
 hours. `REGIONS` (default `us,eu`) picks the regions.

@@ -15,5 +15,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src/pipeline", "src/shared"]
+  "include": ["src/pipeline", "src/shared", "cloudflare.config.ts"]
 }

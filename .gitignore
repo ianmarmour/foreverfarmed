@@ -5,3 +5,5 @@ public/app.js
 .branches/
 node_modules/
 .env
+.cloudflare/
+.artifact/

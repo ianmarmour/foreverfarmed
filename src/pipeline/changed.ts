@@ -1,14 +1,15 @@
 // Which site files changed since the last publish to the Claude artifact, so an hourly run republishes only those.
 //   node src/pipeline/changed.ts            print {batches: [[{as, path}...]...], remove: [...]} as JSON
 //   node src/pipeline/changed.ts --commit   record the current files as published (run after publishing)
-// The record lives in state/published.json (kept in the state branch).
+// The record lives in .artifact/published.json (kept in the artifact branch, which only the artifact publisher pushes).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, STATE, readJson, writeJson } from './lib/util.ts';
 
 const PUBLIC = path.join(ROOT, 'public');
-const RECORD = path.join(STATE, 'published.json');
+const RECORD = path.join(ROOT, '.artifact', 'published.json');
+const LEGACY = path.join(STATE, 'published.json'); // where the record lived before it got its own branch
 const MAX_FILES = 200; // per publish call (the tool takes up to 256)
 const MAX_BYTES = 48 * 1024 * 1024; // per publish call (the tool takes up to 64 MiB)
 
@@ -25,10 +26,11 @@ function walk(dir: string, rel = ''): string[] {
 const files = walk(PUBLIC).sort((a, b) => (a === 'index.html' ? -1 : b === 'index.html' ? 1 : a.localeCompare(b)));
 const now: Record<string, string> = {};
 for (const f of files) now[f] = crypto.createHash('sha256').update(fs.readFileSync(path.join(PUBLIC, f))).digest('hex');
-const before = readJson<Record<string, string>>(RECORD, {});
+const before = readJson<Record<string, string>>(fs.existsSync(RECORD) ? RECORD : LEGACY, {});
 
 if (process.argv.includes('--commit')) {
   writeJson(RECORD, now);
+  fs.rmSync(LEGACY, { force: true });
   console.log(`recorded ${files.length} files as published`);
 } else {
   const batches: { as: string; path: string }[][] = [];
