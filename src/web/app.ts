@@ -586,7 +586,7 @@ function renderTable(): void {
         <td class="gold big" title="${m.cap ? esc(paceTip(m)) : ''}">${m.cap ? money(m.perHour, true) : '<span class="flat">—</span>'}${m.spike || m.thin ? `<span class="warn" title="${esc(warnTip(m))}">⚠</span>` : ''}</td>
         <td class="gold">${money(m.per100, true)}</td>
         <td class="col-ah">${m.per100 ? `${Math.round(m.ahShare * 100)}%` : '—'}</td>
-        <td class="col-place l">${esc(m.place)}<small>${esc(KINDS[m.kind])}</small></td>
+        <td class="col-place l">${esc(m.place)}</td>
         <td class="col-pool pool">${fmtInt(m.pool)}<small>items</small></td>
         <td class="col-spawns">${m.spawns ? fmtInt(m.spawns) : '<span class="flat">—</span>'}${m.spawns && m.live < m.spawns - 0.5 ? `<small>${kphText(m.live)} up at once</small>` : ''}</td>
         <td class="col-spawns">${respawnText(m) || `<span class="flat" title="Not in the 1.12 spawn tables: counted as ${durText(ASSUMED_RESPAWN)}">?</span>`}</td>
