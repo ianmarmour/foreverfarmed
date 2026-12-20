@@ -733,7 +733,7 @@ function renderMobTable(): void {
       const first = m.top[0];
       return `<tr data-mob="${m.id}">
         <td class="rk col-rk">${i + 1}</td>
-        <td class="item mob"><b>${esc(mobName(m.m))}</b><small>${mobLine(m)}</small>${first ? `<small class="m-top">${icon(first[0], 16)}${esc(itemName(first[0]))} ${pct(first[1])}</small>` : ''}</td>
+        <td class="item mob"><b title="${esc(mobName(m.m))}">${esc(mobName(m.m))}</b><small>${mobLine(m)}</small>${first ? `<small class="m-top" title="${esc(itemName(first[0]))} ${pct(first[1])}">${icon(first[0], 16)}<span>${esc(itemName(first[0]))} ${pct(first[1])}</span></small>` : '<small class="m-top">&nbsp;</small>'}</td>
         <td class="gold big">${m.cap ? money(m.perHour, true) : '<span class="flat">—</span>'}${m.cap ? (m.cap < 3600 / m.secs ? `<small class="capped" title="You could kill ${kphText(3600 / m.secs)} an hour, but its spawns allow only ${kphText(m.cap)}">${kphText(m.cap)} kills/h max</small>` : `<small title="${durText(m.secs)} a kill at ${fmtInt(S.dps)} DPS: health ÷ DPS, the run to the next spawn and looting">${kphText(m.kph)} kills/h</small>`) : ''}</td>
         <td class="gold">${money(m.per100, true)}</td>
         <td class="col-ah">${m.per100 ? `${Math.round(m.ahShare * 100)}%` : '—'}</td>
@@ -761,7 +761,7 @@ function renderTable(): void {
   $('#grid tbody').innerHTML = shown.length
     ? shown.map((r, i) => `<tr data-item="${r.id}">
         <td class="rk col-rk">${i + 1}</td>
-        <td class="item"><div class="item-cell">${icon(r.id)}<div><b class="q-${r.q}">${esc(itemName(r.id))}</b><small>${srcLine(r)}</small></div></div></td>
+        <td class="item"><div class="item-cell">${icon(r.id)}<div class="item-text"><b class="q-${r.q}" title="${esc(itemName(r.id))}">${esc(itemName(r.id))}</b><small>${srcLine(r)}</small></div></div></td>
         <td>${money(r.price)}</td>
         <td class="col-chg">${chg(r.chg)}</td>
         <td class="sp col-sp">${spark(r.sp)}</td>

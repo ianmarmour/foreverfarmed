@@ -111,7 +111,11 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 .item-cell { display: flex; gap: 10px; align-items: center; }
 .ic { display: inline-block; vertical-align: middle; border-radius: 5px; box-shadow: 0 0 0 1px #000a; flex: none; background-color: var(--panel2); }
 .item b { display: block; font-weight: 600; }
-.item small { display: block; color: var(--mute); font-size: 12px; white-space: normal; }
+.item small { display: block; color: var(--mute); font-size: 12px; }
+/* One line per text row so every row in a list is the same height; long text ends in … (full text on hover). */
+.item b, .item small { max-width: 230px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-text { min-width: 0; }
+.m-top span { overflow: hidden; text-overflow: ellipsis; }
 .item.mob b { font-size: 14.5px; }
 .m-top { display: flex !important; align-items: center; gap: 6px; margin-top: 2px; }
 .lv { color: var(--mute); }
@@ -130,7 +134,9 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 .new { color: var(--accent); font-size: 12px; }
 .tight { color: var(--up); } .out { color: var(--up); font-weight: 600; }
 .empty { text-align: center !important; padding: 40px !important; color: var(--mute); white-space: normal !important; }
-.drops { display: flex; gap: 6px; flex-wrap: wrap; max-width: 470px; }
+/* Best drops stack one per line (up to three), so a mob's row is as tall whatever the item names. */
+.drops { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.grid tbody tr[data-mob] { height: 108px; }
 .drop { display: inline-flex; align-items: center; gap: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 2px 7px 2px 3px; font-size: 12px; }
 .drop .dn { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 .drop .dp { color: var(--mute); }
@@ -234,6 +240,8 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
   .lh span:nth-child(4), .lr > span:nth-child(4) { display: none; }
 }
 @media (max-width: 640px) {
+  .item b, .item small { max-width: 52vw; }
+  .grid tbody tr[data-mob] { height: 76px; }
   .col-sold, .col-gold, .col-drops, .col-drop { display: none; }
   .search input { width: 100%; }
   .search { width: 100%; }
