@@ -105,7 +105,9 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 .grid tbody tr { cursor: pointer; }
 .grid tbody tr:hover td { background: #ffffff06; }
 .grid tbody tr:last-child td { border-bottom: 0; }
-.rk { color: var(--mute); font-size: 12px; width: 36px; }
+.rk { color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* Wide enough for three digits whatever the board shows, so searching never nudges the Mob column */
+.grid .col-rk { width: 60px; }
 /* The same 24px inset at both ends of a row: before the rank, after the last column */
 .grid th:first-child, .grid td:first-child { padding-left: 24px; text-align: left; }
 .grid th:last-child, .grid td:last-child { padding-right: 24px; }
@@ -276,7 +278,7 @@ html.locked { overflow: hidden; }
   .status .ago { display: none; }
   .item b, .item small { max-width: calc(100vw - 232px); } /* what the rank and gold columns and the page margins leave */
   /* Only #, Mob and Gold / hour show: the same 16px inset at both ends, and the table fits without scrolling */
-  .rk { width: 20px; }
+  .grid .col-rk { width: 51px; }
   .grid th:first-child, .grid td:first-child { padding-left: 16px; }
   .grid th:nth-child(3), .grid td:nth-child(3) { padding-right: 16px; }
   .grid tbody tr[data-mob], .grid tbody tr.sk { height: 58px; }
