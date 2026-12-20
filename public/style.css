@@ -206,7 +206,7 @@ html.locked { overflow: hidden; }
 /* Two figures, one under the other: amount, label, extra, with the labels lined up in one column */
 .d-prices { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; column-gap: 12px; row-gap: 4px; margin: 18px 0 2px; font-size: 26px; font-weight: 600; }
 .d-prices .d-price { display: contents; }
-.d-prices .d-price > span:first-child { justify-self: end; } /* amounts end together, so the coins line up */
+.d-prices.coins .d-price > span:first-child { justify-self: end; } /* two prices: they end together, so the coins line up */
 .d-chg { font-size: 14px; font-weight: 500; }
 .d-note { color: var(--mute); font-size: 12.5px; margin: 6px 0; }
 .d-h { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink2); margin: 24px 0 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
