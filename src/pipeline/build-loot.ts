@@ -457,7 +457,7 @@ for (const [npc, list] of pools) {
   const respawn = cl?.respawn ?? 0;
   const live = cl?.live ? round(cl.live * (cl.spawns > 0 ? Math.max(1, spawns / cl.spawns) : 1), 2) : spawns;
   const notable = list.filter((d) => d[1] >= 0.1 || d[3] & 1).slice(0, 60);
-  mobs.push([npc, name, minL, maxL, q?.rank ?? cl?.rank ?? 0, place, kind, spawns, Math.round(coin), rec?.opened ?? 0, flags, notable, list.length, respawn, live]);
+  mobs.push([npc, name, minL, maxL, q?.rank ?? cl?.rank ?? 0, place, kind, spawns, Math.round(coin), rec?.opened ?? 0, flags, notable, list.length, respawn, live, cl?.hp ?? 0, cl?.gap ?? 0]);
 }
 // Bosses summoned by a script have no spawn anywhere (Ragnaros, Sapphiron...): place them in the instance whose
 // mobs share most of their loot.

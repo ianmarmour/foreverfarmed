@@ -34,6 +34,9 @@
           <div class="chips" id="chips" aria-label="Active filters"></div>
           <div class="menu" id="menu" hidden></div>
         </div>
+        <label class="cut" title="Your damage per second on one target. Each kill takes the mob's health ÷ DPS, plus the run to its next spawn and looting. About 350 is the median class at level 60.">
+          DPS <input id="dps" type="number" min="1" step="any" inputmode="decimal" value="350" aria-label="Your damage per second">
+        </label>
         <label class="cut" title="Only count drops at least this likely, e.g. 1 ignores 1-in-200 world drops. Empty or 0 counts every drop.">
           Min drop <input id="cut" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="Minimum drop chance in percent"> %
         </label>
@@ -58,7 +61,7 @@
       <div class="how-grid">
         <div>
           <h3>Mobs to farm</h3>
-          <p>Every mob in WoW Forever that drops loot, including elites, rares, bosses, dungeons and raids, ranked by the <b>gold an hour</b> it earns on your auction house: what a kill earns times the kills you manage in an hour. Pick your pace (120 kills an hour to start); a mob whose spawns can't keep up counts only the kills they allow: spawns up at once × 3600 ÷ respawn time. With layering on (up to 10 layer hops an hour, set next to your pace), every hop finds a fresh set of the mob's open-world spawns, since each layer has its own. A rare that shows up in one of five spots counts once, not five times. Dungeons allow 5 instances an hour, raids one clear per lockout. Respawn timers and spawn pools are from the 1.12 spawn tables, so Forever may differ, and crowded areas respawn faster. <b>Gold / 100 kills</b> is what 100 kills earn, however long they take. Every item in the mob's loot table counts: each one at the price it actually sold for today (never above the market price) minus the 5% auction house cut, for as many as actually sell in a day; items vendors sell count at vendor price; the rest count at vendor price, plus the coin the mob drops. It starts on open-world, non-elite, hostile mobs. Change the filters to see the rest.</p>
+          <p>Every mob in WoW Forever that drops loot, including elites, rares, bosses, dungeons and raids, ranked by the <b>gold an hour</b> it earns on your auction house: what a kill earns times the kills you manage in an hour. Your kills an hour on each mob come from your <b>DPS</b> (350 to start, about the median class at 60): a kill takes the mob's health ÷ DPS, plus the run to its next spawn point at 7 yards a second and 3 seconds to loot. A mob whose spawns can't keep up counts only the kills they allow: spawns up at once × 3600 ÷ respawn time. With layering on (up to 10 layer hops an hour, set next to your pace), every hop finds a fresh set of the mob's open-world spawns, since each layer has its own. A rare that shows up in one of five spots counts once, not five times. Dungeons allow 5 instances an hour, raids one clear per lockout. Respawn timers and spawn pools are from the 1.12 spawn tables, so Forever may differ, and crowded areas respawn faster. <b>Gold / 100 kills</b> is what 100 kills earn, however long they take. Every item in the mob's loot table counts: each one at the price it actually sold for today (never above the market price) minus the 5% auction house cut, for as many as actually sell in a day; items vendors sell count at vendor price; the rest count at vendor price, plus the coin the mob drops. It starts on open-world, non-elite, hostile mobs. Change the filters to see the rest.</p>
         </div>
         <div>
           <h3>Full loot tables</h3>

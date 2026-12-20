@@ -114,7 +114,12 @@ interface MobView {
   live: number;
   /** Kills an hour the spawns allow, however fast you kill. */
   cap: number;
-  /** Kills an hour at your pace, capped by the spawns. */
+  /** Health (1.12, or a typical one for its rank and level) and the run to the next spawn, in yards. */
+  hp: number;
+  gap: number;
+  /** Seconds a kill takes you: health / DPS + the run to the next spawn + looting. */
+  secs: number;
+  /** Kills an hour at your speed, capped by the spawns. */
   kph: number;
   perHour: number;
   coin: number;
@@ -165,13 +170,15 @@ const AH_CUT = 0.95; // the auction house keeps 5% of each sale
 // Gold an hour = what a kill earns * kills an hour: your pace, unless the mob can't keep up. A mob allows
 // up-at-once * 3600 / respawn kills an hour in the open world. Dungeons reset (5 instances an hour);
 // raids are one clear per lockout (Zul'Gurub and Ruins of Ahn'Qiraj every 3 days, the rest weekly).
-const PACES = [30, 60, 90, 120, 180, 240, 360];
+// Your pace on each mob: a kill takes its health / your DPS, then you run to the next one and loot.
+const DEFAULT_DPS = 350; // about the median of the classes at level 60
+const RUN_SPEED = 7; // yards a second on foot
+const LOOT_SECS = 3; // looting and pulling the next one
 // Layering: every layer has its own copy of the open world's spawns, and you can hop up to 10 times an hour.
 // Each hop lands you among a fresh set of the mob (up at once), on top of what respawns where you are.
 const LAYER_HOPS = [0, 1, 2, 3, 4, 5, 6, 8, 10];
 const DEFAULT_LAYER_HOPS = 10;
 const layered = (k: Kind): boolean => k === 'w' || k === 't';
-const DEFAULT_PACE = 120;
 const RESETS_PER_HOUR = 5;
 const LOCKOUT_HOURS: Record<string, number> = { "Zul'Gurub": 72, "Ruins of Ahn'Qiraj": 72 };
 const RAID_LOCKOUT = 168;
@@ -208,7 +215,9 @@ const S = {
   mfilters: new Set(DEFAULT_MOB_FILTERS),
   msort: null as Sort | null,
   mob: 0,
-  pace: DEFAULT_PACE,
+  dps: DEFAULT_DPS,
+  /** Stand-ins for a mob 1.12 has no health or spawn spacing for: median health by rank and level, median spacing. */
+  typical: { hp: new Map<string, number>(), gap: 30 },
   /** Layer hops an hour (0 = layering off). */
   hops: DEFAULT_LAYER_HOPS,
   builtSkin: false,
@@ -398,7 +407,7 @@ function buildMobRows(): void {
   const skinOn = (S.builtSkin = S.mfilters.has('skin'));
   const cut = S.cut > 0 && S.allPools ? cutValues(skinOn) : null;
   S.mobRows = S.mobs.map((m): MobView => {
-    const [id, name, min, max, rank, place, kind, spawns, coin, kills, flags, notable, pool, respawn = 0, live = spawns] = m;
+    const [id, name, min, max, rank, place, kind, spawns, coin, kills, flags, notable, pool, respawn = 0, live = spawns, hp0 = 0, gap0 = 0] = m;
     let per100: number, ah: number, top: [number, number][], skin100 = 0;
     const v = vals.get(id);
     const c = cut?.get(id);
@@ -427,8 +436,12 @@ function buildMobRows(): void {
       top = t.sort((a, b) => b[0] - a[0]).slice(0, 3).map((x): [number, number] => [x[1], x[2]]);
     }
     const cap = capOf(kind, place, live, respawn);
-    const kph = Math.min(S.pace, cap);
-    return { id, m, name, min, max, rank, place, kind, spawns, respawn, live, cap, kph, perHour: (per100 / 100) * kph, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top, skin100 };
+    const hp = hp0 || typicalHp(rank, max);
+    // With only some spawn points up at once (a pool), the nearest live one is further away: spacing grows with sqrt.
+    const gap = spawns > 1 ? (gap0 || S.typical.gap) * Math.sqrt(Math.max(1, spawns / Math.max(live, 1))) : 0;
+    const secs = hp / S.dps + gap / RUN_SPEED + LOOT_SECS;
+    const kph = Math.min(3600 / secs, cap);
+    return { id, m, name, min, max, rank, place, kind, spawns, respawn, live, cap, hp, gap, secs, kph, perHour: (per100 / 100) * kph, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top, skin100 };
   });
 }
 
@@ -479,6 +492,22 @@ async function loadAllPools(): Promise<void> {
   const n = version().pools;
   const parts = await Promise.all(Array.from({ length: n }, (_, i) => pool(i).then(() => S.pools.get(i)!)));
   S.allPools = Object.assign({}, ...parts) as PoolChunk;
+}
+
+/** Median health of mobs of a rank at a level, for mobs 1.12 has no health for. */
+function typicalHp(rank: number, level: number): number {
+  return S.typical.hp.get(`${rank}|${level}`) ?? S.typical.hp.get(`0|${level}`) ?? 42 * Math.max(1, level) + 40;
+}
+function learnTypical(): void {
+  const by = new Map<string, number[]>();
+  const gaps: number[] = [];
+  for (const m of S.mobs) {
+    const [hp = 0, gap = 0] = [m[15], m[16]];
+    if (hp > 0) by.set(`${m[4]}|${m[3]}`, [...(by.get(`${m[4]}|${m[3]}`) ?? []), hp]);
+    if (gap > 0) gaps.push(gap);
+  }
+  const median = (a: number[]): number => a.sort((x, y) => x - y)[a.length >> 1] ?? 0;
+  S.typical = { hp: new Map([...by].map(([k, v]) => [k, median(v)])), gap: median(gaps) || 30 };
 }
 
 function capOf(kind: Kind, place: string, live: number, respawn: number): number {
@@ -705,7 +734,7 @@ function renderMobTable(): void {
       return `<tr data-mob="${m.id}">
         <td class="rk col-rk">${i + 1}</td>
         <td class="item mob"><b>${esc(mobName(m.m))}</b><small>${mobLine(m)}</small>${first ? `<small class="m-top">${icon(first[0], 16)}${esc(itemName(first[0]))} ${pct(first[1])}</small>` : ''}</td>
-        <td class="gold big">${m.cap ? money(m.perHour, true) : '<span class="flat">—</span>'}${m.cap && m.cap < S.pace ? `<small class="capped" title="Its spawns allow only ${kphText(m.cap)} kills an hour">${kphText(m.cap)} kills/h max</small>` : ''}</td>
+        <td class="gold big">${m.cap ? money(m.perHour, true) : '<span class="flat">—</span>'}${m.cap ? (m.cap < 3600 / m.secs ? `<small class="capped" title="You could kill ${kphText(3600 / m.secs)} an hour, but its spawns allow only ${kphText(m.cap)}">${kphText(m.cap)} kills/h max</small>` : `<small title="${durText(m.secs)} a kill at ${fmtInt(S.dps)} DPS: health ÷ DPS, the run to the next spawn and looting">${kphText(m.kph)} kills/h</small>`) : ''}</td>
         <td class="gold">${money(m.per100, true)}</td>
         <td class="col-ah">${m.per100 ? `${Math.round(m.ahShare * 100)}%` : '—'}</td>
         <td class="col-drops l">${m.top.length ? `<div class="drops">${m.top.map(([id, p]) => {
@@ -719,7 +748,7 @@ function renderMobTable(): void {
     }).join('')
     : `<tr><td class="empty" colspan="${MOB_COLS.length}">No mob matches. Try another search or remove a filter.</td></tr>`;
   renderMore(rows.length);
-  $('#hint').innerHTML = `<b>${fmtInt(rows.length)}</b> of ${fmtInt(S.mobRows.length)} mobs${S.q ? ` matching “${esc(S.q)}” (mob, zone or a drop)` : ''}. <b>Gold / hour</b> at <label class="pace"><select id="pace" aria-label="Your kill pace">${PACES.map((p) => `<option value="${p}" ${p === S.pace ? 'selected' : ''}>${p} kills</option>`).join('')}</select> an hour</label> with <label class="pace"><select id="hops" aria-label="Layer hops an hour">${LAYER_HOPS.map((n) => `<option value="${n}" ${n === S.hops ? 'selected' : ''}>${n ? `${n} layer hop${n === 1 ? '' : 's'}` : 'no layering'}</option>`).join('')}</select> an hour</label>, fewer when a mob's spawns can't keep up (spawns up at once × 3600 ÷ respawn${S.hops ? `, plus a fresh set of the open-world spawns on each of ${S.hops} layer hop${S.hops === 1 ? '' : 's'}` : ''}; dungeons reset 5 times an hour, raids once a lockout). A kill is worth its <b>full loot table</b> on this auction house: each item at today's price minus the 5% AH cut, for as many as sell in a day, vendor value for the rest, plus coin${S.builtSkin ? ', <b>plus the skins</b> of every skinnable corpse' : ''}${S.cut > 0 ? `. Only drops of <b>${pct(S.cut)}+</b> count (Min drop)${S.allPools ? '' : ': loading every loot table…'}` : ''}. Click a mob for every item it can drop.${S.builtSkin ? '' : ' Skinners: turn on <b>Count skins in the gold</b> under Filters.'}`;
+  $('#hint').innerHTML = `<b>${fmtInt(rows.length)}</b> of ${fmtInt(S.mobRows.length)} mobs${S.q ? ` matching “${esc(S.q)}” (mob, zone or a drop)` : ''}. <b>Gold / hour</b> = what a kill earns × kills an hour at your <b>DPS</b> (set above): each kill takes the mob's health ÷ DPS, plus the run to its next spawn at ${RUN_SPEED} yards a second and ${LOOT_SECS} s to loot, with <label class="pace"><select id="hops" aria-label="Layer hops an hour">${LAYER_HOPS.map((n) => `<option value="${n}" ${n === S.hops ? 'selected' : ''}>${n ? `${n} layer hop${n === 1 ? '' : 's'}` : 'no layering'}</option>`).join('')}</select> an hour</label>; fewer when its spawns can't keep up (spawns up at once × 3600 ÷ respawn${S.hops ? `, plus a fresh set of the open-world spawns on each of ${S.hops} layer hop${S.hops === 1 ? '' : 's'}` : ''}; dungeons reset 5 times an hour, raids once a lockout). A kill is worth its <b>full loot table</b> on this auction house: each item at today's price minus the 5% AH cut, for as many as sell in a day, vendor value for the rest, plus coin${S.builtSkin ? ', <b>plus the skins</b> of every skinnable corpse' : ''}${S.cut > 0 ? `. Only drops of <b>${pct(S.cut)}+</b> count (Min drop)${S.allPools ? '' : ': loading every loot table…'}` : ''}. Click a mob for every item it can drop.${S.builtSkin ? '' : ' Skinners: turn on <b>Count skins in the gold</b> under Filters.'}`;
 }
 
 function renderTable(): void {
@@ -918,9 +947,11 @@ function spawnNote(m: MobView): string {
     supply = `${up}, respawning in ${m.respawn ? `about ${durText(m.respawn)}` : `an unknown time (counted as ${durText(ASSUMED_RESPAWN)})`}`;
     if (layered(m.kind) && S.hops) supply += `, plus ${kphText(m.live)} fresh on each of your ${S.hops} layer hop${S.hops === 1 ? '' : 's'} an hour (every layer has its own spawns)`;
   }
-  const limit = m.cap < S.pace ? `Its spawns allow only <b>${kphText(m.cap)} kills an hour</b>, under your pace of ${S.pace}` : `Its spawns allow up to ${kphText(m.cap)} kills an hour, so your pace of ${S.pace} sets the rate`;
+  const own = 3600 / m.secs;
+  const pace = `At ${fmtInt(S.dps)} DPS a kill takes ${durText(m.secs)}: ${durText(m.hp / S.dps)} for its ${fmtInt(m.hp)} health${m.m[15] ? '' : ' (typical for its level; 1.12 has none)'}${m.gap ? `, ${durText(m.gap / RUN_SPEED)} to run about ${fmtInt(m.gap)} yards to the next spawn` : ''} and ${LOOT_SECS} s to loot, so you could kill ${kphText(own)} an hour`;
+  const limit = m.cap < own ? `${pace}, but its spawns allow only <b>${kphText(m.cap)}</b>` : `${pace}, and its spawns allow up to ${kphText(m.cap)}`;
   return `<div class="d-price">${money(m.perHour)}<span class="d-chg flat">per hour</span></div>
-    <p class="d-note">${supply}. ${limit}: ${kphText(m.kph)} kills × ${moneyText(m.per100 / 100)} a kill. Respawn timers and spawn pools are from the 1.12 spawn tables; Forever may differ, and crowded areas respawn faster.</p>`;
+    <p class="d-note">${supply}. ${limit}: ${kphText(m.kph)} kills × ${moneyText(m.per100 / 100)} a kill. Health, respawn timers, spawn spacing and pools are from the 1.12 tables; Forever may differ, crowded areas respawn faster, and pulling several at once kills faster.</p>`;
 }
 
 async function openMob(id: number, push = true): Promise<void> {
@@ -995,10 +1026,10 @@ function sync(): void {
   }
   save();
 }
-interface Saved { h?: string; lang?: string; f?: string[]; mf?: string[]; v?: string; p?: number; c?: number; ly?: number }
+interface Saved { h?: string; lang?: string; f?: string[]; mf?: string[]; v?: string; d?: number; c?: number; ly?: number }
 function save(): void {
   try {
-    const s: Saved = { h: S.house?.key, lang: S.lang, f: [...S.filters], mf: [...S.mfilters], v: S.view, p: S.pace, c: S.cut, ly: S.hops };
+    const s: Saved = { h: S.house?.key, lang: S.lang, f: [...S.filters], mf: [...S.mfilters], v: S.view, d: S.dps, c: S.cut, ly: S.hops };
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch { /* storage unavailable: preferences just aren't remembered */ }
 }
@@ -1078,19 +1109,13 @@ document.addEventListener('change', (e) => {
     if (S.mob) void openMob(S.mob, false);
     save();
   }
-  if (t.id === 'pace' && PACES.includes(+t.value)) {
-    S.pace = +t.value;
-    buildMobRows();
-    renderTable();
-    save();
-  }
   if (t.id === 'lang' && isLang(t.value)) {
     S.lang = t.value;
     save();
     void loadLang(S.lang).then(renderAll);
   }
 });
-let typing = 0, lootTyping = 0, cutTyping = 0;
+let typing = 0, lootTyping = 0, cutTyping = 0, dpsTyping = 0;
 /** A cutoff the user typed: a percentage from 0 to 100 (anything else means no cutoff). */
 const cutOf = (x: number): number => (Number.isFinite(x) && x > 0 ? Math.min(100, x) : 0);
 /** Apply a new cutoff everywhere: item sources, mob values (after loading every loot table) and an open drawer. */
@@ -1113,6 +1138,19 @@ document.addEventListener('input', (e) => {
   if (t.id === 'loot-q') {
     clearTimeout(lootTyping);
     lootTyping = setTimeout(() => { S.loot.q = t.value.trim(); void refreshLoot(); }, 120);
+    return;
+  }
+  if (t.id === 'dps') {
+    clearTimeout(dpsTyping);
+    dpsTyping = setTimeout(() => {
+      const d = parseFloat(t.value);
+      if (!Number.isFinite(d) || d < 1 || d === S.dps) return;
+      S.dps = Math.min(100000, d);
+      save();
+      buildMobRows();
+      renderTable();
+      if (S.mob) void openMob(S.mob, false);
+    }, 400);
     return;
   }
   if (t.id === 'cut') {
@@ -1157,7 +1195,8 @@ void (async function boot() {
   S.lang = isLang(saved.lang) ? saved.lang : isLang(guess) ? guess : 'en';
   if (Array.isArray(saved.f)) S.filters = new Set(saved.f.filter((x) => typeof x === 'string'));
   if (Array.isArray(saved.mf)) S.mfilters = new Set(saved.mf.filter((x) => x in MOB_FILTERS));
-  if (typeof saved.p === 'number' && PACES.includes(saved.p)) S.pace = saved.p;
+  if (typeof saved.d === 'number' && saved.d >= 1) S.dps = saved.d;
+  $<HTMLInputElement>('#dps').value = String(S.dps);
   if (typeof saved.ly === 'number' && LAYER_HOPS.includes(saved.ly)) S.hops = saved.ly;
   if (typeof saved.c === 'number') S.cut = cutOf(saved.c);
   $<HTMLInputElement>('#cut').value = S.cut ? String(S.cut) : '';
@@ -1176,6 +1215,7 @@ void (async function boot() {
     S.mobs = mobs;
     S.icons = icons;
     S.mobById = new Map(mobs.map((x) => [x[0], x]));
+    learnTypical();
     const want = link?.house ?? saved.h ?? m.houses[0]?.key ?? '';
     await loadHouse(m.houses.some((h) => h.key === want) ? want : (m.houses[0]?.key ?? ''));
   } catch (err) {

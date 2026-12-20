@@ -217,6 +217,41 @@ function respawnOf(rows: (name: string) => Row[]): Map<number, [number, number]>
   return new Map([...sum].filter(([, [live, rate]]) => live > 0 && rate > 0).map(([id, [live, rate]]) => [id, [Math.round((live * 3600) / rate), round(live, 2)]]));
 }
 
+/**
+ * creature -> typical yards between neighbouring spawn points: for each point the distance to the nearest other
+ * point of that creature on the same map, then the median. Points that pick among several creatures count for each.
+ */
+function gapOf(rows: (name: string) => Row[]): Map<number, number> {
+  const entries = new Map<number, number[]>();
+  for (const r of rows('creature_spawn_entry')) entries.set(num(r.guid), [...(entries.get(num(r.guid)) ?? []), num(r.entry)]);
+  const points = new Map<number, [number, number, number][]>(); // creature -> [map, x, y]
+  for (const r of rows('creature')) {
+    const ids = num(r.id) ? [num(r.id)] : (entries.get(num(r.guid)) ?? []);
+    for (const id of ids) points.set(id, [...(points.get(id) ?? []), [num(r.map), num(r.position_x), num(r.position_y)]]);
+  }
+  const out = new Map<number, number>();
+  for (const [id, pts] of points) {
+    if (pts.length < 2) continue;
+    const near: number[] = [];
+    // Plenty of points tell the typical spacing: measure from up to 400 of them, against all.
+    const step = Math.max(1, Math.floor(pts.length / 400));
+    for (let i = 0; i < pts.length; i += step) {
+      const [m, x, y] = pts[i]!;
+      let best = Infinity;
+      for (let j = 0; j < pts.length; j++) {
+        if (j === i || pts[j]![0] !== m) continue;
+        const d = Math.hypot(pts[j]![1] - x, pts[j]![2] - y);
+        if (d > 0.5 && d < best) best = d;
+      }
+      if (best < Infinity) near.push(best);
+    }
+    if (!near.length) continue;
+    near.sort((a, b) => a - b);
+    out.set(id, Math.round(near[Math.floor(near.length / 2)]!));
+  }
+  return out;
+}
+
 async function main(): Promise<void> {
   const file = process.argv[2];
   if (!file) throw new Error('usage: npm run classic -- <path to ClassicDB_*.sql.gz>');
@@ -241,6 +276,7 @@ async function main(): Promise<void> {
   }
 
   const respawn = respawnOf(rows);
+  const gaps = gapOf(rows);
 
   const creatureLoot = evaluateAll(lootRows(rows('creature_loot_template')), refs);
   const skinLoot = evaluateAll(lootRows(rows('skinning_loot_template')), refs);
@@ -251,6 +287,10 @@ async function main(): Promise<void> {
     if (allEvent.get(e)) c.event = 1;
     const rs = respawn.get(e);
     if (rs) [c.respawn, c.live] = rs;
+    const hpMin = num(r.MinLevelHealth), hpMax = Math.max(num(r.MaxLevelHealth), hpMin);
+    if (hpMax > 0) c.hp = Math.round((hpMin + hpMax) / 2);
+    const gap = gaps.get(e);
+    if (gap !== undefined) c.gap = gap;
     const loot = creatureLoot.get(num(r.LootId));
     if (loot) c.loot = loot;
     const skin = skinLoot.get(num(r.SkinningLootId));

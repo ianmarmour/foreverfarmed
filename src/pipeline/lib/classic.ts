@@ -17,6 +17,10 @@ export interface ClassicCreature {
   respawn?: number;
   /** How many are up at once: spawn points that pick among several mobs, and pools that keep only some points alive, count in part. */
   live?: number;
+  /** Health (the middle of its level range), so a kill takes hp / your DPS seconds. */
+  hp?: number;
+  /** Typical yards from one spawn point to the nearest other one (the run between kills when all are up). */
+  gap?: number;
   type: number;
   rank: number;
   event?: 1;
