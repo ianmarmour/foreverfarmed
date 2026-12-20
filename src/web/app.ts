@@ -115,8 +115,8 @@ interface MobView {
 }
 
 // Filters: inside a group any may match; across groups all must. 'only' filters each must hold.
-/** label: in the Add filter menu; chip: on the active-filter chip, when it should read differently there. */
-const MOB_FILTERS: Record<string, { label: string; chip?: string; group: string; test: (m: MobView) => boolean }> = {
+/** label: in the Add filter menu (with an optional one-line note); chip: on the active-filter chip, when it should read differently there. */
+const MOB_FILTERS: Record<string, { label: string; note?: string; chip?: string; group: string; test: (m: MobView) => boolean }> = {
   world: { label: 'Open world', group: 'place', test: (m) => m.kind === 'w' },
   dungeon: { label: 'Dungeons', group: 'place', test: (m) => m.kind === 'd' },
   raid: { label: 'Raids', group: 'place', test: (m) => m.kind === 'r' },
@@ -132,8 +132,8 @@ const MOB_FILTERS: Record<string, { label: string; chip?: string; group: string;
   lv35: { label: 'Level 35–44', group: 'level', test: (m) => m.max >= 35 && m.min < 45 },
   lv25: { label: 'Level 25–34', group: 'level', test: (m) => m.max >= 25 && m.min < 35 },
   lv1: { label: 'Under level 25', group: 'level', test: (m) => m.min < 25 },
-  // Faction NPCs only the other faction can attack (town guards and such) and mobs that only spawn during world events.
-  hostile: { label: 'Guards & event mobs', chip: 'No guards or event mobs', group: 'only', test: (m) => !(m.flags & 3) },
+  faction: { label: 'Faction NPCs', note: 'Guards and town folk only the other faction can attack', chip: 'No faction NPCs', group: 'only', test: (m) => !(m.flags & 1) },
+  event: { label: 'World event mobs', note: 'Only spawn during an event', chip: 'No world event mobs', group: 'only', test: (m) => !(m.flags & 2) },
   // Not a filter: it adds each skinnable mob's skins to its gold, so every mob stays listed.
   skin: { label: 'Skinning', chip: 'Skinning included', group: 'skin', test: () => true },
   safe: { label: '⚠ Low confidence', chip: 'No ⚠ low confidence', group: 'only', test: (m) => !m.spike && !m.thin },
@@ -142,7 +142,7 @@ const MOB_MENU: [string, string[]][] = [
   ['Location', ['world', 'dungeon', 'raid', 'bg', 'town', 'unknown']],
   ['Mob Type', ['normal', 'elite', 'rare', 'boss']],
   ['Mob Level', ['lv55', 'lv45', 'lv35', 'lv25', 'lv1']],
-  ['Exclude', ['hostile', 'safe']],
+  ['Exclude', ['faction', 'event', 'safe']],
   ['Include', ['skin']],
 ];
 const AH_CUT = 0.95; // the auction house keeps 5% of each sale
@@ -163,7 +163,7 @@ const LOCKOUT_HOURS: Record<string, number> = { "Zul'Gurub": 72, "Ruins of Ahn'Q
 const RAID_LOCKOUT = 168;
 const ASSUMED_RESPAWN = 300; // a mob 1.12 doesn't know: the usual open-world timer
 const PAGE = 100;
-const DEFAULT_MOB_FILTERS = ['world', 'normal', 'hostile']; // solo farming: elites take far longer per kill
+const DEFAULT_MOB_FILTERS = ['world', 'normal', 'faction', 'event']; // solo farming: elites take far longer per kill
 const STORE = 'loot-ledger';
 
 type Sort = [string, number];
@@ -557,7 +557,7 @@ function renderFilters(): void {
   const menu = $('#menu');
   menu.hidden = !S.menu;
   $('#chips').innerHTML = chips([...S.mfilters], 'unmfilter', (id) => MOB_FILTERS[id]?.chip ?? MOB_FILTERS[id]?.label ?? id);
-  const opt = (id: string): string => `<button class="opt" data-mfilter="${id}" aria-pressed="${S.mfilters.has(id)}">${esc(MOB_FILTERS[id]?.label ?? id)}</button>`;
+  const opt = (id: string): string => `<button class="opt" data-mfilter="${id}" aria-pressed="${S.mfilters.has(id)}">${esc(MOB_FILTERS[id]?.label ?? id)}${MOB_FILTERS[id]?.note ? `<small>${esc(MOB_FILTERS[id]!.note)}</small>` : ''}</button>`;
   menu.innerHTML = MOB_MENU.map(([h, ids]) => `<div class="mg"><div class="mh">${h}</div>${ids.map(opt).join('')}</div>`).join('');
 }
 function mobLine(m: MobView): string {
@@ -1036,7 +1036,7 @@ void (async function boot() {
   const browser = (navigator.language || 'en').toLowerCase();
   const guess = browser.startsWith('zh-tw') || browser.startsWith('zh-hk') ? 'tw' : browser.slice(0, 2);
   S.lang = isLang(saved.lang) ? saved.lang : isLang(guess) ? guess : 'en';
-  if (Array.isArray(saved.mf)) S.mfilters = new Set(saved.mf.filter((x) => x in MOB_FILTERS));
+  if (Array.isArray(saved.mf)) S.mfilters = new Set(saved.mf.flatMap((x) => (x === 'hostile' ? ['faction', 'event'] : [x])).filter((x) => x in MOB_FILTERS));
   if (typeof saved.d === 'number' && saved.d >= 1) S.dps = saved.d;
   $<HTMLInputElement>('#dps').value = String(S.dps);
   if (typeof saved.ly === 'number' && LAYER_HOPS.includes(saved.ly)) S.hops = saved.ly;
