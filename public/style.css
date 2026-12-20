@@ -1,3 +1,6 @@
+/* Lora Bold (SIL Open Font License, fonts/Lora-OFL.txt): the face closest to the wordmark lettering, for titles */
+@font-face { font-family: 'Lora'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/lora-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lora'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/lora-latin-ext-700-normal.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 :root {
   --bg: #0e1113;
   --bg2: #13171a;
@@ -24,7 +27,7 @@
   --q-artifact: #e6cc80;
   --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
-  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --serif: 'Lora', 'Iowan Old Style', Georgia, serif;
   --r: 6px;
   --field: 36px; /* height of the inputs above the board */
 }
@@ -40,11 +43,7 @@ img { display: block; }
 /* ---------- header ---------- */
 .top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 16px 24px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #151a1e, var(--bg)); }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none !important; }
-.logo { width: 26px; height: 30px; border-radius: 4px; background: var(--gold); position: relative; box-shadow: 0 0 0 1px #0006, 0 4px 14px #d9a44133; }
-.logo::before, .logo::after { content: ''; position: absolute; left: 6px; right: 6px; height: 3px; border-radius: 2px; background: var(--bg); }
-.logo::before { top: 8px; box-shadow: 0 6px 0 var(--bg); }
-.logo::after { top: 20px; right: 11px; }
-.word { font: 600 22px/1 var(--serif); letter-spacing: .01em; }
+.wordmark { display: block; height: 36px; width: auto; }
 .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-left: auto; }
 .seg { display: inline-flex; border: 1px solid var(--line2); border-radius: var(--r); overflow: hidden; }
 .seg button { background: transparent; border: 0; padding: 6px 11px; color: var(--ink2); font-size: 13px; }
@@ -171,7 +170,7 @@ html.locked { overflow: hidden; }
 .scrim.on { opacity: 1; pointer-events: auto; }
 .close { position: absolute; top: 14px; right: 16px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line2); background: var(--panel2); }
 .d-head { display: flex; gap: 14px; align-items: center; padding-right: 40px; }
-.d-name { font: 600 22px/1.2 var(--serif); }
+.d-name { font: 700 22px/1.2 var(--serif); }
 .d-sub { color: var(--mute); font-size: 13px; margin-top: 3px; }
 .d-price { font-size: 26px; font-weight: 600; margin: 18px 0 2px; display: flex; align-items: baseline; gap: 12px; }
 .d-chg { font-size: 14px; font-weight: 500; }
