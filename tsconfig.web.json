@@ -1,0 +1,19 @@
+{
+  // Browser app: src/web/app.ts -> public/app.js (no bundler, no framework). Shared data types are a .d.ts, so
+  // nothing else is emitted.
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "module": "es2022",
+    "moduleResolution": "bundler",
+    "types": [],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "outDir": "public",
+    "allowImportingTsExtensions": false,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "skipLibCheck": false
+  },
+  "include": ["src/web"]
+}

@@ -1,0 +1,7 @@
+# made by the pipeline (kept in the state and cache branches, or rebuilt)
+state/
+public/data/
+public/app.js
+.branches/
+node_modules/
+.env

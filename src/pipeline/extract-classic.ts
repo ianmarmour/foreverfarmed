@@ -1,0 +1,336 @@
+// One-off: turn the CMaNGOS classic-db SQL dump into source/classic.json.gz (committed; 1.12 data never changes).
+// Reads the dump's INSERT statements directly, no database needed.
+//
+//   git clone --depth 1 https://github.com/cmangos/classic-db
+//   npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
+import fs from 'node:fs';
+import readline from 'node:readline';
+import zlib from 'node:zlib';
+import { CLASSIC_FILE, type Classic, type ClassicCreature, type ClassicObject, type LootTable } from './lib/classic.ts';
+import { round, writeJson } from './lib/util.ts';
+
+type Value = string | number | null;
+type Row = Record<string, Value>;
+
+const WANT = new Set([
+  'item_template', 'creature', 'creature_template', 'creature_spawn_entry', 'pool_creature', 'pool_creature_template', 'pool_template', 'spawn_group', 'spawn_group_spawn', 'game_event_creature', 'gameobject', 'gameobject_template',
+  'spell_template', 'npc_vendor', 'npc_vendor_template', 'creature_loot_template', 'skinning_loot_template',
+  'gameobject_loot_template', 'fishing_loot_template', 'reference_loot_template',
+]);
+
+/** Every row of the wanted tables, as objects keyed by column name (from each CREATE TABLE). */
+async function readDump(file: string): Promise<Map<string, Row[]>> {
+  const tables = new Map<string, Row[]>();
+  const columns = new Map<string, string[]>();
+  let creating: string | null = null;
+  const input = fs.createReadStream(file).pipe(zlib.createGunzip());
+  for await (const line of readline.createInterface({ input, crlfDelay: Infinity })) {
+    if (creating) {
+      const col = /^ {2}`(\w+)`/.exec(line);
+      if (col?.[1]) columns.get(creating)?.push(col[1]);
+      else if (line.startsWith(')')) creating = null;
+      continue;
+    }
+    const create = /^CREATE TABLE `(\w+)`/.exec(line);
+    if (create?.[1]) {
+      creating = create[1];
+      columns.set(creating, []);
+      continue;
+    }
+    const insert = /^INSERT INTO `(\w+)` VALUES /.exec(line);
+    if (!insert?.[1] || !WANT.has(insert[1])) continue;
+    const cols = columns.get(insert[1]);
+    if (!cols) throw new Error(`no CREATE TABLE before INSERT INTO ${insert[1]}`);
+    let rows = tables.get(insert[1]);
+    if (!rows) tables.set(insert[1], (rows = []));
+    for (const tuple of parseTuples(line, insert[0].length)) {
+      const row: Row = {};
+      cols.forEach((c, i) => (row[c] = tuple[i] ?? null));
+      rows.push(row);
+    }
+  }
+  return tables;
+}
+
+/** `(1,'a\'b',NULL),(2,...);` into arrays of values. */
+function parseTuples(s: string, i: number): Value[][] {
+  const out: Value[][] = [];
+  let tuple: Value[] = [];
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '(') { tuple = []; i++; continue; }
+    if (c === ')') { out.push(tuple); i++; continue; }
+    if (c === ',' || c === ';' || c === ' ') { i++; continue; }
+    if (c === "'") {
+      let v = '';
+      i++;
+      while (i < s.length && s[i] !== "'") {
+        if (s[i] === '\\') {
+          const e = s[i + 1];
+          v += e === 'n' ? '\n' : e === 'r' ? '\r' : e === 't' ? '\t' : e === '0' ? '\0' : (e ?? '');
+          i += 2;
+        } else if (s[i] === "'" && s[i + 1] === "'") {
+          v += "'";
+          i += 2;
+        } else v += s[i++];
+      }
+      i++;
+      tuple.push(v);
+      continue;
+    }
+    let j = i;
+    while (j < s.length && s[j] !== ',' && s[j] !== ')') j++;
+    const raw = s.slice(i, j);
+    tuple.push(raw === 'NULL' ? null : Number(raw));
+    i = j;
+  }
+  return out;
+}
+
+const num = (v: Value | undefined): number => (typeof v === 'number' ? v : Number(v ?? 0));
+
+/** [item, chance (negative = quest), group, mincount (negative = reference id), maxcount] */
+type LootRow = [number, number, number, number, number];
+
+function lootRows(rows: Row[] = []): Map<number, LootRow[]> {
+  const m = new Map<number, LootRow[]>();
+  for (const r of rows) {
+    const e = num(r.entry);
+    const row: LootRow = [num(r.item), num(r.ChanceOrQuestChance), num(r.groupid), num(r.mincountOrRef), num(r.maxcount)];
+    const list = m.get(e);
+    if (list) list.push(row);
+    else m.set(e, [row]);
+  }
+  return m;
+}
+
+/**
+ * Expected loot per corpse/node of a loot template, following CMaNGOS rules: ungrouped entries roll on their own;
+ * a group gives one item (explicit chances first, the rest split what is left evenly); a negative mincount
+ * points to a reference template, rolled maxcount times.
+ */
+function evaluate(rows: LootRow[], refs: Map<number, LootRow[]>, mult = 1, out = new Map<number, [number, number]>(), quest = new Set<number>(), depth = 0) {
+  if (depth > 6) return { out, quest };
+  const give = ([item, ch, , mn, mx]: LootRow, p: number): void => {
+    if (mn < 0) {
+      for (let k = 0; k < Math.max(mx, 1); k++) evaluate(refs.get(-mn) ?? [], refs, mult * p, out, quest, depth + 1);
+      return;
+    }
+    if (ch < 0) quest.add(item);
+    const o = out.get(item) ?? [0, 0];
+    o[0] = 1 - (1 - o[0]) * (1 - Math.min(1, mult * p));
+    o[1] += (mult * p * (mn + Math.max(mx, mn))) / 2;
+    out.set(item, o);
+  };
+  const groups = new Map<number | 'loose', LootRow[]>();
+  let loose: LootRow[] = [];
+  for (const r of rows) {
+    if (!r[2]) { loose.push(r); continue; }
+    const g = groups.get(r[2]);
+    if (g) g.push(r);
+    else groups.set(r[2], [r]);
+  }
+  // One world-drop reference (34010) lists 33 greens ungrouped, each at 100%, where one is meant to drop:
+  // read a table like that as one equal group. Only when every ungrouped item row is at 100%: ordinary
+  // creature tables also add up past 100% ungrouped, and their chances are independent.
+  const items = loose.filter((r) => r[3] > 0);
+  if (items.length > 5 && items.length === loose.length && items.every((r) => r[1] >= 100)) {
+    groups.set('loose', items.map((r): LootRow => [r[0], 0, r[2], r[3], r[4]]));
+    loose = [];
+  }
+  for (const r of loose) give(r, Math.min(Math.abs(r[1]), 100) / 100);
+  for (const g of groups.values()) {
+    const equal = g.filter((r) => r[1] === 0);
+    let left = 1;
+    for (const r of g) {
+      if (r[1] === 0) continue;
+      const p = Math.min(Math.abs(r[1]) / 100, left);
+      left -= p;
+      give(r, p);
+    }
+    for (const r of equal) give(r, left / equal.length);
+  }
+  return { out, quest };
+}
+
+function evaluateAll(templates: Map<number, LootRow[]>, refs: Map<number, LootRow[]>): Map<number, LootTable> {
+  const res = new Map<number, LootTable>();
+  for (const [entry, rows] of templates) {
+    const { out, quest } = evaluate(rows, refs);
+    const t: LootTable = {};
+    for (const [item, [p, n]] of out) {
+      if (p <= 0) continue;
+      t[item] = quest.has(item) ? [round(p, 5), round(n, 5), 1] : [round(p, 5), round(n, 5)];
+    }
+    res.set(entry, t);
+  }
+  return res;
+}
+
+function countBy(rows: Row[] = [], key: string): Map<number, number> {
+  const m = new Map<number, number>();
+  for (const r of rows) m.set(num(r[key]), (m.get(num(r[key])) ?? 0) + 1);
+  return m;
+}
+
+/**
+ * creature -> [typical respawn seconds, how many are up at once]. A spawn point either holds one creature or (id 0)
+ * picks one of several (creature_spawn_entry); a pool or spawn group with a limit keeps only some of its points alive
+ * (one rare among its five spots). Respawn is averaged by kill rate: up-at-once * 3600 / respawn = kills an hour.
+ */
+function respawnOf(rows: (name: string) => Row[]): Map<number, [number, number]> {
+  const entries = new Map<number, number[]>();
+  for (const r of rows('creature_spawn_entry')) entries.set(num(r.guid), [...(entries.get(num(r.guid)) ?? []), num(r.entry)]);
+  const alive = new Map<number, number>(); // spawn point -> share of the time it's up
+  const limit = (guid: number, share: number): void => { alive.set(guid, Math.min(alive.get(guid) ?? 1, share)); };
+  const groupMax = new Map(rows('spawn_group').filter((r) => num(r.Type) === 0).map((r) => [num(r.Id), num(r.MaxCount)]));
+  const groupSize = countBy(rows('spawn_group_spawn'), 'Id');
+  for (const r of rows('spawn_group_spawn')) {
+    const max = groupMax.get(num(r.Id)) ?? 0;
+    if (max > 0) limit(num(r.Guid), max / (groupSize.get(num(r.Id)) ?? 1));
+  }
+  // A pool lists spawn points (pool_creature) or every spawn of a creature (pool_creature_template).
+  const poolMax = new Map(rows('pool_template').map((r) => [num(r.entry), num(r.max_limit)]));
+  const guidsOf = new Map<number, number[]>();
+  for (const r of rows('creature')) guidsOf.set(num(r.id), [...(guidsOf.get(num(r.id)) ?? []), num(r.guid)]);
+  const members = new Map<number, number[]>();
+  const add = (pool: number, guids: number[]): void => { members.set(pool, [...(members.get(pool) ?? []), ...guids]); };
+  for (const r of rows('pool_creature')) add(num(r.pool_entry), [num(r.guid)]);
+  for (const r of rows('pool_creature_template')) add(num(r.pool_entry), guidsOf.get(num(r.id)) ?? []);
+  for (const [pool, guids] of members) {
+    const max = poolMax.get(pool) ?? 0;
+    if (max > 0 && guids.length) for (const guid of guids) limit(guid, max / guids.length);
+  }
+  const sum = new Map<number, [number, number]>(); // creature -> [up at once, kills an hour]
+  for (const r of rows('creature')) {
+    const guid = num(r.guid);
+    const ids = num(r.id) ? [num(r.id)] : (entries.get(guid) ?? []);
+    const secs = Math.max(1, (num(r.spawntimesecsmin) + Math.max(num(r.spawntimesecsmax), num(r.spawntimesecsmin))) / 2);
+    const share = (alive.get(guid) ?? 1) / Math.max(1, ids.length);
+    for (const id of ids) {
+      const s = sum.get(id) ?? [0, 0];
+      s[0] += share;
+      s[1] += (share * 3600) / secs;
+      sum.set(id, s);
+    }
+  }
+  return new Map([...sum].filter(([, [live, rate]]) => live > 0 && rate > 0).map(([id, [live, rate]]) => [id, [Math.round((live * 3600) / rate), round(live, 2)]]));
+}
+
+/**
+ * creature -> typical yards between neighbouring spawn points: for each point the distance to the nearest other
+ * point of that creature on the same map, then the median. Points that pick among several creatures count for each.
+ */
+function gapOf(rows: (name: string) => Row[]): Map<number, number> {
+  const entries = new Map<number, number[]>();
+  for (const r of rows('creature_spawn_entry')) entries.set(num(r.guid), [...(entries.get(num(r.guid)) ?? []), num(r.entry)]);
+  const points = new Map<number, [number, number, number][]>(); // creature -> [map, x, y]
+  for (const r of rows('creature')) {
+    const ids = num(r.id) ? [num(r.id)] : (entries.get(num(r.guid)) ?? []);
+    for (const id of ids) points.set(id, [...(points.get(id) ?? []), [num(r.map), num(r.position_x), num(r.position_y)]]);
+  }
+  const out = new Map<number, number>();
+  for (const [id, pts] of points) {
+    if (pts.length < 2) continue;
+    const near: number[] = [];
+    // Plenty of points tell the typical spacing: measure from up to 400 of them, against all.
+    const step = Math.max(1, Math.floor(pts.length / 400));
+    for (let i = 0; i < pts.length; i += step) {
+      const [m, x, y] = pts[i]!;
+      let best = Infinity;
+      for (let j = 0; j < pts.length; j++) {
+        if (j === i || pts[j]![0] !== m) continue;
+        const d = Math.hypot(pts[j]![1] - x, pts[j]![2] - y);
+        if (d > 0.5 && d < best) best = d;
+      }
+      if (best < Infinity) near.push(best);
+    }
+    if (!near.length) continue;
+    near.sort((a, b) => a - b);
+    out.set(id, Math.round(near[Math.floor(near.length / 2)]!));
+  }
+  return out;
+}
+
+async function main(): Promise<void> {
+  const file = process.argv[2];
+  if (!file) throw new Error('usage: npm run classic -- <path to ClassicDB_*.sql.gz>');
+  const t = await readDump(file);
+  const rows = (name: string): Row[] => t.get(name) ?? [];
+  const refs = lootRows(rows('reference_loot_template'));
+
+  const items: Classic['items'] = {};
+  for (const r of rows('item_template'))
+    items[num(r.entry)] = [num(r.SellPrice), num(r.bonding), num(r.class), num(r.subclass), num(r.Quality), num(r.stackable), String(r.name ?? '')];
+
+  const spawns = countBy(rows('creature'), 'id');
+  const onEvent = new Set(rows('game_event_creature').map((r) => num(r.guid)));
+  const allEvent = new Map<number, boolean>(); // creature -> every spawn belongs to a world event
+  const perMap = new Map<number, Map<number, number>>();
+  for (const r of rows('creature')) {
+    const id = num(r.id);
+    allEvent.set(id, (allEvent.get(id) ?? true) && onEvent.has(num(r.guid)));
+    const maps = perMap.get(id) ?? new Map<number, number>();
+    maps.set(num(r.map), (maps.get(num(r.map)) ?? 0) + 1);
+    perMap.set(id, maps);
+  }
+
+  const respawn = respawnOf(rows);
+  const gaps = gapOf(rows);
+
+  const creatureLoot = evaluateAll(lootRows(rows('creature_loot_template')), refs);
+  const skinLoot = evaluateAll(lootRows(rows('skinning_loot_template')), refs);
+  const creatures: Classic['creatures'] = {};
+  for (const r of rows('creature_template')) {
+    const e = num(r.Entry);
+    const c: ClassicCreature = { gold: [num(r.MinLootGold), num(r.MaxLootGold)], spawns: spawns.get(e) ?? 0, type: num(r.CreatureType), rank: num(r.Rank) };
+    if (allEvent.get(e)) c.event = 1;
+    const rs = respawn.get(e);
+    if (rs) [c.respawn, c.live] = rs;
+    const hpMin = num(r.MinLevelHealth), hpMax = Math.max(num(r.MaxLevelHealth), hpMin);
+    if (hpMax > 0) c.hp = Math.round((hpMin + hpMax) / 2);
+    const gap = gaps.get(e);
+    if (gap !== undefined) c.gap = gap;
+    const loot = creatureLoot.get(num(r.LootId));
+    if (loot) c.loot = loot;
+    const skin = skinLoot.get(num(r.SkinningLootId));
+    if (skin) c.skin = skin;
+    const maps = perMap.get(e);
+    if (maps) c.map = [...maps].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+    creatures[e] = c;
+  }
+
+  const goLoot = evaluateAll(lootRows(rows('gameobject_loot_template')), refs);
+  const objSpawns = countBy(rows('gameobject'), 'id');
+  const objects: Classic['objects'] = {};
+  for (const r of rows('gameobject_template')) {
+    if (num(r.type) !== 3) continue;
+    const loot = goLoot.get(num(r.data1));
+    if (!loot) continue;
+    const o: ClassicObject = { name: String(r.name ?? ''), loot, lock: num(r.data0), spawns: objSpawns.get(num(r.entry)) ?? 0 };
+    objects[num(r.entry)] = o;
+  }
+
+  const fishing = Object.fromEntries(evaluateAll(lootRows(rows('fishing_loot_template')), refs));
+
+  // Items a profession makes (a spell with reagents that creates an item): not farmed.
+  const crafted = new Set<number>();
+  for (const r of rows('spell_template')) {
+    if (num(r.Reagent1) <= 0) continue;
+    if ([1, 2, 3].some((k) => num(r[`Effect${k}`]) === 24))
+      for (const k of [1, 2, 3]) if (num(r[`EffectItemType${k}`]) > 0) crafted.add(num(r[`EffectItemType${k}`]));
+  }
+  // Items vendors sell with unlimited stock: buying beats farming.
+  const vendor = new Set<number>();
+  for (const r of [...rows('npc_vendor'), ...rows('npc_vendor_template')]) if (num(r.maxcount) === 0) vendor.add(num(r.item));
+
+  const out: Classic = {
+    items, creatures, objects, fishing,
+    crafted: [...crafted].sort((a, b) => a - b),
+    vendor: [...vendor].sort((a, b) => a - b),
+  };
+  writeJson(CLASSIC_FILE, out);
+  console.log(`classic: ${Object.keys(items).length} items, ${Object.keys(creatures).length} creatures, ${Object.keys(objects).length} objects -> ${CLASSIC_FILE}`);
+}
+
+await main();

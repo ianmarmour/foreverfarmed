@@ -1,0 +1,31 @@
+{
+  "name": "forever-farmed",
+  "private": true,
+  "description": "What to farm in WoW Forever: every mob's full loot table, priced from live auction house data.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.web.json --noEmit",
+    "web": "tsc -p tsconfig.web.json",
+    "classic": "node src/pipeline/extract-classic.ts",
+    "loot": "node --use-env-proxy src/pipeline/build-loot.ts",
+    "ah": "node --use-env-proxy src/pipeline/fetch-ah.ts",
+    "icons": "node --use-env-proxy src/pipeline/icons.ts",
+    "maps": "node --use-env-proxy src/pipeline/maps.ts",
+    "update": "npm run web && npm run loot && npm run ah && npm run icons && npm run maps",
+    "state:pull": "node src/pipeline/state.ts pull",
+    "state:push": "node src/pipeline/state.ts push",
+    "changed": "node src/pipeline/changed.ts",
+    "serve": "node src/pipeline/serve.ts",
+    "audit": "node src/pipeline/audit.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "5.9"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
+  }
+}
