@@ -3,7 +3,8 @@
 #     save it to the state, cache and artifact branches, and deploy public/ to the Cloudflare Worker.
 #   pull request: type-check and package the site without deploying (no secrets needed).
 # Repository secrets: BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET (Battle.net API client), CLOUDFLARE_API_TOKEN
-# (Workers Scripts: Edit, plus Zone: Workers Routes: Edit on the zone when SITE_DOMAIN is set), CLOUDFLARE_ACCOUNT_ID.
+# (made from the "Edit Cloudflare Workers" token template, with the domain's zone when SITE_DOMAIN is set),
+# CLOUDFLARE_ACCOUNT_ID.
 # Repository variable (optional): SITE_DOMAIN, the custom domain to serve the site on.
 # Until the secrets are set the matching steps are skipped, not failed.
 name: Site

@@ -58,7 +58,7 @@ Set these in the repository (Settings → Secrets and variables → Actions):
 
 | Name | Kind | What |
 |---|---|---|
-| `CLOUDFLARE_API_TOKEN` | secret | an API token with **Workers Scripts: Edit** (plus **Zone: Workers Routes: Edit** on the zone, with a custom domain) |
+| `CLOUDFLARE_API_TOKEN` | secret | an API token made from the **Edit Cloudflare Workers** template (with your domain's zone included when you set `SITE_DOMAIN`) |
 | `CLOUDFLARE_ACCOUNT_ID` | secret | the Cloudflare account to deploy to |
 | `BLIZZARD_CLIENT_ID`, `BLIZZARD_CLIENT_SECRET` | secrets | a Battle.net API client, so the workflow refreshes the data itself |
 | `SITE_DOMAIN` | variable | optional: the custom domain to serve the site on, such as `foreverfarmed.com` (a zone on the same account) |
