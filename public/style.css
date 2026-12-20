@@ -72,8 +72,9 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 html.beta .beta-tag { display: inline-flex !important; }
 html.beta .modes { display: flex !important; }
 .beta-tag { align-items: center; height: 22px; padding: 0 9px; border-radius: 99px; border: 1px solid #f2b33d66; color: #f2b33d; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.modes { gap: 4px; margin: 0 0 18px; border-bottom: 1px solid var(--line); }
-.modes button { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 8px 14px 10px; color: var(--mute); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+/* In the top bar, after the logo: what to farm */
+.modes { gap: 4px; align-self: stretch; align-items: stretch; margin: -16px 0 -16px 8px; }
+.modes button { display: flex; align-items: center; background: none; border: 0; border-bottom: 2px solid transparent; padding: 0 12px; color: var(--mute); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .modes button:hover { color: var(--ink2); }
 .modes button[aria-pressed='true'] { color: var(--ink); border-bottom-color: var(--gold); }
 .soon { padding: 40px 0 60px; text-align: center; color: var(--mute); }
@@ -281,6 +282,8 @@ html.locked { overflow: hidden; }
   .item { min-width: 0; }
   .set-pop { left: 0; right: auto; width: calc(100vw - 48px); }
   .controls { flex-basis: 100%; }
+  .modes { order: 3; flex-basis: 100%; margin: 0; height: 38px; border-bottom: 1px solid var(--line); } /* phones: a row of its own under the logo */
+  .controls { order: 4; }
   /* Drop Sources: no Type column, so the names have room */
   .lh.src, .lr.src { grid-template-columns: minmax(0, 1fr) 90px; }
   .src .sl { display: none; }
