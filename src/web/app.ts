@@ -25,7 +25,7 @@ const FACTIONS: [string, string][] = [['alliance', 'Alliance'], ['horde', 'Horde
 const RANKS: Record<number, [string, string]> = { 1: ['Elite', 'b-elite'], 2: ['Rare elite', 'b-rare'], 3: ['Boss', 'b-boss'], 4: ['Rare', 'b-rare'] };
 const KINDS: Record<Kind, string> = { w: 'Open world', d: 'Dungeon', r: 'Raid', b: 'Battleground', t: 'Town', u: 'Unknown location' };
 
-/** How each kind of source is named in an item's "Where to get it" list. */
+/** How each kind of source is named in an item's Drop Sources list. */
 const SOURCES: Record<SourceKind, string> = { m: 'Mob drop', s: 'Skinning', h: 'Herbalism', o: 'Mining', f: 'Fishing' };
 
 interface Col { key: string; label: string; cls?: string; nosort?: boolean; l?: boolean }
@@ -657,7 +657,7 @@ function chart(r: Row): string {
     ${gridY}${bars}${area ? `<path d="${area}" fill="url(#ga)"/>` : ''}<path d="${line}" fill="none" stroke="var(--gold)" stroke-width="1.8" stroke-linejoin="round"/>${dots}
     <text x="${L}" y="${H - 6}">${ts[0] !== undefined ? utc(ts[0]) : ''} UTC</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${ts.at(-1) !== undefined ? utc(ts.at(-1)!) : ''} UTC</text>${hot}
   </svg>
-  <div class="legend"><span><i style="background:var(--gold)"></i>Market price</span><span><i style="background:var(--line2);height:8px"></i>Units listed</span></div>`;
+  <div class="legend"><span><i style="background:var(--gold)"></i>Auction price</span><span><i style="background:var(--line2);height:8px"></i>Units listed</span></div>`;
 }
 
 function sourcesBlock(r: Row): string {
@@ -688,8 +688,8 @@ function openItem(id: number, push = true): void {
     <button class="close" id="close" aria-label="Close">✕</button>
     ${from ? `<button class="back" id="back" aria-label="Back to ${esc(mobName(from))}" title="Back to ${esc(mobName(from))}">←</button>` : ''}
     <div class="d-head">${icon(id, 56)}<div><div class="d-name q-${r.q}">${esc(itemName(id))}</div><div class="d-sub">${esc(cat)} · ${houseLabel()}${tags.length ? ` · ${esc(tags.join(' · '))}` : ''}</div></div></div>
-    <div class="d-price">${money(r.price)}<span class="d-chg">${r.price ? chg(r.chg) : '<span class="flat">not listed here</span>'}</span></div>
-    <p class="d-note">Market price: average of the cheapest 15% of units listed.${r.gone ? ` Last listed ${utc(r.gone)} UTC.` : ''}${sell ? ` Vendors pay ${moneyText(sell)}.` : ''}</p>
+    <div class="d-price">${sell ? money(sell) : '<span class="flat">—</span>'}<span class="d-chg flat">Vendor Price</span></div>
+    <div class="d-price d-next">${money(r.price)}<span class="d-chg flat" title="Average of the cheapest 15% of units listed">Auction Price</span><span class="d-chg">${r.price ? chg(r.chg) : `<span class="flat">not listed${r.gone ? `, last seen ${utc(r.gone)} UTC` : ''}</span>`}</span></div>
     ${r.sp.some((v) => v !== null) ? `<h3 class="d-h">Price History</h3>${chart(r)}` : ''}
     <h3 class="d-h">Drop Sources</h3>
     ${sourcesBlock(r)}
