@@ -725,7 +725,8 @@ function openItem(id: number, push = true): void {
 /* ---------- mob drawer: the full loot table ---------- */
 /** cut: under the Minimum Drop Percent, so its value shows but isn't counted in the mob's gold. */
 interface LootLine { id: number; pct: number; per: number; f: number; value: number; ah: number; cut: boolean }
-function lootRows(list: LootLine[], risk: Map<number, string> = new Map()): string {
+/** perHour: a drop's value per 100 kills × this, its gold an hour at the mob's kill pace (0: no pace, so "—"). */
+function lootRows(list: LootLine[], risk: Map<number, string>, perHour: number): string {
   return list.map((x) => {
     const r = itemRef(x.id);
     const tag = x.f & 1 ? '<span class="badge b-quest">Quest</span>'
@@ -737,7 +738,7 @@ function lootRows(list: LootLine[], risk: Map<number, string> = new Map()): stri
       <span class="li">${icon(x.id, 22)}<b class="q-${r.q}">${esc(itemName(x.id))}</b>${tag}</span>
       <span>${pct(x.pct)}</span>
       <span>${r.sold ? fmtInt(r.sold) : '<span class="flat">—</span>'}</span>
-      <span class="gold">${x.f & 1 ? '<span class="flat">—</span>' : money(x.value)}${x.f & 1 || x.ah ? '' : `<small>${S.items[x.id]?.[4] ? 'vendor' : 'no vendor price'}</small>`}</span></div>`;
+      <span class="gold">${x.f & 1 ? '<span class="flat">—</span>' : (perHour ? money(x.value * perHour) : '<span class="flat">—</span>')}${x.f & 1 || x.ah ? '' : `<small>${S.items[x.id]?.[4] ? 'vendor' : 'no vendor price'}</small>`}</span></div>`;
   }).join('') || `<div class="lr sub"><span>No item matches.</span></div>`;
 }
 
@@ -753,14 +754,15 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
   const list = rows;
   list.sort(L.by === 'chance' ? (a, b) => b.pct - a.pct || b.value - a.value : (a, b) => b.value - a.value || b.pct - a.pct);
   const skins = value(p.s).sort((a, b) => b.value - a.value);
-  const lh = `<div class="lh"><span>Item</span><span>Drop Chance</span><span>Sells / day</span><span>Earns</span></div>`;
+  const lh = `<div class="lh"><span>Item</span><span>Drop Chance</span><span>Sells / day</span><span>Gold / Hour</span></div>`;
+  const perHour = m.cap ? m.kph / 100 : 0; // the same pace as the gold per hour at the top, so the rows add up to it
   return `
     <div class="loot">${lh}
-      ${lootRows(list, riskItems(m))}
-      <div class="lr total"><span class="li">Raw Gold</span><span></span><span></span><span class="gold">${money(m.coin * 100)}</span></div>
+      ${lootRows(list, riskItems(m), perHour)}
+      <div class="lr total"><span class="li">Raw Gold</span><span></span><span></span><span class="gold">${perHour ? money(m.coin * 100 * perHour) : '<span class="flat">—</span>'}</span></div>
     </div>
     ${S.cut > 0 ? `<p class="d-note">Only drops of ${pct(S.cut)} or more count.</p>` : ''}
-    ${skins.length ? `<h3 class="d-h">Skinning Table</h3><div class="loot">${lh}${lootRows(skins, riskItems(m))}</div>
+    ${skins.length ? `<h3 class="d-h">Skinning Table</h3><div class="loot">${lh}${lootRows(skins, riskItems(m), perHour)}</div>
       <p class="d-note">${S.builtSkin ? 'Included in gold per hour.' : 'Not in gold per hour: add <b>Include › Skinning</b> under Add filter.'}</p>` : ''}`;
 }
 
