@@ -699,13 +699,6 @@ function openItem(id: number, push = true): void {
 }
 
 /* ---------- mob drawer: the full loot table ---------- */
-function confidence(m: MobView): string {
-  if (m.flags & 4 && m.kills < 200) return `<span class="conf${m.kills >= 20 ? ' mid' : ''}"><i></i>New in Forever: drop rates from the ${fmtInt(m.kills)} corpses looted so far${m.kills < 20 ? ', still rough' : ''}</span>`;
-  if (m.kills >= 200) return `<span class="conf hi"><i></i>Drop rates measured over ${fmtInt(m.kills)} corpses looted in Forever</span>`;
-  if (m.kills >= 20) return `<span class="conf mid"><i></i>Drop rates partly measured in Forever (${fmtInt(m.kills)} corpses looted so far)</span>`;
-  return `<span class="conf"><i></i>Drop rates from the original 1.12 tables${m.kills ? ` (${fmtInt(m.kills)} corpses looted in Forever so far)` : ''}${m.flags & 4 ? ', rates for this new mob still being collected' : ''}</span>`;
-}
-
 interface LootLine { id: number; pct: number; per: number; f: number; value: number; ah: number }
 function lootRows(list: LootLine[]): string {
   return list.map((x) => {
@@ -786,7 +779,6 @@ async function openMob(id: number, push = true): Promise<void> {
     <div class="d-price">${m.cap ? money(m.perHour) : '<span class="flat">—</span>'}<span class="d-chg flat">gold per hour</span></div>
     <div class="d-price d-next">${m.cap ? kphText(m.kph) : '<span class="flat">—</span>'}<span class="d-chg flat">kills per hour</span></div>
     ${spikeNote(m)}
-    ${confidence(m)}
     <div id="spawnmap"></div>
     <h3 class="d-h">Full loot table <span class="tools">
       <input id="loot-q" type="search" placeholder="Filter items…" value="${esc(S.loot.q)}">
