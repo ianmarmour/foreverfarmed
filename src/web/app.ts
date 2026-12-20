@@ -260,6 +260,8 @@ const pct = (v: number | null | undefined): string =>
   v === null || v === undefined ? '—' : v >= 10 ? `${Math.round(v)}%` : v >= 1 ? `${v.toFixed(1)}%` : v >= 0.1 ? `${v.toFixed(2)}%` : v > 0 ? `${+v.toPrecision(2)}%` : '?';
 const units = (v: number): string => (v >= 10 ? fmtInt(v) : v >= 0.1 ? v.toFixed(1) : v > 0 ? String(+v.toPrecision(2)) : '0');
 const utc = (ts: number): string => new Date(ts * 1000).toISOString().slice(11, 16);
+/** Day and time, e.g. "Dec 18 11:32": the chart's axis spans days, so the time alone repeats. */
+const dayUtc = (ts: number): string => `${new Date(ts * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })} ${utc(ts)}`;
 function ago(ts: number): string {
   const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
   return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.floor(m / 60)} h ${m % 60} min ago` : `${Math.floor(m / 1440)} days ago`;
@@ -650,12 +652,12 @@ function chart(r: Row): string {
     .map((v) => `<line class="grid-l" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text x="${L - 8}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end">${moneyText(v)}</text>`).join('');
   const hot = ts.map((t, i) => {
     const x0 = i === 0 ? L : (xs(i - 1) + xs(i)) / 2, x1 = i === n - 1 ? W - R : (xs(i) + xs(i + 1)) / 2;
-    return `<rect class="hot" x="${x0.toFixed(1)}" y="${T}" width="${(x1 - x0).toFixed(1)}" height="${ph}"><title>${utc(t)} UTC · ${moneyText(r.sp[i])} · ${fmtInt(r.sq[i] ?? 0)} listed</title></rect>`;
+    return `<rect class="hot" x="${x0.toFixed(1)}" y="${T}" width="${(x1 - x0).toFixed(1)}" height="${ph}"><title>${dayUtc(t)} UTC · ${moneyText(r.sp[i])} · ${fmtInt(r.sq[i] ?? 0)} listed</title></rect>`;
   }).join('');
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Price and listings history">
     <defs><linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--gold)" stop-opacity=".28"/><stop offset="1" stop-color="var(--gold)" stop-opacity="0"/></linearGradient></defs>
     ${gridY}${bars}${area ? `<path d="${area}" fill="url(#ga)"/>` : ''}<path d="${line}" fill="none" stroke="var(--gold)" stroke-width="1.8" stroke-linejoin="round"/>${dots}
-    <text x="${L}" y="${H - 6}">${ts[0] !== undefined ? utc(ts[0]) : ''} UTC</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${ts.at(-1) !== undefined ? utc(ts.at(-1)!) : ''} UTC</text>${hot}
+    <text x="${L}" y="${H - 6}">${ts[0] !== undefined ? dayUtc(ts[0]) : ''} UTC</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${ts.at(-1) !== undefined ? dayUtc(ts.at(-1)!) : ''} UTC</text>${hot}
   </svg>
   <div class="legend"><span><i style="background:var(--gold)"></i>Auction price</span><span><i style="background:var(--line2);height:8px"></i>Units listed</span></div>`;
 }
@@ -669,8 +671,7 @@ function sourcesBlock(r: Row): string {
     const where = (isMob ? [`level ${lvlText(s.min, s.max, s.mflags)}`, s.place] : [s.skill ? `skill ${s.skill}` : '', s.place]).filter(Boolean).join(' · ');
     return `<div class="srow${s.nf ? ' nf' : ''}"${isMob ? ` data-mob="${s.id}"` : ''}><span class="sk">${esc(SOURCES[s.k])}</span><div><b>${esc(s.name)}</b>${isMob ? rankBadge(s.rank) : ''}<small>${esc(where)}</small></div><span class="su">${units(s.per * 100)} / 100</span><span class="sp2">${pct(s.pct)}</span></div>`;
   }).join('');
-  const more = r.nsrc - r.src.length;
-  return `<div class="d-src">${rows}</div>${more > 0 ? `<p class="d-note">…and ${fmtInt(more)} more sources. <a href="#" data-mobsearch="${esc(S.items[r.id]?.[0] ?? '')}">See every mob that drops it</a>.</p>` : ''}`;
+  return `<div class="d-src">${rows}</div>`;
 }
 
 function openItem(id: number, push = true): void {
@@ -693,8 +694,7 @@ function openItem(id: number, push = true): void {
     <div class="d-price"><span>${money(r.price)}</span><span class="d-chg flat" title="Average of the cheapest 15% of units listed">Auction Price</span><span class="d-chg">${r.price ? chg(r.chg) : `<span class="flat">not listed${r.gone ? `, last seen ${utc(r.gone)} UTC` : ''}</span>`}</span></div>
     </div>
     ${r.sp.some((v) => v !== null) ? `<h3 class="d-h">Price History</h3>${chart(r)}` : ''}
-    <h3 class="d-h">Drop Sources</h3>
-    ${sourcesBlock(r)}
+    <h3 class="d-h">Auction Stats</h3>
     <div class="d-stats">
       <div><span>Cheapest now</span><b>${money(r.min)}</b></div>
       <div><span>Listed now</span><b>${fmtInt(r.qty)}</b></div>
@@ -703,6 +703,8 @@ function openItem(id: number, push = true): void {
       <div><span>Gold / day (est.)</span><b class="gold">${money(r.gold, true)}</b></div>
       <div><span>Item ID</span><b>${r.id}</b></div>
     </div>
+    <h3 class="d-h">Drop Sources</h3>
+    ${sourcesBlock(r)}
     ${S.lang !== 'en' && it ? `<div class="d-langs"><span>en</span><div>${esc(it[0])}</div></div>` : ''}
     <div class="d-links"><a href="https://www.wowhead.com/forever/item=${r.id}" target="_blank" rel="noopener">View on Wowhead ↗</a></div>`;
   showDrawer();
@@ -920,7 +922,7 @@ function toggle(set: Set<string>, id: string): void {
 /* ---------- events ---------- */
 document.addEventListener('click', (e) => {
   const target = e.target as Element | null;
-  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootby],[data-mapzone],[data-mobsearch],#add,#clear,#more,#close,#scrim,#back');
+  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootby],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
   // The Settings popover: its button toggles it; a click anywhere else closes it.
   const pop = $('#settings');
   if (target?.closest('#settings-btn')) { setSettings(pop.hidden); return; }
@@ -946,14 +948,6 @@ document.addEventListener('click', (e) => {
     return void pool(id).then((p) => p.m && renderSpawnMap(id, p.m));
   }
   if (d.lootby) { S.loot.by = d.lootby === 'chance' ? 'chance' : 'value'; return void refreshLoot(); }
-  if (d.mobsearch !== undefined) {
-    e.preventDefault();
-    S.q = d.mobsearch;
-    $<HTMLInputElement>('#q').value = S.q;
-    S.mfilters.clear();
-    closeItem();
-    return refilter();
-  }
   if (d.mfilter) { toggle(S.mfilters, d.mfilter); return refilter(); }
   if (d.unmfilter) { S.mfilters.delete(d.unmfilter); return refilter(); }
   if (d.mob) return void openMob(+d.mob);
