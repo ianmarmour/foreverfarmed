@@ -274,7 +274,7 @@ const rankBadge = (rank: number): string => {
   return r ? `<span class="badge ${r[1]}">${r[0]}</span>` : '';
 };
 const factionName = (f: string): string => FACTIONS.find((x) => x[0] === f)?.[1] ?? f;
-const houseLabel = (): string => `${house().region.toUpperCase()} ${esc(house().ruleset)}* ${esc(factionName(house().faction))}`;
+const houseLabel = (): string => `${house().region.toUpperCase()} ${esc(house().ruleset)} ${esc(factionName(house().faction))}`;
 
 /* ---------- data ---------- */
 async function get<T>(url: string): Promise<T> {
@@ -519,7 +519,7 @@ function renderControls(): void {
     `<div class="seg" role="group" aria-label="${kind}">${items.map(([v, label]) => `<button class="${esc(v)}" data-${kind}="${esc(v)}" aria-pressed="${v === cur}">${esc(label)}</button>`).join('')}</div>`;
   $('#controls').innerHTML =
     seg(regions.map((r): [string, string] => [r, r.toUpperCase()]), h.region, 'region') +
-    `<select class="pick" id="ruleset" aria-label="Ruleset">${rulesets.map((r) => `<option value="${esc(r)}" ${r === h.ruleset ? 'selected' : ''}>${esc(r)}*</option>`).join('')}</select>` +
+    `<select class="pick" id="ruleset" aria-label="Ruleset">${rulesets.map((r) => `<option value="${esc(r)}" ${r === h.ruleset ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>` +
     seg(FACTIONS.filter(([f]) => houses.some((x) => x.region === h.region && x.faction === f)), h.faction, 'faction') +
     `<select class="pick" id="lang" aria-label="Language">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === S.lang ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
 }
@@ -541,7 +541,7 @@ function renderStatus(): void {
   const h = house();
   $('#status').innerHTML =
     `<span class="pulse${stale ? ' stale' : ''}"></span>` +
-    `<span>Auction House: <b>${h.region.toUpperCase()} · ${esc(h.ruleset)}* · ${esc(factionName(h.faction))}</b></span>` +
+    `<span>Auction House: <b>${h.region.toUpperCase()} · ${esc(h.ruleset)} · ${esc(factionName(h.faction))}</b></span>` +
     `<span>Blizzard Data: <b>${utc(d.ts)} UTC</b> (${ago(d.ts)})</span>` +
     `<span>Drop Data: <b>${esc(version().build)}</b></span>`;
 }

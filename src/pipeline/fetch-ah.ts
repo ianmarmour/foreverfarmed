@@ -23,7 +23,7 @@ const AH_CUT = 0.95;
 const log = logger('ah');
 
 // Blizzard numbers the houses but doesn't say which ruleset each belongs to. Three houses per faction/ruleset group;
-// this is our best inference (shown with a * on the site). Faction comes from the house's own name.
+// this is our best inference. Faction comes from the house's own name.
 const GROUPS: Record<number, [string, string]> = {
   110: ['A', 'PvP'], 111: ['B', 'Normal'], 112: ['C', '?'], 113: ['A', 'PvP'], 114: ['B', 'Normal'], 115: ['C', '?'],
   116: ['A', 'PvP'], 117: ['B', 'Normal'], 118: ['C', '?'], 119: ['D', 'Roleplay'], 120: ['D', 'Roleplay'],
