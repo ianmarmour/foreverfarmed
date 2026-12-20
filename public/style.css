@@ -251,6 +251,9 @@ html.locked { overflow: hidden; }
 }
 @media (max-width: 640px) {
   .item { min-width: 0; }
+  /* Ribbon: Auction Data and Drop Data side by side, timestamps only */
+  .status { flex-wrap: nowrap; gap: 14px; padding-left: 16px; padding-right: 16px; white-space: nowrap; }
+  .status .ago { display: none; }
   .item b, .item small { max-width: calc(100vw - 232px); } /* what the rank and gold columns and the page margins leave */
   /* Only #, Mob and Gold / hour show: the same 16px inset at both ends, and the table fits without scrolling */
   .rk { width: 20px; }

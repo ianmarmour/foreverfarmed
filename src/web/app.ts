@@ -549,8 +549,8 @@ function renderStatus(): void {
   const stale = Date.now() / 1000 - d.ts > 2 * 3600;
   $('#status').innerHTML =
     `<span class="pulse${stale ? ' stale' : ''}"></span>` +
-    `<span>Auction Data: <b>${utc(d.ts)} UTC</b> (${ago(d.ts)})</span>` +
-    `<span title="Loot tables for ${esc(version().build)}">Drop Data: <b>${utc(dropTs)} UTC</b> (${ago(dropTs)})</span>`;
+    `<span>Auction Data: <b>${utc(d.ts)} UTC</b> <span class="ago">(${ago(d.ts)})</span></span>` +
+    `<span title="Loot tables for ${esc(version().build)}">Drop Data: <b>${utc(dropTs)} UTC</b> <span class="ago">(${ago(dropTs)})</span></span>`;
 }
 
 function chips(active: string[], attr: string, label: (id: string) => string, cls: (id: string) => string = () => ''): string {
