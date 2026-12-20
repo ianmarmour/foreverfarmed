@@ -22,6 +22,8 @@ can share), plus:
 - **Layering**: each layer has its own copy of the open world's spawns, so every layer hop (up to 10 an hour, a setting
   next to the pace; 10 to start, or no layering) adds a fresh set of the mob: cap = up at once × 3600 ÷ respawn +
   up at once × hops. Dungeons, raids and battlegrounds are not layered.
+- **Spawn map**: a mob's details show where it spawns in Forever (QuestieDB) on its zone's map, drawn from Forever's
+  own client map tiles (wago.tools) with every explored area filled in. A mob in several zones gets a tab per zone.
 - **Price spike warning**: each hour every mob is also priced at its drops' usual prices (the median of the last 48
   hourly prices). A mob worth 1.5× or more than that gets a ⚠ beside its gold an hour (details on hover) and a note naming the drop, its
   price now and usually: low confidence, since the price may fall back. It is a label only; the ranking is unchanged.

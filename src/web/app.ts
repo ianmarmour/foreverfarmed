@@ -2,7 +2,7 @@
 // data/h/<region>-<house>.json (one auction house, refreshed hourly). Compiled to public/app.js by `npm run web`.
 // Views live in the URL hash as plain names: #us-110, #us-110-items, #us-110-mob-1837, #us-110-item-2589.
 import type {
-  Category, HouseFile, Icons, ItemRow, Items, Kind, Meta, MobRow, MobSource, Names, PoolChunk, PoolEntry, Source, SourceKind, Version,
+  Category, HouseFile, Icons, ItemRow, Items, Kind, Maps, Meta, MobRow, MobSource, Names, PoolChunk, PoolEntry, Source, SourceKind, Version,
 } from '../shared/types.d.ts';
 
 /* ---------- helpers ---------- */
@@ -235,6 +235,9 @@ const S = {
   /** Mob values at the cutoff, worked out from allPools: key says for which cutoff, skinning and house. */
   cutVals: { key: '', vals: new Map<number, [number, number, [number, number][], number]>() },
   pools: new Map<number, Promise<PoolChunk>>(),
+  maps: null as Promise<Maps> | null,
+  /** The zone shown on the open mob's spawn map. */
+  mapZone: '',
   loot: { all: false, by: 'value' as 'value' | 'chance', q: '' },
 };
 const meta = (): Meta => S.meta!;
@@ -757,7 +760,7 @@ function renderMobTable(): void {
     }).join('')
     : `<tr><td class="empty" colspan="${MOB_COLS.length}">No mob matches. Try another search or remove a filter.</td></tr>`;
   renderMore(rows.length);
-  $('#hint').innerHTML = `<b>${fmtInt(rows.length)}</b> of ${fmtInt(S.mobRows.length)} mobs${S.q ? ` matching “${esc(S.q)}” (mob, zone or a drop)` : ''}. <b>Gold / hour</b> = what a kill earns × kills an hour at your <b>DPS</b> (set above): each kill takes the mob's health ÷ DPS, plus the run to its next spawn at ${RUN_SPEED} yards a second and ${LOOT_SECS} s to loot, with <label class="pace"><select id="hops" aria-label="Layer hops an hour">${LAYER_HOPS.map((n) => `<option value="${n}" ${n === S.hops ? 'selected' : ''}>${n ? `${n} layer hop${n === 1 ? '' : 's'}` : 'no layering'}</option>`).join('')}</select> an hour</label>; fewer when its spawns can't keep up (spawns up at once × 3600 ÷ respawn${S.hops ? `, plus a fresh set of the open-world spawns on each of ${S.hops} layer hop${S.hops === 1 ? '' : 's'}` : ''}; dungeons reset 5 times an hour, raids once a lockout). A kill is worth its <b>full loot table</b> on this auction house: each item at today's price minus the 5% AH cut, for as many as sell in a day, vendor value for the rest, plus coin${S.builtSkin ? ', <b>plus the skins</b> of every skinnable corpse' : ''}${S.cut > 0 ? `. Only drops of <b>${pct(S.cut)}+</b> count (Min drop)${S.allPools ? '' : ': loading every loot table…'}` : ''}. Click a mob for every item it can drop.${S.builtSkin ? '' : ' Skinners: turn on <b>Count skins in the gold</b> under Filters.'}`;
+  $('#hint').innerHTML = S.cut > 0 && !S.allPools ? 'Loading every loot table for Min drop…' : '';
 }
 
 function renderTable(): void {
@@ -985,6 +988,7 @@ async function openMob(id: number, push = true): Promise<void> {
     <div class="d-price d-next">${m.cap ? kphText(m.kph) : '<span class="flat">—</span>'}<span class="d-chg flat">kills per hour</span></div>
     ${spikeNote(m)}
     ${confidence(m)}
+    <div id="spawnmap"></div>
     <h3 class="d-h">Full loot table <span class="tools">
       <input id="loot-q" type="search" placeholder="Filter items…" value="${esc(S.loot.q)}">
       <span class="seg"><button data-lootby="value" aria-pressed="${S.loot.by === 'value'}">By value</button><button data-lootby="chance" aria-pressed="${S.loot.by === 'chance'}">By chance</button></span>
@@ -996,6 +1000,7 @@ async function openMob(id: number, push = true): Promise<void> {
   if (push) sync();
   const p = await pool(m.id).catch(() => null);
   if (S.mob !== m.id) return;
+  if (p?.m) void renderSpawnMap(m.id, p.m, true);
   $('#loot').innerHTML = p ? renderLoot(m, p) : '<p class="d-note">Couldn\'t load the loot table. Try again in a minute.</p>';
 }
 async function refreshLoot(): Promise<void> {
@@ -1004,6 +1009,23 @@ async function refreshLoot(): Promise<void> {
   $('#loot').innerHTML = renderLoot(m, await pool(m.id));
   document.querySelectorAll<HTMLElement>('[data-lootby]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lootby === S.loot.by)));
   document.querySelectorAll<HTMLElement>('.tools [data-lootall]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.lootall === '1') === S.loot.all)));
+}
+
+/** The open mob's spawn points on its zone's map (the zone with the most of them first; others as tabs). */
+async function renderSpawnMap(id: number, points: Record<string, number[]>, fresh = false): Promise<void> {
+  const maps = await (S.maps ??= get<Maps>('data/maps.json').catch((): Maps => ({})));
+  if (S.mob !== id) return;
+  const zones = Object.keys(points).filter((z) => maps[z]).sort((a, b) => (points[b]?.length ?? 0) - (points[a]?.length ?? 0));
+  if (fresh || !zones.includes(S.mapZone)) S.mapZone = zones[0] ?? '';
+  const zone = S.mapZone;
+  const map = maps[zone];
+  const pts = points[zone] ?? [];
+  if (!map) return void ($('#spawnmap').innerHTML = '');
+  const dots: string[] = [];
+  for (let i = 0; i + 1 < pts.length; i += 2) dots.push(`<i style="left:${(pts[i]! / 10).toFixed(1)}%;top:${(pts[i + 1]! / 10).toFixed(1)}%"></i>`);
+  const tabs = zones.length > 1 ? `<div class="seg mmap-tabs">${zones.map((z) => `<button data-mapzone="${z}" aria-pressed="${z === zone}">${esc(maps[z]![1])} (${fmtInt((points[z]?.length ?? 0) / 2)})</button>`).join('')}</div>` : '';
+  $('#spawnmap').innerHTML = `<h3 class="d-h">Spawns in ${esc(map[1])}</h3>${tabs}
+    <div class="mmap"><img src="data/maps/${map[0]}.webp" alt="Map of ${esc(map[1])}" loading="lazy">${dots.join('')}</div>`;
 }
 
 function showDrawer(): void {
@@ -1073,7 +1095,7 @@ function toggle(set: Set<string>, id: string): void {
 /* ---------- events ---------- */
 document.addEventListener('click', (e) => {
   const target = e.target as Element | null;
-  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-view],[data-filter],[data-unfilter],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootall],[data-lootby],[data-mobsearch],#add,#clear,#more,#close,#scrim,#how-link');
+  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-view],[data-filter],[data-unfilter],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootall],[data-lootby],[data-mapzone],[data-mobsearch],#add,#clear,#more,#close,#scrim,#how-link');
   if (S.menu && !target?.closest('#menu, #add')) {
     S.menu = false;
     renderFilters();
@@ -1085,6 +1107,11 @@ document.addEventListener('click', (e) => {
   if (t.id === 'add') { S.menu = !S.menu; return renderFilters(); }
   if (t.id === 'clear') { (S.view === 'mobs' ? S.mfilters : S.filters).clear(); return refilter(); }
   if (d.lootall) { e.preventDefault(); S.loot.all = d.lootall === '1'; return void refreshLoot(); }
+  if (d.mapzone) {
+    S.mapZone = d.mapzone;
+    const id = S.mob;
+    return void pool(id).then((p) => p.m && renderSpawnMap(id, p.m));
+  }
   if (d.lootby) { S.loot.by = d.lootby === 'chance' ? 'chance' : 'value'; return void refreshLoot(); }
   if (d.mobsearch !== undefined) {
     e.preventDefault();
@@ -1215,6 +1242,7 @@ void (async function boot() {
   if (typeof saved.d === 'number' && saved.d >= 1) S.dps = saved.d;
   $<HTMLInputElement>('#dps').value = String(S.dps);
   if (typeof saved.ly === 'number' && LAYER_HOPS.includes(saved.ly)) S.hops = saved.ly;
+  $('#hops').innerHTML = LAYER_HOPS.map((n) => `<option value="${n}" ${n === S.hops ? 'selected' : ''}>${n || 'Off'}</option>`).join('');
   if (typeof saved.c === 'number') S.cut = cutOf(saved.c);
   $<HTMLInputElement>('#cut').value = S.cut ? String(S.cut) : '';
   S.view = link?.view ?? (saved.v === 'items' ? 'items' : 'mobs');

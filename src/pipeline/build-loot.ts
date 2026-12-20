@@ -570,6 +570,16 @@ for (const id of [...allItemIds].sort((a, b) => a - b)) {
 }
 log(`${Object.keys(items).length} items, ${sources.size} with a known source`);
 
+/** Where a mob spawns in Forever (QuestieDB): zone -> flat [x, y, x, y, ...] in tenths of a percent of the zone map. */
+function spawnPoints(npc: number): Record<string, number[]> {
+  const out: Record<string, number[]> = {};
+  for (const [zone, pts] of Object.entries(Q.npc.get(npc)?.spawns ?? {})) {
+    const flat = pts.filter(([x = -1, y = -1]) => x >= 0 && x <= 100 && y >= 0 && y <= 100).flatMap(([x = 0, y = 0]) => [Math.round(x * 10), Math.round(y * 10)]);
+    if (flat.length) out[zone] = flat;
+  }
+  return out;
+}
+
 /* ---------- write ---------- */
 fs.rmSync(OUT, { recursive: true, force: true });
 const write = (file: string, data: unknown): void => void writeJson(path.join(OUT, file), data);
@@ -579,7 +589,7 @@ write('categories.json', CATS);
 const chunks: PoolChunk[] = Array.from({ length: POOL_CHUNKS }, () => ({}));
 for (const m of mobs) {
   const chunk = chunks[m[0] % POOL_CHUNKS];
-  if (chunk) chunk[m[0]] = { l: pools.get(m[0]) ?? [], s: skins.get(m[0]) ?? [] };
+  if (chunk) chunk[m[0]] = { l: pools.get(m[0]) ?? [], s: skins.get(m[0]) ?? [], m: spawnPoints(m[0]) };
 }
 chunks.forEach((c, i) => write(`pool/${i}.json`, c));
 

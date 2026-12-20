@@ -44,7 +44,11 @@ export type PoolEntry = [number, number, number, number];
 export type MobRow = [number, string, number, number, number, string, Kind, number, number, number, number, PoolEntry[], number, number, number, number, number];
 
 /** pool/<n>.json: every mob's full loot (l) and skinning (s) tables; a mob is in chunk id % pools. */
-export type PoolChunk = Record<string, { l: PoolEntry[]; s: PoolEntry[] }>;
+/** A mob's loot (l), skins (s) and spawn points (m: Forever zone id -> flat [x, y, ...] in tenths of a percent of that zone's map). */
+export type PoolChunk = Record<string, { l: PoolEntry[]; s: PoolEntry[]; m?: Record<string, number[]> }>;
+
+/** maps.json: Forever zone (area) id -> [the map image data/maps/<id>.webp it is on, that map's name]. */
+export type Maps = Record<string, [number, string]>;
 
 /** names/<lang>.json: item and mob names in that language (only where they differ from English). */
 export interface Names {
