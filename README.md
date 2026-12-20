@@ -3,9 +3,9 @@
 What to farm in **WoW Forever**: every mob's **full** loot table, priced from live auction house data,
 for every EU and US auction house, refreshed every hour.
 
-It has the same features as farm-ticker.vercel.app (mobs ranked by gold per 100 kills, items that are worth
-farming, a price chart, sales and stock estimates, region/ruleset/faction switching, nine languages, links you
-can share), plus:
+Mobs are ranked by the gold an hour of farming them earns; any item opens with its price chart, sales and stock
+estimates and every place it comes from. Region/ruleset/faction switching, nine languages and links you can share,
+plus:
 
 - **Every mob**: 5,300+ mobs with loot, including elites, rares, bosses, dungeons, raids, battlegrounds,
   faction NPCs and the 600 mobs that are new in Forever. Filter them by place, rank, level, or "new in Forever".

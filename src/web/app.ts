@@ -25,29 +25,10 @@ const FACTIONS: [string, string][] = [['alliance', 'Alliance'], ['horde', 'Horde
 const RANKS: Record<number, [string, string]> = { 1: ['Elite', 'b-elite'], 2: ['Rare elite', 'b-rare'], 3: ['Boss', 'b-boss'], 4: ['Rare', 'b-rare'] };
 const KINDS: Record<Kind, string> = { w: 'Open world', d: 'Dungeon', r: 'Raid', b: 'Battleground', t: 'Town', u: 'Unknown location' };
 
-// What "worth farming" means. Every condition must hold.
-const FARM = { minDrop: 2, minSold: 20, minGold: 20 * 10000, maxStock: 7, minPer100: 10 * 10000 };
-const SOURCES: Record<SourceKind, { label: string; one: string; unit: string }> = {
-  m: { label: 'Mob drops', one: 'Mob drop', unit: 'kills' },
-  s: { label: 'Skinning', one: 'Skinning', unit: 'skins' },
-  h: { label: 'Herbalism', one: 'Herbalism', unit: 'nodes' },
-  o: { label: 'Mining', one: 'Mining', unit: 'nodes' },
-  f: { label: 'Fishing', one: 'Fishing', unit: 'casts' },
-};
+/** How each kind of source is named in an item's "Where to get it" list. */
+const SOURCES: Record<SourceKind, string> = { m: 'Mob drop', s: 'Skinning', h: 'Herbalism', o: 'Mining', f: 'Fishing' };
 
 interface Col { key: string; label: string; cls?: string; nosort?: boolean; l?: boolean }
-const COLS: Col[] = [
-  { key: 'rk', label: '#', cls: 'col-rk', nosort: true },
-  { key: 'name', label: 'Item', l: true },
-  { key: 'price', label: 'Price' },
-  { key: 'chg', label: '24h', cls: 'col-chg' },
-  { key: 'sp', label: 'Trend', cls: 'col-sp', nosort: true },
-  { key: 'sold', label: 'Sold / day', cls: 'col-sold' },
-  { key: 'gold', label: 'Gold / day', cls: 'col-gold' },
-  { key: 'supply', label: 'Stock', cls: 'col-stock' },
-  { key: 'drop', label: 'Drop', cls: 'col-drop' },
-  { key: 'per100', label: 'Per 100' },
-];
 const MOB_COLS: Col[] = [
   { key: 'rk', label: '#', cls: 'col-rk', nosort: true },
   { key: 'name', label: 'Mob', l: true },
@@ -76,7 +57,6 @@ interface Src {
   skill: number;
 }
 type Srcs = null | 'v' | Src[];
-interface Check { ok: boolean; text: string }
 interface Row {
   id: number;
   price: number | null;
@@ -94,11 +74,6 @@ interface Row {
   nsrc: number;
   supply: number | null;
   src: Srcs;
-  best: Src | null;
-  drop: number | null;
-  per100: number | null;
-  checks: Check[];
-  worth: boolean;
 }
 interface MobView {
   id: number;
@@ -191,7 +166,6 @@ const LOCKOUT_HOURS: Record<string, number> = { "Zul'Gurub": 72, "Ruins of Ahn'Q
 const RAID_LOCKOUT = 168;
 const ASSUMED_RESPAWN = 300; // a mob 1.12 doesn't know: the usual open-world timer
 const PAGE = 100;
-const DEFAULT_FILTERS = ['farm'];
 const DEFAULT_MOB_FILTERS = ['world', 'normal', 'hostile']; // solo farming: elites take far longer per kill
 const STORE = 'loot-ledger';
 
@@ -205,19 +179,14 @@ const S = {
   mobById: new Map<number, MobRow>(),
   house: null as Meta['houses'][number] | null,
   data: null as HouseFile | null,
-  rows: [] as Row[],
   byId: new Map<number, Row>(),
-  shown: new Map<number, Row>(),
   names: { i: {}, n: {} } as Names,
   icons: { size: 48, cols: 32, sheets: [], at: {}, items: {} } as Icons,
-  filters: new Set(DEFAULT_FILTERS),
   q: '',
   lang: 'en' as Lang,
-  sort: null as Sort | null,
   limit: PAGE,
   item: 0,
   menu: false,
-  view: 'mobs' as 'mobs' | 'items',
   mobRows: [] as MobView[],
   mfilters: new Set(DEFAULT_MOB_FILTERS),
   msort: null as Sort | null,
@@ -262,7 +231,6 @@ function moneyText(c: number | null | undefined): string {
   const g = Math.floor(c / 10000), s = Math.floor((c % 10000) / 100), cp = Math.round(c % 100);
   return g ? `${fmtInt(g)}g ${s}s` : s ? `${s}s ${cp}c` : `${cp}c`;
 }
-const goldText = (c: number): string => (c >= 10000 ? `${fmtInt(Math.floor(c / 10000))}g` : moneyText(c));
 function durText(secs: number): string {
   if (secs < 90) return `${Math.round(secs)} s`;
   if (secs < 90 * 60) return `${Math.round(secs / 60)} min`;
@@ -274,12 +242,6 @@ function chg(v: number | null): string {
   if (v === null) return '<span class="new">new</span>';
   if (v === 0) return '<span class="flat">0.0%</span>';
   return `<span class="${v > 0 ? 'up' : 'down'}">${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%</span>`;
-}
-function supplyText(r: Row): string {
-  if (r.qty === 0 && r.sold > 0) return 'sold out';
-  if (r.supply === null) return 'forever (no sales)';
-  if (r.supply < 1) return `${Math.max(1, Math.round(r.supply * 24))} h`;
-  return r.supply < 10 ? `${r.supply.toFixed(1)} days` : `${Math.round(r.supply)} days`;
 }
 function supply(r: Row): string {
   if (r.qty === 0 && r.sold > 0) return '<span class="out">sold out</span>';
@@ -316,17 +278,6 @@ const rankBadge = (rank: number): string => {
 const factionName = (f: string): string => FACTIONS.find((x) => x[0] === f)?.[1] ?? f;
 const houseLabel = (): string => `${house().region.toUpperCase()} ${esc(house().ruleset)}* ${esc(factionName(house().faction))}`;
 
-function spark(vals: (number | null)[], w = 100, h = 28): string {
-  const pts = vals.flatMap((v, i): [number, number][] => (v === null ? [] : [[i, v]]));
-  if (pts.length < 2) return '<span class="flat">—</span>';
-  const ys = pts.map((p) => p[1]);
-  const lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
-  const n = Math.max(vals.length - 1, 1);
-  const d = pts.map(([i, v], k) => `${k ? 'L' : 'M'}${((i / n) * (w - 2) + 1).toFixed(1)} ${(h - 3 - ((v - lo) / span) * (h - 6)).toFixed(1)}`).join('');
-  const up = (ys.at(-1) ?? 0) >= (ys[0] ?? 0);
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}" fill="none" stroke="${up ? 'var(--up)' : 'var(--down)'}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
-}
-
 /* ---------- data ---------- */
 async function get<T>(url: string): Promise<T> {
   const res = await fetch(url, { cache: 'no-cache' });
@@ -347,56 +298,25 @@ function sourcesOf(id: number): Srcs {
     return { k: s[0], pct: s[1], per: s[2], nf: 0, id: 0, name: s[4] || (s[0] === 'f' ? 'Open water' : ''), place: s[5], min: 0, max: 0, rank: 0, mflags: 0, skill: s[6] };
   });
 }
-const bestOf = (src: Srcs): Src | null => (Array.isArray(src) ? (src.find((s) => !s.nf && s.pct > 0 && s.pct >= S.cut) ?? null) : null);
 
-/** An item as a table row, from its market data on this house (or none: not listed here). */
+/** An item's market data on this house (or none: not listed here) and where it comes from. */
 function makeRow(id: number, m?: HouseFile['rows'][number]): Row {
   const it = S.items[id];
   const src = sourcesOf(id);
   const r: Row = {
     id, price: m?.[1] ?? null, min: m?.[2] ?? null, qty: m?.[3] ?? 0, chg: m?.[4] ?? null, sold: m?.[5] ?? 0, gold: m?.[6] ?? 0,
     sp: m?.[7] ?? [], sq: m?.[8] ?? [], gone: m?.[9] ?? null, q: qualityOf(it), cat: it?.[2] ?? 'other', flags: it?.[6] ?? 0,
-    nsrc: it?.[7] ?? 0, supply: m && m[5] > 0 ? m[3] / m[5] : null, src, best: null, drop: null, per100: null, checks: [], worth: false,
+    nsrc: it?.[7] ?? 0, supply: m && m[5] > 0 ? m[3] / m[5] : null, src,
   };
-  return withSource(r, bestOf(src));
+  return r;
 }
 
 function buildRows(): void {
-  S.rows = data().rows.map((r) => makeRow(r[0], r));
-  S.byId = new Map(S.rows.map((r) => [r.id, r]));
+  S.byId = new Map(data().rows.map((r) => [r[0], makeRow(r[0], r)]));
 }
 
 /** An item's row on this house, or a stand-in when nobody lists it here. */
 const itemRef = (id: number): Row => S.byId.get(id) ?? makeRow(id);
-
-/** The row's numbers when farmed from one particular source. */
-function withSource(r: Row, best: Src | null): Row {
-  const x: Row = { ...r, best, drop: best ? best.pct : null, per100: best && r.price ? r.price * best.per * 100 : null };
-  x.checks = farmChecks(x);
-  x.worth = x.checks.every((c) => c.ok);
-  return x;
-}
-
-function farmChecks(r: Row): Check[] {
-  const unit = r.best ? SOURCES[r.best.k].unit : 'kills';
-  const cat = S.cats[r.cat];
-  let src: string;
-  if (r.src === null) src = 'New in Forever: no drop data recorded yet';
-  else if (r.src === 'v') src = 'Sold by vendors: buy it instead';
-  else if (!r.best) src = r.src.length ? 'Only bosses, rares, raids or town NPCs drop it' : 'No mob, node or fishing spot gives it';
-  else if (r.best.k === 'm') src = `Drops ${pct(r.drop)} of the time from ${r.best.name}`;
-  else if (r.best.k === 'f') src = `${pct(r.drop)} of fishing casts`;
-  else src = `${SOURCES[r.best.k].one}: ${pct(r.drop)} of ${unit}`;
-  if (r.best && (r.drop ?? 0) < FARM.minDrop) src += ` (min ${FARM.minDrop}%)`;
-  return [
-    { ok: !!cat?.farm, text: cat?.farm ? `${cat.label}: a raw material` : `${cat?.label ?? 'Other'}: ${['weapon', 'armor', 'recipe', 'container'].includes(r.cat) ? 'not a raw material' : 'made by players, not farmed'}` },
-    { ok: !!r.best && (r.drop ?? 0) >= FARM.minDrop, text: src },
-    { ok: r.sold >= FARM.minSold, text: `Sells about ${fmtInt(r.sold)} a day (min ${FARM.minSold})` },
-    { ok: r.gold >= FARM.minGold, text: `About ${goldText(r.gold)} traded a day (min ${FARM.minGold / 10000}g)` },
-    { ok: r.supply !== null && r.supply <= FARM.maxStock, text: `Stock listed lasts ${supplyText(r)} (max ${FARM.maxStock} days)` },
-    { ok: r.per100 !== null && r.per100 >= FARM.minPer100, text: `${r.per100 !== null ? goldText(r.per100) : 'Nothing'} per 100 ${unit} (min ${FARM.minPer100 / 10000}g)` },
-  ];
-}
 
 /** What n units of an item earn here: what units really sold for minus the AH cut, for as many as sell in a day; vendor price for the rest. */
 function earn(id: number, n: number): { total: number; ah: number } {
@@ -559,47 +479,6 @@ async function pool(id: number): Promise<PoolChunk[string]> {
 }
 
 /* ---------- filtering ---------- */
-const defaultSort = (): Sort => (S.filters.has('farm') ? ['per100', -1] : ['gold', -1]);
-const rowValue = (r: Row, key: string): string | number | null => {
-  switch (key) {
-    case 'name': return itemName(r.id);
-    case 'price': return r.price;
-    case 'chg': return r.chg;
-    case 'sold': return r.sold;
-    case 'gold': return r.gold;
-    case 'supply': return r.supply;
-    case 'drop': return r.drop;
-    case 'per100': return r.per100;
-    default: return null;
-  }
-};
-function view(): Row[] {
-  const f = S.filters;
-  const srcs = [...f].filter((x) => x.startsWith('src:')).map((x) => x.slice(4));
-  const cats = [...f].filter((x) => x.startsWith('cat:')).map((x) => x.slice(4));
-  let rows = S.rows;
-  // Filtering by how you get it: judge and show each item by its best source of that kind.
-  if (srcs.length)
-    rows = rows.flatMap((r) => {
-      const s = Array.isArray(r.src) ? r.src.find((x) => srcs.includes(x.k) && !x.nf && x.pct >= Math.max(FARM.minDrop, S.cut)) : undefined;
-      return s ? [s === r.best ? r : withSource(r, s)] : [];
-    });
-  if (S.q) {
-    const q = norm(S.q);
-    rows = rows.filter((r) => norm(itemName(r.id)).includes(q) || norm(S.items[r.id]?.[0] ?? '').includes(q));
-  } else rows = rows.filter((r) => r.price);
-  if (f.has('farm')) rows = rows.filter((r) => r.worth);
-  if (cats.length) rows = rows.filter((r) => cats.includes(r.cat));
-  const [key, dir] = S.sort ?? defaultSort();
-  return [...rows].sort((a, b) => {
-    const x = rowValue(a, key), y = rowValue(b, key);
-    if (x === null) return 1;
-    if (y === null) return -1;
-    if (typeof x === 'string' || typeof y === 'string') return dir * String(x).localeCompare(String(y));
-    return dir * (x - y) || b.gold - a.gold || b.qty - a.qty;
-  });
-}
-
 function mobValue(m: MobView, key: string): number {
   switch (key) {
     case 'perHour': return m.perHour;
@@ -630,13 +509,6 @@ function mobView(): MobView[] {
   }
   const [key, dir] = S.msort ?? MOB_SORT;
   return [...rows].sort((a, b) => (key === 'name' ? dir * mobName(a.m).localeCompare(mobName(b.m)) : dir * (mobValue(a, key) - mobValue(b, key))) || b.perHour - a.perHour || b.per100 - a.per100);
-}
-
-function filterLabel(id: string): string {
-  if (id === 'farm') return 'Worth farming';
-  if (id.startsWith('src:')) return SOURCES[id.slice(4) as SourceKind]?.label ?? id;
-  if (id.startsWith('cat:')) return S.cats[id.slice(4)]?.label ?? id;
-  return id;
 }
 
 /* ---------- render ---------- */
@@ -677,12 +549,6 @@ function renderStatus(): void {
     `<span>Loot tables <b>${esc(version().build)}</b> · ${fmtInt(S.mobs.length)} mobs · ${fmtInt(version().forever.kills)} Forever corpses recorded</span>`;
 }
 
-function renderView(): void {
-  $<HTMLInputElement>('#q').placeholder = S.view === 'mobs' ? 'Search a mob, a zone or an item it drops…' : 'Search any item…';
-  $('#views').innerHTML = ([['mobs', 'Mobs to farm'], ['items', 'Items to farm']] as const)
-    .map(([v, label]) => `<button data-view="${v}" aria-pressed="${S.view === v}">${label}</button>`).join('');
-}
-
 function chips(active: string[], attr: string, label: (id: string) => string, cls: (id: string) => string = () => ''): string {
   return active.map((id) => `<button class="chip${cls(id)}" data-${attr}="${esc(id)}" title="Remove this filter">${esc(label(id))}<span aria-hidden="true">✕</span></button>`).join('') +
     `<button class="add" id="add" aria-expanded="${S.menu}" aria-controls="menu">+ Add filter</button>` +
@@ -690,37 +556,12 @@ function chips(active: string[], attr: string, label: (id: string) => string, cl
 }
 
 function renderFilters(): void {
-  renderView();
   const menu = $('#menu');
   menu.hidden = !S.menu;
-  if (S.view === 'mobs') {
-    $('#chips').innerHTML = chips([...S.mfilters], 'unmfilter', (id) => MOB_FILTERS[id]?.label ?? id);
-    const opt = (id: string): string => `<button class="opt" data-mfilter="${id}" aria-pressed="${S.mfilters.has(id)}">${esc(MOB_FILTERS[id]?.label ?? id)}</button>`;
-    menu.innerHTML = MOB_MENU.map(([h, ids]) => `<div class="mg"><div class="mh">${h}</div>${ids.map(opt).join('')}</div>`).join('');
-    return;
-  }
-  $('#chips').innerHTML = chips([...S.filters], 'unfilter', filterLabel, (id) => (id === 'farm' ? ' chip-farm' : ''));
-  const opt = (id: string, label: string, note = ''): string =>
-    `<button class="opt" data-filter="${esc(id)}" aria-pressed="${S.filters.has(id)}">${esc(label)}${note ? `<small>${note}</small>` : ''}</button>`;
-  const cats = meta().categories.filter((c) => c.key !== 'other');
-  menu.innerHTML = `
-    <div class="mg"><div class="mh">Farm check</div>${opt('farm', 'Worth farming', 'meets every condition')}</div>
-    <div class="mg"><div class="mh">How you get it</div>${Object.entries(SOURCES).map(([k, v]) => opt(`src:${k}`, v.label)).join('')}</div>
-    <div class="mg"><div class="mh">Raw materials</div>${cats.filter((c) => c.farm).map((c) => opt(`cat:${c.key}`, c.label)).join('')}</div>
-    <div class="mg"><div class="mh">Everything else</div>${cats.filter((c) => !c.farm).map((c) => opt(`cat:${c.key}`, c.label)).join('')}</div>`;
+  $('#chips').innerHTML = chips([...S.mfilters], 'unmfilter', (id) => MOB_FILTERS[id]?.label ?? id);
+  const opt = (id: string): string => `<button class="opt" data-mfilter="${id}" aria-pressed="${S.mfilters.has(id)}">${esc(MOB_FILTERS[id]?.label ?? id)}</button>`;
+  menu.innerHTML = MOB_MENU.map(([h, ids]) => `<div class="mg"><div class="mh">${h}</div>${ids.map(opt).join('')}</div>`).join('');
 }
-
-function srcLine(r: Row): string {
-  if (r.src === null) return '<span class="badge b-new">New in Forever</span>';
-  if (r.src === 'v') return 'Sold by vendors';
-  const first = r.src[0];
-  if (!r.best) return first ? `Only from ${esc(first.name)}${rankBadge(first.rank)}` : 'Crafted or disenchanted';
-  const s = r.best;
-  if (s.k === 'h' || s.k === 'o') return `${SOURCES[s.k].one} · ${esc(s.name)}`;
-  if (s.k === 'f') return `Fishing · ${esc(s.name !== 'Open water' ? s.name : s.place)}`;
-  return `${SOURCES[s.k].one} · ${esc(s.name)} <span class="lv">${lvlText(s.min, s.max, s.mflags)}</span>${rankBadge(s.rank)}`;
-}
-
 function mobLine(m: MobView): string {
   return `${esc(m.place)} · level ${lvlText(m.min, m.max, m.flags)}${rankBadge(m.rank)}${m.flags & 4 ? '<span class="badge b-new">New</span>' : ''}${m.flags & 1 ? '<span class="badge b-faction">Faction NPC</span>' : ''}${m.flags & 2 ? '<span class="badge b-dim">Event</span>' : ''}`;
 }
@@ -735,7 +576,7 @@ function renderMore(total: number): void {
   more.textContent = `Show more (${fmtInt(total - S.limit)} left)`;
 }
 
-function renderMobTable(): void {
+function renderTable(): void {
   const rows = mobView();
   const [skey, sdir] = S.msort ?? MOB_SORT;
   $('#grid thead').innerHTML = head(MOB_COLS, skey, sdir);
@@ -761,41 +602,6 @@ function renderMobTable(): void {
     : `<tr><td class="empty" colspan="${MOB_COLS.length}">No mob matches. Try another search or remove a filter.</td></tr>`;
   renderMore(rows.length);
   $('#hint').innerHTML = S.cut > 0 && !S.allPools ? 'Loading every loot table for Min drop…' : '';
-}
-
-function renderTable(): void {
-  if (S.view === 'mobs') return renderMobTable();
-  const rows = view();
-  const [skey, sdir] = S.sort ?? defaultSort();
-  $('#grid thead').innerHTML = head(COLS, skey, sdir);
-  S.shown = new Map(rows.map((r) => [r.id, r]));
-  const shown = rows.slice(0, S.limit);
-  $('#grid tbody').innerHTML = shown.length
-    ? shown.map((r, i) => `<tr data-item="${r.id}">
-        <td class="rk col-rk">${i + 1}</td>
-        <td class="item"><div class="item-cell">${icon(r.id)}<div class="item-text"><b class="q-${r.q}" title="${esc(itemName(r.id))}">${esc(itemName(r.id))}</b><small>${srcLine(r)}</small></div></div></td>
-        <td>${money(r.price)}</td>
-        <td class="col-chg">${chg(r.chg)}</td>
-        <td class="sp col-sp">${spark(r.sp)}</td>
-        <td class="col-sold">${r.sold ? fmtInt(r.sold) : '<span class="flat">0</span>'}</td>
-        <td class="gold col-gold">${r.gold ? money(r.gold, true) : '<span class="flat">—</span>'}</td>
-        <td class="col-stock">${supply(r)}</td>
-        <td class="col-drop">${r.drop !== null ? pct(r.drop) : '<span class="flat">—</span>'}</td>
-        <td class="gold per">${r.per100 !== null && r.best ? `${money(r.per100, true)}<small>${SOURCES[r.best.k].unit}</small>` : '<span class="flat">—</span>'}</td>
-      </tr>`).join('')
-    : `<tr><td class="empty" colspan="${COLS.length}">${emptyText()}</td></tr>`;
-  renderMore(rows.length);
-  const n = `<b>${fmtInt(rows.length)}</b> item${rows.length === 1 ? '' : 's'}`;
-  $('#hint').innerHTML = S.filters.has('farm')
-    ? `${n} worth farming${S.q ? ` matching “${esc(S.q)}”` : ''}. Each is a raw material that drops at least ${FARM.minDrop}% of the time from a mob you can farm, a node or a fishing spot, sells ${FARM.minSold}+ a day, trades ${FARM.minGold / 10000}g+ a day, has under ${FARM.maxStock} days of stock listed and earns ${FARM.minPer100 / 10000}g+ per 100 kills, nodes or casts. Click an item to see each check and every source.`
-    : `${n}${S.q ? ` matching “${esc(S.q)}”` : ''}. Add <b>Worth farming</b> to keep only what's worth your time.`;
-  if (S.cut > 0) $('#hint').innerHTML += ` Each item is judged by its best source that gives it at least <b>${pct(S.cut)}</b> of the time (Min drop).`;
-}
-
-function emptyText(): string {
-  if (S.q) return S.filters.size ? 'No item matches that search with these filters. Try removing a filter.' : 'No item matches that search on this auction house.';
-  if (S.filters.has('farm')) return 'Nothing meets every condition with these filters right now. Remove a filter, or check back after the next hourly update.';
-  return 'Nothing here yet. Sales data builds up with every hourly update.';
 }
 
 function renderAll(): void {
@@ -856,7 +662,7 @@ function sourcesBlock(r: Row): string {
   const rows = r.src.map((s) => {
     const isMob = s.k === 'm' || s.k === 's';
     const where = (isMob ? [`level ${lvlText(s.min, s.max, s.mflags)}`, s.place] : [s.skill ? `skill ${s.skill}` : '', s.place]).filter(Boolean).join(' · ');
-    return `<div class="srow${s.nf ? ' nf' : ''}"${isMob ? ` data-mob="${s.id}"` : ''}><span class="sk">${esc(SOURCES[s.k].one)}</span><div><b>${esc(s.name)}</b>${isMob ? rankBadge(s.rank) : ''}<small>${esc(where)}</small></div><span class="su">${units(s.per * 100)} / 100</span><span class="sp2">${pct(s.pct)}</span></div>`;
+    return `<div class="srow${s.nf ? ' nf' : ''}"${isMob ? ` data-mob="${s.id}"` : ''}><span class="sk">${esc(SOURCES[s.k])}</span><div><b>${esc(s.name)}</b>${isMob ? rankBadge(s.rank) : ''}<small>${esc(where)}</small></div><span class="su">${units(s.per * 100)} / 100</span><span class="sp2">${pct(s.pct)}</span></div>`;
   }).join('');
   const more = r.nsrc - r.src.length;
   return `<div class="d-src">${rows}</div>${more > 0 ? `<p class="d-note">…and ${fmtInt(more)} more sources. <a href="#" data-mobsearch="${esc(S.items[r.id]?.[0] ?? '')}">See every mob that drops it</a>.</p>` : ''}`;
@@ -864,7 +670,7 @@ function sourcesBlock(r: Row): string {
 
 function openItem(id: number, push = true): void {
   if (!S.items[id]) return closeItem();
-  const r = S.shown.get(id) ?? itemRef(id);
+  const r = itemRef(id);
   S.item = id;
   S.mob = 0;
   const it = S.items[id];
@@ -877,8 +683,6 @@ function openItem(id: number, push = true): void {
     <div class="d-head">${icon(id, 56)}<div><div class="d-name q-${r.q}">${esc(itemName(id))}</div><div class="d-sub">${esc(cat)} · ${houseLabel()}${tags.length ? ` · ${esc(tags.join(' · '))}` : ''}</div></div></div>
     <div class="d-price">${money(r.price)}<span class="d-chg">${r.price ? chg(r.chg) : '<span class="flat">not listed here</span>'}</span></div>
     <p class="d-note">Market price: average of the cheapest 15% of units listed.${r.gone ? ` Last listed ${utc(r.gone)} UTC.` : ''}${sell ? ` Vendors pay ${moneyText(sell)}.` : ''}</p>
-    <h3 class="d-h">Worth farming? <span class="${r.worth ? 'yes' : 'no'}">${r.worth ? 'Yes' : 'No'}</span></h3>
-    <ul class="checks">${r.checks.map((c) => `<li class="${c.ok ? 'ok' : 'ko'}">${esc(c.text)}</li>`).join('')}</ul>
     <h3 class="d-h">Where to get it</h3>
     ${sourcesBlock(r)}
     ${r.sp.some((v) => v !== null) ? `<h3 class="d-h">Price, last ${data().spark.length} updates</h3>${chart(r)}` : ''}
@@ -891,7 +695,7 @@ function openItem(id: number, push = true): void {
       <div><span>Item ID</span><b>${r.id}</b></div>
     </div>
     ${S.lang !== 'en' && it ? `<div class="d-langs"><span>en</span><div>${esc(it[0])}</div></div>` : ''}
-    <div class="d-links"><a href="https://www.wowhead.com/forever/item=${r.id}" target="_blank" rel="noopener">Item on Wowhead ↗</a><a href="#how" id="how-link">How these numbers work</a><a href="#${house().key}-item-${r.id}">Link to this item</a></div>`;
+    <div class="d-links"><a href="https://www.wowhead.com/forever/item=${r.id}" target="_blank" rel="noopener">Item on Wowhead ↗</a><a href="#${house().key}-item-${r.id}">Link to this item</a></div>`;
   showDrawer();
   if (push) sync();
 }
@@ -1045,16 +849,16 @@ function closeItem(): void {
 }
 
 /* ---------- state: the view in the URL hash, preferences in local storage ---------- */
-/** #us-110, #us-110-items, #us-110-mob-1837, #us-110-item-2589 */
+/** #us-110, #us-110-mob-1837, #us-110-item-2589 (an old #us-110-items link opens the board) */
 function hashFor(): string {
   if (!S.house) return '';
   const k = S.house.key;
-  return S.mob ? `${k}-mob-${S.mob}` : S.item ? `${k}-item-${S.item}` : S.view === 'items' ? `${k}-items` : k;
+  return S.mob ? `${k}-mob-${S.mob}` : S.item ? `${k}-item-${S.item}` : k;
 }
-function parseHash(h: string): { house: string; view?: 'items'; mob?: number; item?: number } | null {
-  const m = /^([a-z]+-\d+)(?:-(items|mob-(\d+)|item-(\d+)))?$/.exec(h.replace(/^#/, ''));
+function parseHash(h: string): { house: string; mob?: number; item?: number } | null {
+  const m = /^([a-z]+-\d+)(?:-(?:items|mob-(\d+)|item-(\d+)))?$/.exec(h.replace(/^#/, ''));
   if (!m?.[1]) return null;
-  return { house: m[1], ...(m[2] === 'items' || m[4] ? { view: 'items' as const } : {}), ...(m[3] ? { mob: +m[3] } : {}), ...(m[4] ? { item: +m[4] } : {}) };
+  return { house: m[1], ...(m[2] ? { mob: +m[2] } : {}), ...(m[3] ? { item: +m[3] } : {}) };
 }
 let lastHash = '';
 function sync(): void {
@@ -1065,10 +869,10 @@ function sync(): void {
   }
   save();
 }
-interface Saved { h?: string; lang?: string; f?: string[]; mf?: string[]; v?: string; d?: number; c?: number; ly?: number }
+interface Saved { h?: string; lang?: string; mf?: string[]; d?: number; c?: number; ly?: number }
 function save(): void {
   try {
-    const s: Saved = { h: S.house?.key, lang: S.lang, f: [...S.filters], mf: [...S.mfilters], v: S.view, d: S.dps, c: S.cut, ly: S.hops };
+    const s: Saved = { h: S.house?.key, lang: S.lang, mf: [...S.mfilters], d: S.dps, c: S.cut, ly: S.hops };
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch { /* storage unavailable: preferences just aren't remembered */ }
 }
@@ -1081,7 +885,6 @@ function load(): Saved {
 }
 function refilter(): void {
   S.limit = PAGE;
-  S.sort = null;
   S.msort = null;
   renderFilters();
   renderTable();
@@ -1095,17 +898,17 @@ function toggle(set: Set<string>, id: string): void {
 /* ---------- events ---------- */
 document.addEventListener('click', (e) => {
   const target = e.target as Element | null;
-  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-view],[data-filter],[data-unfilter],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootall],[data-lootby],[data-mapzone],[data-mobsearch],#add,#clear,#more,#close,#scrim,#how-link');
+  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootall],[data-lootby],[data-mapzone],[data-mobsearch],#add,#clear,#more,#close,#scrim');
   if (S.menu && !target?.closest('#menu, #add')) {
     S.menu = false;
     renderFilters();
   }
   if (!t) return;
   const d = t.dataset;
-  if (t.id === 'close' || t.id === 'scrim' || t.id === 'how-link') return closeItem();
+  if (t.id === 'close' || t.id === 'scrim') return closeItem();
   if (t.id === 'more') { S.limit += PAGE; return renderTable(); }
   if (t.id === 'add') { S.menu = !S.menu; return renderFilters(); }
-  if (t.id === 'clear') { (S.view === 'mobs' ? S.mfilters : S.filters).clear(); return refilter(); }
+  if (t.id === 'clear') { S.mfilters.clear(); return refilter(); }
   if (d.lootall) { e.preventDefault(); S.loot.all = d.lootall === '1'; return void refreshLoot(); }
   if (d.mapzone) {
     S.mapZone = d.mapzone;
@@ -1115,31 +918,22 @@ document.addEventListener('click', (e) => {
   if (d.lootby) { S.loot.by = d.lootby === 'chance' ? 'chance' : 'value'; return void refreshLoot(); }
   if (d.mobsearch !== undefined) {
     e.preventDefault();
-    S.view = 'mobs';
     S.q = d.mobsearch;
     $<HTMLInputElement>('#q').value = S.q;
     S.mfilters.clear();
     closeItem();
     return refilter();
   }
-  if (d.view) { S.view = d.view === 'items' ? 'items' : 'mobs'; S.menu = false; return refilter(); }
   if (d.mfilter) { toggle(S.mfilters, d.mfilter); return refilter(); }
   if (d.unmfilter) { S.mfilters.delete(d.unmfilter); return refilter(); }
   if (d.mob) return void openMob(+d.mob);
-  if (d.filter) { toggle(S.filters, d.filter); return refilter(); }
-  if (d.unfilter) { S.filters.delete(d.unfilter); return refilter(); }
   if (d.item) return openItem(+d.item);
   if (d.region) return switchHouse({ region: d.region });
   if (d.faction) return switchHouse({ faction: d.faction as Meta['houses'][number]['faction'] });
   if (d.sort) {
     const k = d.sort;
-    if (S.view === 'mobs') {
-      const cur = S.msort ?? MOB_SORT;
-      S.msort = cur[0] === k ? [k, -cur[1]] : [k, k === 'name' || k === 'respawn' ? 1 : -1];
-    } else {
-      const cur = S.sort ?? defaultSort();
-      S.sort = cur[0] === k ? [k, -cur[1]] : [k, k === 'name' || k === 'supply' ? 1 : -1];
-    }
+    const cur = S.msort ?? MOB_SORT;
+    S.msort = cur[0] === k ? [k, -cur[1]] : [k, k === 'name' || k === 'respawn' ? 1 : -1];
     renderTable();
   }
 });
@@ -1162,13 +956,12 @@ document.addEventListener('change', (e) => {
 let typing = 0, lootTyping = 0, cutTyping = 0, dpsTyping = 0;
 /** A cutoff the user typed: a percentage from 0 to 100 (anything else means no cutoff). */
 const cutOf = (x: number): number => (Number.isFinite(x) && x > 0 ? Math.min(100, x) : 0);
-/** Apply a new cutoff everywhere: item sources, mob values (after loading every loot table) and an open drawer. */
+/** Apply a new cutoff everywhere: mob values (after loading every loot table) and an open drawer. */
 function setCut(c: number): void {
   if (c === S.cut) return;
   S.cut = c;
   save();
   if (!S.meta || !S.data) return;
-  buildRows();
   buildMobRows();
   renderTable();
   if (S.mob) void refreshLoot();
@@ -1219,11 +1012,10 @@ document.addEventListener('keydown', (e) => {
 // Following a "Link to this mob/item" or the back button: open what the hash names.
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
-  if (h === lastHash || h === 'how' || !S.meta) return;
+  if (h === lastHash || !S.meta) return;
   const p = parseHash(h);
   if (!p) return;
   lastHash = h;
-  S.view = p.view ?? S.view;
   S.mob = p.mob ?? 0;
   S.item = p.item ?? 0;
   if (p.house !== S.house?.key && meta().houses.some((x) => x.key === p.house)) void loadHouse(p.house);
@@ -1237,7 +1029,6 @@ void (async function boot() {
   const browser = (navigator.language || 'en').toLowerCase();
   const guess = browser.startsWith('zh-tw') || browser.startsWith('zh-hk') ? 'tw' : browser.slice(0, 2);
   S.lang = isLang(saved.lang) ? saved.lang : isLang(guess) ? guess : 'en';
-  if (Array.isArray(saved.f)) S.filters = new Set(saved.f.filter((x) => typeof x === 'string'));
   if (Array.isArray(saved.mf)) S.mfilters = new Set(saved.mf.filter((x) => x in MOB_FILTERS));
   if (typeof saved.d === 'number' && saved.d >= 1) S.dps = saved.d;
   $<HTMLInputElement>('#dps').value = String(S.dps);
@@ -1245,7 +1036,6 @@ void (async function boot() {
   $('#hops').innerHTML = LAYER_HOPS.map((n) => `<option value="${n}" ${n === S.hops ? 'selected' : ''}>${n || 'Off'}</option>`).join('');
   if (typeof saved.c === 'number') S.cut = cutOf(saved.c);
   $<HTMLInputElement>('#cut').value = S.cut ? String(S.cut) : '';
-  S.view = link?.view ?? (saved.v === 'items' ? 'items' : 'mobs');
   S.mob = link?.mob ?? 0;
   S.item = link?.item ?? 0;
   try {

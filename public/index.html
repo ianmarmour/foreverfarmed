@@ -28,7 +28,6 @@
 
   <main>
     <section class="board" id="board">
-      <div class="views" id="views" role="group" aria-label="What to list"></div>
       <div class="board-head">
         <div class="filters">
           <div class="chips" id="chips" aria-label="Active filters"></div>
@@ -45,7 +44,7 @@
         </label>
         <label class="search">
           <span class="sr">Search</span>
-          <input id="q" type="search" placeholder="Search…" autocomplete="off" spellcheck="false">
+          <input id="q" type="search" placeholder="Search a mob, a zone or an item it drops…" autocomplete="off" spellcheck="false">
           <kbd>/</kbd>
         </label>
       </div>
@@ -57,44 +56,6 @@
         </table>
       </div>
       <button class="more" id="more" hidden>Show more</button>
-    </section>
-
-    <section class="how" id="how">
-      <h2>How to read the board</h2>
-      <div class="how-grid">
-        <div>
-          <h3>Mobs to farm</h3>
-          <p>Every mob in WoW Forever that drops loot, including elites, rares, bosses, dungeons and raids, ranked by the <b>gold an hour</b> it earns on your auction house: what a kill earns times the kills you manage in an hour. Your kills an hour on each mob come from your <b>DPS</b> (350 to start, about the median class at 60): a kill takes the mob's health ÷ DPS, plus the run to its next spawn point at 7 yards a second and 3 seconds to loot. A mob whose spawns can't keep up counts only the kills they allow: spawns up at once × 3600 ÷ respawn time. With layering on (up to 10 layer hops an hour, set next to your pace), every hop finds a fresh set of the mob's open-world spawns, since each layer has its own. A rare that shows up in one of five spots counts once, not five times. Dungeons allow 5 instances an hour, raids one clear per lockout. Respawn timers and spawn pools are from the 1.12 spawn tables, so Forever may differ, and crowded areas respawn faster. <b>Gold / 100 kills</b> is what 100 kills earn, however long they take. Every item in the mob's loot table counts: each one at the price it actually sold for today (never above the market price) minus the 5% auction house cut, for as many as actually sell in a day; items vendors sell count at vendor price; the rest count at vendor price, plus the coin the mob drops. It starts on open-world, non-elite, hostile mobs. Change the filters to see the rest.</p>
-        </div>
-        <div>
-          <h3>Full loot tables</h3>
-          <p>Click a mob to see <b>everything</b> it can drop: trade goods, gear, recipes, world drops and quest items, with each item's drop chance and what it earns. Quest items only drop while you're on the quest, so they count for nothing. An item marked <b>rate?</b> is known to drop, but nobody has measured how often yet.</p>
-        </div>
-        <div>
-          <h3>Where the data comes from</h3>
-          <p>Loot tables are our own WoW Forever database, checked for upstream changes every hour from maintained sources: Forever's own game client (which items exist, names, vendor prices), <a href="https://github.com/valcheffnet/DropTables" target="_blank" rel="noopener">Forever Drop Tables</a> (loot that players record in Forever), <a href="https://github.com/Questie/QuestieDB" target="_blank" rel="noopener">QuestieDB</a> and <a href="https://github.com/ATTWoWAddon/AllTheThings" target="_blank" rel="noopener">AllTheThings</a> (Forever mobs, spawns and drop lists) and the original 1.12 tables from CMaNGOS (every possible drop, world drops included). Drop chances follow what players actually loot in Forever, and fall back on the 1.12 rate until enough corpses are recorded to tell. Each mob shows how many Forever corpses its rates rest on.</p>
-        </div>
-        <div>
-          <h3>Worth farming</h3>
-          <p>An item makes the list only if it passes <b>every</b> check: it's a raw material, not something players craft; it drops at least 2% of the time from a mob you can farm (not a boss, rare, raid or town NPC), a node or a fishing spot; it sells 20+ a day and trades 20g+ a day; the stock listed would last under 7 days; and it earns at least 10g per 100 kills, nodes or casts. Click any item to see how it scores.</p>
-        </div>
-        <div>
-          <h3>Price</h3>
-          <p>The <b>market price</b> is the average of the cheapest 15% of units listed. One silly listing can't move it, and it's what you'd really pay for a stack.</p>
-        </div>
-        <div>
-          <h3>Sold &amp; gold traded</h3>
-          <p>Blizzard doesn't publish sales, so we compare the auction house hour by hour. Stacks that shrink were bought. The auction house sells the cheapest units first, so listings that vanish at or below the cheapest remaining offer were bought, and listings that vanish above it were cancelled. These are <b>estimates</b>, scaled to a day.</p>
-        </div>
-        <div>
-          <h3>Stock &amp; per 100</h3>
-          <p><b>Stock</b> is how long the units listed now would last at today's selling pace: under a day means buyers are clearing it out. <b>Per 100</b> is what 100 kills (or nodes, or casts) earn on average at today's price, from the best source you can farm.</p>
-        </div>
-        <div>
-          <h3>Rulesets</h3>
-          <p>Blizzard's data numbers each auction house but doesn't say which ruleset it belongs to. The PvP / Normal / Roleplay labels are our best inference and are marked with <span class="star">*</span>.</p>
-        </div>
-      </div>
     </section>
   </main>
 
