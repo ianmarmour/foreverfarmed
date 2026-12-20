@@ -541,10 +541,9 @@ function renderStatus(): void {
   const h = house();
   $('#status').innerHTML =
     `<span class="pulse${stale ? ' stale' : ''}"></span>` +
-    `<span>Auction house <b>${h.region.toUpperCase()} · ${esc(h.ruleset)}* · ${esc(factionName(h.faction))}</b></span>` +
-    `<span>Blizzard data from <b>${utc(d.ts)} UTC</b> (${ago(d.ts)})</span>` +
-    `<span>Sales estimated from <b>${d.flowHours} h</b> of trading${d.flowHours < 24 ? ', scaled to a day' : ''}</span>` +
-    `<span>Loot tables <b>${esc(version().build)}</b> · ${fmtInt(S.mobs.length)} mobs · ${fmtInt(version().forever.kills)} Forever corpses recorded</span>`;
+    `<span>Auction House: <b>${h.region.toUpperCase()} · ${esc(h.ruleset)}* · ${esc(factionName(h.faction))}</b></span>` +
+    `<span>Blizzard Data: <b>${utc(d.ts)} UTC</b> (${ago(d.ts)})</span>` +
+    `<span>Drop Data: <b>${esc(version().build)}</b></span>`;
 }
 
 function chips(active: string[], attr: string, label: (id: string) => string, cls: (id: string) => string = () => ''): string {
