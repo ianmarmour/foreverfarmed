@@ -542,7 +542,7 @@ function renderStatus(): void {
   $('#status').innerHTML =
     `<span class="pulse${stale ? ' stale' : ''}"></span>` +
     `<span>Auction House: <b>${h.region.toUpperCase()} · ${esc(h.ruleset)} · ${esc(factionName(h.faction))}</b></span>` +
-    `<span>Blizzard Data: <b>${utc(d.ts)} UTC</b> (${ago(d.ts)})</span>` +
+    `<span>Auction Data: <b>${utc(d.ts)} UTC</b> (${ago(d.ts)})</span>` +
     `<span>Drop Data: <b>${esc(version().build)}</b></span>`;
 }
 
