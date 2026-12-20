@@ -688,7 +688,7 @@ function openItem(id: number, push = true): void {
       <div><span>Item ID</span><b>${r.id}</b></div>
     </div>
     ${S.lang !== 'en' && it ? `<div class="d-langs"><span>en</span><div>${esc(it[0])}</div></div>` : ''}
-    <div class="d-links"><a href="https://www.wowhead.com/forever/item=${r.id}" target="_blank" rel="noopener">Item on Wowhead ↗</a><a href="#${house().key}-item-${r.id}">Link to this item</a></div>`;
+    <div class="d-links"><a href="https://www.wowhead.com/forever/item=${r.id}" target="_blank" rel="noopener">View on Wowhead ↗</a></div>`;
   showDrawer();
   if (push) sync();
 }
@@ -780,7 +780,7 @@ async function openMob(id: number, push = true): Promise<void> {
       <span class="seg"><button data-lootby="value" aria-pressed="${S.loot.by === 'value'}">By value</button><button data-lootby="chance" aria-pressed="${S.loot.by === 'chance'}">By chance</button></span>
     </span></h3>
     <div id="loot"><div class="loading">Loading every item this mob drops…</div></div>
-    <div class="d-links"><a href="https://www.wowhead.com/forever/npc=${m.id}" target="_blank" rel="noopener">Map and loot on Wowhead ↗</a><a href="#${house().key}-mob-${m.id}">Link to this mob</a></div>`;
+    <div class="d-links"><a href="https://www.wowhead.com/forever/npc=${m.id}" target="_blank" rel="noopener">View on Wowhead ↗</a></div>`;
   showDrawer();
   if (push) sync();
   const p = await pool(m.id).catch(() => null);
