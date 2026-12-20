@@ -207,6 +207,8 @@ const S = {
   maps: null as Promise<Maps> | null,
   /** The zone shown on the open mob's spawn map. */
   mapZone: '',
+  /** The mob panel an item was opened from, and how far down it was scrolled, for the item panel's Back button. */
+  back: null as { mob: number; scroll: number } | null,
   loot: { by: 'value' as 'value' | 'chance', q: '' },
 };
 const meta = (): Meta => S.meta!;
@@ -673,8 +675,10 @@ function openItem(id: number, push = true): void {
   const flags = it?.[6] ?? 0;
   const tags = [flags & 1 ? 'Binds when picked up' : '', flags & 4 ? 'New in Forever' : '', it?.[8] ? `Requires level ${it[8]}` : ''].filter(Boolean);
   const sell = it?.[4] ?? 0;
+  const from = S.back ? S.mobById.get(S.back.mob) : undefined;
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
+    ${from ? `<button class="back" id="back">← ${esc(mobName(from))}</button>` : ''}
     <div class="d-head">${icon(id, 56)}<div><div class="d-name q-${r.q}">${esc(itemName(id))}</div><div class="d-sub">${esc(cat)} · ${houseLabel()}${tags.length ? ` · ${esc(tags.join(' · '))}` : ''}</div></div></div>
     <div class="d-price">${money(r.price)}<span class="d-chg">${r.price ? chg(r.chg) : '<span class="flat">not listed here</span>'}</span></div>
     <p class="d-note">Market price: average of the cheapest 15% of units listed.${r.gone ? ` Last listed ${utc(r.gone)} UTC.` : ''}${sell ? ` Vendors pay ${moneyText(sell)}.` : ''}</p>
@@ -832,6 +836,7 @@ function showDrawer(): void {
   $('#scrim').classList.add('on');
 }
 function closeItem(): void {
+  S.back = null;
   S.mob = 0;
   S.item = 0;
   const d = $('#drawer');
@@ -892,7 +897,7 @@ function toggle(set: Set<string>, id: string): void {
 /* ---------- events ---------- */
 document.addEventListener('click', (e) => {
   const target = e.target as Element | null;
-  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootby],[data-mapzone],[data-mobsearch],#add,#clear,#more,#close,#scrim');
+  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootby],[data-mapzone],[data-mobsearch],#add,#clear,#more,#close,#scrim,#back');
   if (S.menu && !target?.closest('#menu, #add')) {
     S.menu = false;
     renderFilters();
@@ -900,6 +905,11 @@ document.addEventListener('click', (e) => {
   if (!t) return;
   const d = t.dataset;
   if (t.id === 'close' || t.id === 'scrim') return closeItem();
+  if (t.id === 'back' && S.back) {
+    const { mob, scroll } = S.back;
+    S.back = null;
+    return void openMob(mob).then(() => { $('#drawer').scrollTop = scroll; });
+  }
   if (t.id === 'more') { S.limit += PAGE; return renderTable(); }
   if (t.id === 'add') { S.menu = !S.menu; return renderFilters(); }
   if (t.id === 'clear') { S.mfilters.clear(); return refilter(); }
@@ -920,7 +930,11 @@ document.addEventListener('click', (e) => {
   if (d.mfilter) { toggle(S.mfilters, d.mfilter); return refilter(); }
   if (d.unmfilter) { S.mfilters.delete(d.unmfilter); return refilter(); }
   if (d.mob) return void openMob(+d.mob);
-  if (d.item) return openItem(+d.item);
+  if (d.item) {
+    // Opened from a mob's loot table: remember the mob, so the item panel can go back to it.
+    S.back = S.mob ? { mob: S.mob, scroll: $('#drawer').scrollTop } : null;
+    return openItem(+d.item);
+  }
   if (d.region) return switchHouse({ region: d.region });
   if (d.faction) return switchHouse({ faction: d.faction as Meta['houses'][number]['faction'] });
   if (d.sort) {
