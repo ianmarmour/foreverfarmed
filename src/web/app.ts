@@ -938,8 +938,20 @@ function toggle(set: Set<string>, id: string): void {
 }
 
 /* ---------- events ---------- */
+/** Beta mode (?beta=1, remembered per browser): early features such as the Grinding / Herbing tabs show. */
+const BETA = document.documentElement.classList.contains('beta');
+function setMode(mode: string): void {
+  const herb = BETA && mode === 'herb';
+  $('#board').hidden = herb;
+  $('#herbs').hidden = !herb;
+  for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === (herb ? 'herb' : 'grind')));
+  try { localStorage.setItem('ff:mode', herb ? 'herb' : 'grind'); } catch { /* not remembered */ }
+}
+
 document.addEventListener('click', (e) => {
   const target = e.target as Element | null;
+  const mode = target?.closest<HTMLElement>('[data-mode]');
+  if (mode) { setMode(mode.dataset.mode ?? 'grind'); return; }
   const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootby],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
   // The Settings popover: its button toggles it; a click anywhere else closes it.
   const pop = $('#settings');
@@ -1075,6 +1087,8 @@ window.addEventListener('hashchange', () => {
 
 /* ---------- boot ---------- */
 void (async function boot() {
+  if (BETA) { try { setMode(localStorage.getItem('ff:mode') ?? 'grind'); } catch { /* default tab */ } }
+  if (new URLSearchParams(location.search).has('beta')) history.replaceState(null, '', location.pathname + location.hash);
   // The real table header straight away, above the skeleton rows the page starts with.
   $('#grid thead').innerHTML = head(MOB_COLS, ...MOB_SORT);
   // A full first page of placeholder rows (the page itself starts with a few): the board always fills it.

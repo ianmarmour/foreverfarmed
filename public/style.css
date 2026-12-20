@@ -67,6 +67,18 @@ img { display: block; }
 
 /* ---------- board ---------- */
 main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
+/* Beta mode (?beta=1): early features, hidden from everyone else */
+.beta-only { display: none !important; }
+html.beta .beta-tag { display: inline-flex !important; }
+html.beta .modes { display: flex !important; }
+.beta-tag { align-items: center; height: 22px; padding: 0 9px; border-radius: 99px; border: 1px solid #f2b33d66; color: #f2b33d; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.modes { gap: 4px; margin: 0 0 18px; border-bottom: 1px solid var(--line); }
+.modes button { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 8px 14px 10px; color: var(--mute); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.modes button:hover { color: var(--ink2); }
+.modes button[aria-pressed='true'] { color: var(--ink); border-bottom-color: var(--gold); }
+.soon { padding: 40px 0 60px; text-align: center; color: var(--mute); }
+.soon h2 { margin: 0 0 8px; color: var(--ink); font-size: 18px; }
+.soon p { margin: 0 auto; max-width: 520px; }
 .board-head { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
 .filters { position: relative; flex: 1; min-width: 280px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
