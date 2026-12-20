@@ -731,9 +731,9 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
       <div class="lr total"><span class="li">Total per 100 kills${q ? ' (matching items)' : ''}</span><span></span><span></span><span></span><span class="gold">${money(itemsValue + (q ? 0 : m.coin * 100))}</span></div>
     </div>
     ${S.cut > 0 ? `<p class="d-note">Min drop: drops under ${pct(S.cut)} count nothing.</p>` : ''}
-    ${skins.length ? `<h3 class="d-h">If you skin it (per 100 skins)</h3><div class="loot">${lh}${lootRows(skins)}
+    ${skins.length ? `<h3 class="d-h">Skinning</h3><div class="loot">${lh}${lootRows(skins)}
       <div class="lr total"><span class="li">Skinning adds per 100 kills</span><span></span><span></span><span></span><span class="gold">${money(m.skin100)}</span></div></div>
-      <p class="d-note">${S.builtSkin ? 'Counted in this mob\'s gold above (Count skins in the gold is on).' : 'Not counted in the gold above: turn on <b>Count skins in the gold</b> under Filters to add it.'} A skin that also drops shares one day's sales with the drop.</p>` : ''}`;
+      <p class="d-note">${S.builtSkin ? 'Included in gold per hour.' : 'Not in gold per hour: turn on <b>Count skins in the gold</b> under Filters.'}</p>` : ''}`;
 }
 
 /** The kills an hour behind a mob's gold an hour, for the hover text on that number. */
