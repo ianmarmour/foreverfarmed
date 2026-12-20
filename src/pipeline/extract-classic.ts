@@ -15,7 +15,7 @@ type Row = Record<string, Value>;
 const WANT = new Set([
   'item_template', 'creature', 'creature_template', 'creature_spawn_entry', 'pool_creature', 'pool_creature_template', 'pool_template', 'spawn_group', 'spawn_group_spawn', 'game_event_creature', 'gameobject', 'gameobject_template',
   'spell_template', 'npc_vendor', 'npc_vendor_template', 'creature_loot_template', 'skinning_loot_template',
-  'gameobject_loot_template', 'fishing_loot_template', 'reference_loot_template',
+  'gameobject_loot_template', 'fishing_loot_template', 'reference_loot_template', 'pool_gameobject', 'pool_pool',
 ]);
 
 /** Every row of the wanted tables, as objects keyed by column name (from each CREATE TABLE). */
@@ -311,6 +311,21 @@ async function main(): Promise<void> {
     objects[num(r.entry)] = o;
   }
 
+  // Where every lootable object spawns, and the pools that decide how many of a group are up at once (herb and ore
+  // nodes: a zone's spots for one herb form pools that keep only some of them up). For herb and mining routes.
+  const poolOf = new Map(rows('pool_gameobject').map((r) => [num(r.guid), num(r.pool_entry)]));
+  const nodes: Classic['nodes'] = {};
+  for (const r of rows('gameobject')) {
+    const id = num(r.id);
+    if (!objects[id]) continue;
+    (nodes[id] ??= []).push([num(r.map), round(num(r.position_x), 1), round(num(r.position_y), 1), round(num(r.position_z), 1), num(r.spawntimesecsmin), poolOf.get(num(r.guid)) ?? 0]);
+  }
+  const used = new Set(Object.values(nodes).flat().map((n) => n[5]).filter(Boolean));
+  const mother = new Map(rows('pool_pool').map((r) => [num(r.pool_id), num(r.mother_pool)]));
+  for (let grew = true; grew;) { grew = false; for (const p of [...used]) { const m = mother.get(p); if (m && !used.has(m)) { used.add(m); grew = true; } } }
+  const pools: Classic['pools'] = {};
+  for (const r of rows('pool_template')) if (used.has(num(r.entry))) pools[num(r.entry)] = [num(r.max_limit), mother.get(num(r.entry)) ?? 0];
+
   const fishing = Object.fromEntries(evaluateAll(lootRows(rows('fishing_loot_template')), refs));
 
   // Items a profession makes (a spell with reagents that creates an item): not farmed.
@@ -325,7 +340,7 @@ async function main(): Promise<void> {
   for (const r of [...rows('npc_vendor'), ...rows('npc_vendor_template')]) if (num(r.maxcount) === 0) vendor.add(num(r.item));
 
   const out: Classic = {
-    items, creatures, objects, fishing,
+    items, creatures, objects, nodes, pools, fishing,
     crafted: [...crafted].sort((a, b) => a - b),
     vendor: [...vendor].sort((a, b) => a - b),
   };

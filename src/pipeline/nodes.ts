@@ -1,0 +1,112 @@
+// Herb and ore nodes, for gathering routes (public/data/nodes.json): where they grow in Forever, which can grow at
+// each spot, what share is up at once, how long one takes to come back, and what gathering one gives.
+//   spots: QuestieDB's Forever object data (zone map %). A spot that can grow several nodes (an ore spot that is Gold
+//     one time and Mithril the next) is listed once per node there; those become one site with a list of nodes.
+//   up at once and respawn: CMaNGOS 1.12 (source/classic.json.gz). Its pools keep only some of a zone's spawns of a node
+//     up; that share, from the 1.12 spawns inside the zone, applies to Forever's sites. A node 1.12 doesn't have in the
+//     zone takes its share across every zone; one 1.12 doesn't have at all counts as always up.
+//   skill: the client's Lock table (wago.tools). Yields: the 1.12 node loot.
+//   zone map % <-> world yards: the client's UiMapAssignment (state/maps, saved by npm run maps).
+import path from 'node:path';
+import fs from 'node:fs';
+import type { Maps, NodesFile } from '../shared/types.d.ts';
+import { loadClassic, type ClassicNode } from './lib/classic.ts';
+import { Sources, parseCsv } from './lib/sources.ts';
+import { OUT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
+
+const SAME_SITE = 3; // yards: points this close are one spot
+const log = logger('nodes');
+
+const C = loadClassic();
+const src = new Sources(path.join(STATE, 'src'));
+const Q = await src.questie();
+const W = await src.wago();
+const maps = readJson<Maps>(path.join(OUT, 'maps.json'), {});
+const assignFile = path.join(STATE, 'maps', 'UiMapAssignment.csv');
+if (!fs.existsSync(assignFile)) throw new Error(`${assignFile} is missing: run npm run maps first`);
+const assigns = parseCsv(fs.readFileSync(assignFile, 'utf8'));
+
+// Which objects are herb or ore nodes, and the skill each needs.
+const lockSkill = new Map<number, ['h' | 'o', number]>();
+for (const r of W.Lock)
+  for (let j = 0; j < 8; j++) {
+    const idx = r[`_Index_${j}`];
+    if (r[`Type_${j}`] === '2' && (idx === '2' || idx === '3')) {
+      lockSkill.set(+(r.ID ?? 0), [idx === '2' ? 'h' : 'o', +(r[`Skill_${j}`] ?? 0)]);
+      break;
+    }
+  }
+
+const out: NodesFile = { types: {}, zones: {} };
+const median = (a: number[]): number => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 300;
+for (const [id, o] of Object.entries(C.objects)) {
+  const lock = lockSkill.get(o.lock);
+  // Skill 0: a quest object or debris on a gathering lock (Serpentbloom, Plant Bundle, Beached Sea Creature), not a node.
+  if (!lock || !lock[1]) continue;
+  const yields = Object.entries(o.loot)
+    .filter(([, [p]]) => p > 0)
+    .map(([item, [p, n]]): [number, number, number] => [+item, round(p * 100, 2), round(n, 3)])
+    .sort((a, b) => b[1] - a[1]);
+  out.types[id] = [Q.obj.get(+id)?.name || o.name, lock[0], lock[1], yields, median((C.nodes[id] ?? []).map((n) => n[4]))];
+}
+
+// The share of a set of 1.12 spawns that its pools keep up: a pool shows at most its limit of its members, and a pool
+// inside another counts that one's limit over its pools too.
+const members = new Map<number, number>();
+for (const list of Object.values(C.nodes)) for (const s of list) if (s[5]) members.set(s[5], (members.get(s[5]) ?? 0) + 1);
+const children = new Map<number, number>();
+for (const [p, [, mom]] of Object.entries(C.pools)) if (mom) children.set(mom, (children.get(mom) ?? 0) + 1);
+const upShare = (spawns: ClassicNode[]): number | null => {
+  if (!spawns.length) return null;
+  let up = 0;
+  for (const s of spawns) {
+    let share = 1;
+    if (s[5]) {
+      const [max = 0, mom = 0] = C.pools[s[5]] ?? [];
+      share = max ? Math.min(1, max / (members.get(s[5]) ?? 1)) : 1;
+      const [momMax = 0] = (mom && C.pools[mom]) || [];
+      if (momMax) share *= Math.min(1, momMax / (children.get(mom) ?? 1));
+    }
+    up += share;
+  }
+  return up / spawns.length;
+};
+// A node 1.12 has nowhere (a Forever variant of a herb) takes the share of the node with its name, else the typical one.
+const known = new Map(Object.keys(out.types).map((id) => [id, upShare(C.nodes[id] ?? [])]));
+const byName = new Map<string, number>();
+for (const [id, s] of known) if (s !== null && !byName.has(out.types[id]![0])) byName.set(out.types[id]![0], s);
+const typical = median([...known.values()].filter((s): s is number => s !== null));
+const overall = new Map([...known].map(([id, s]) => [id, s ?? byName.get(out.types[id]![0]) ?? typical]));
+
+// A zone's map, in world yards: [minX, minY, maxX, maxY] (x runs north, y west).
+const boxOf = new Map<string, { map: number; box: [number, number, number, number] }>();
+for (const a of assigns)
+  if (a.UiMin_0 === '0' && a.UiMin_1 === '0' && a.UiMax_0 === '1' && a.UiMax_1 === '1' && !boxOf.has(a.UiMapID!))
+    boxOf.set(a.UiMapID!, { map: +a.MapID!, box: [+a.Region_0!, +a.Region_1!, +a.Region_3!, +a.Region_4!] });
+
+let points = 0, noMap = 0;
+for (const id of Object.keys(out.types)) {
+  for (const [zone, list] of Object.entries(Q.obj.get(+id)?.spawns ?? {})) {
+    const ui = maps[zone]?.[0];
+    const where = ui ? boxOf.get(String(ui)) : undefined;
+    if (!where) { noMap += list.length; continue; }
+    const z = (out.zones[zone] ??= { map: where.map, box: where.box, sites: [], up: {} });
+    const [minX, minY, maxX, maxY] = where.box;
+    const yx = (maxY - minY) / 100, yy = (maxX - minX) / 100; // yards per % across and down
+    for (const [px = 0, py = 0] of list) {
+      points++;
+      const site = z.sites.find((s) => Math.hypot((s[0] - px) * yx, (s[1] - py) * yy) <= SAME_SITE);
+      if (site) { if (!site[2].includes(+id)) site[2].push(+id); }
+      else z.sites.push([round(px, 2), round(py, 2), [+id]]);
+    }
+    // 1.12's share up for this node, from its spawns inside the zone's map.
+    const inZone = (C.nodes[id] ?? []).filter((s) => s[0] === where.map && s[1] >= minX && s[1] <= maxX && s[2] >= minY && s[2] <= maxY);
+    z.up[id] = round(upShare(inZone) ?? overall.get(id) ?? typical, 3);
+  }
+}
+
+const sites = Object.values(out.zones).reduce((n, z) => n + z.sites.length, 0);
+const multi = Object.values(out.zones).reduce((n, z) => n + z.sites.filter((s) => s[2].length > 1).length, 0);
+const changed = writeJson(path.join(OUT, 'nodes.json'), out);
+log(`${Object.keys(out.types).length} node types; ${points} Forever points are ${sites} sites (${multi} can grow more than one node) ` +
+  `in ${Object.keys(out.zones).length} zones; ${noMap} points in zones without a map${changed ? '' : ' (unchanged)'}`);

@@ -36,10 +36,17 @@ export interface ClassicObject {
   spawns: number;
 }
 
+/** One spawn of a lootable object: [map, x, y, z (world yards), respawn seconds, pool (0: none)]. */
+export type ClassicNode = [number, number, number, number, number, number];
+
 export interface Classic {
   items: Record<string, ClassicItem>;
   creatures: Record<string, ClassicCreature>;
   objects: Record<string, ClassicObject>;
+  /** object -> every spawn of it */
+  nodes: Record<string, ClassicNode[]>;
+  /** pool -> [most up at once (0: no limit), the pool it belongs to (0: none)] */
+  pools: Record<string, [number, number]>;
   fishing: Record<string, LootTable>;
   crafted: number[];
   vendor: number[];

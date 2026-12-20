@@ -55,7 +55,7 @@ Everything is TypeScript: a static page (no framework, no server code) and a few
 1. `npm ci` and `npm run typecheck`;
 2. `npm run state:pull` restores the data the branches below hold;
 3. with the Blizzard secrets set, `npm run update` compiles the page, rebuilds the loot tables when an upstream
-   source changed, reads every auction house and refreshes the icons and zone maps, then `npm run state:push`
+   source changed, reads every auction house, refreshes the icons and zone maps and the herb and ore nodes, then `npm run state:push`
    saves it. Without them the page is built from the saved data alone;
 4. with the Cloudflare secrets set, `npx cf deploy ./public` deploys the site.
 
@@ -148,6 +148,8 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 | `src/pipeline/build-loot.ts` | the Forever loot database: `public/data/loot/` |
 | `src/pipeline/fetch-ah.ts` | every auction house: `public/data/h/`, `public/data/meta.json` |
 | `src/pipeline/icons.ts` | item icons as sprite sheets: `public/data/icons/` (one request per sheet instead of one per icon) |
+| `src/pipeline/maps.ts` | zone map images from the client: `public/data/maps/` |
+| `src/pipeline/nodes.ts` | herb and ore nodes for gathering routes (beta): `public/data/nodes.json`. Spots from QuestieDB Forever; the share up at once and respawns from the 1.12 pools; skill from the client; yields from the 1.12 node loot |
 | `src/pipeline/lib/sources.ts`, `lib/att.ts` | downloading and reading the upstream sources |
 | `src/pipeline/state.ts` | keeping state between runs (the state and cache branches) |
 | `src/pipeline/audit.ts` | checks the loot data against its sources |
