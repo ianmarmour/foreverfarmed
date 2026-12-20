@@ -256,3 +256,4 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
   .tools { margin-left: 0; }
   .tools input { width: 100%; }
 }
+.d-price.d-next { margin-top: 2px; }

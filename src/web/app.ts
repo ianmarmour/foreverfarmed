@@ -948,31 +948,14 @@ function paceTip(m: MobView): string {
     : `${kphText(m.kph)} kills an hour at ${fmtInt(S.dps)} DPS, ${durText(m.secs)} a kill`;
 }
 
-/** Why a mob is flagged low confidence: one drop's price is far above its usual (median of the kept price history). */
+/** The price spike behind a low-confidence mob: the item, its price now and its usual (median kept) price. */
 function spikeNote(m: MobView): string {
   if (!m.spike) return '';
-  const [times, item] = m.spike;
+  const item = m.spike[1];
   const r = itemRef(item);
   const seen = r.sp.filter((x): x is number => x !== null).sort((a, b) => a - b);
   const usual = seen[seen.length >> 1] ?? 0;
-  return `<p class="d-note risk-note">⚠ <b>Low confidence.</b> At today's prices this mob is worth ${times}× what it is at its drops' usual prices, mostly because <b>${esc(itemName(item))}</b> sells for ${r.price ? moneyText(r.price) : '—'} now against ${usual ? moneyText(usual) : '—'} usually (the median of the last ${fmtInt(r.sp.length)} hourly prices). If that price falls back, so does this mob's gold an hour.</p>`;
-}
-
-function spawnNote(m: MobView): string {
-  if (!m.cap) return '<p class="d-note">Nobody has recorded where it spawns, so it has no gold an hour.</p>';
-  let supply: string;
-  if (m.kind === 'd') supply = `${kphText(m.live)} in each run, and you can enter ${RESETS_PER_HOUR} instances an hour`;
-  else if (m.kind === 'r') supply = `${kphText(m.live)} each ${durText((LOCKOUT_HOURS[m.place] ?? RAID_LOCKOUT) * 3600)} lockout`;
-  else {
-    const up = m.live < m.spawns - 0.5 ? `${fmtInt(m.spawns)} spawn points, ${kphText(m.live)} up at once` : `${fmtInt(m.live)} up at once`;
-    supply = `${up}, respawning in ${m.respawn ? `about ${durText(m.respawn)}` : `an unknown time (counted as ${durText(ASSUMED_RESPAWN)})`}`;
-    if (layered(m.kind) && S.hops) supply += `, plus ${kphText(m.live)} fresh on each of your ${S.hops} layer hop${S.hops === 1 ? '' : 's'} an hour (every layer has its own spawns)`;
-  }
-  const own = 3600 / m.secs;
-  const pace = `At ${fmtInt(S.dps)} DPS a kill takes ${durText(m.secs)}: ${durText(m.hp / S.dps)} for its ${fmtInt(m.hp)} health${m.m[15] ? '' : ' (typical for its level; 1.12 has none)'}${m.gap ? `, ${durText(m.gap / RUN_SPEED)} to run about ${fmtInt(m.gap)} yards to the next spawn` : ''} and ${LOOT_SECS} s to loot, so you could kill ${kphText(own)} an hour`;
-  const limit = m.cap < own ? `${pace}, but its spawns allow only <b>${kphText(m.cap)}</b>` : `${pace}, and its spawns allow up to ${kphText(m.cap)}`;
-  return `<div class="d-price">${money(m.perHour)}<span class="d-chg flat">per hour</span></div>
-    <p class="d-note">${supply}. ${limit}: ${kphText(m.kph)} kills × ${moneyText(m.per100 / 100)} a kill. Health, respawn timers, spawn spacing and pools are from the 1.12 tables; Forever may differ, crowded areas respawn faster, and pulling several at once kills faster.</p>`;
+  return `<p class="d-note risk-note">⚠ ${esc(itemName(item))}: ${r.price ? moneyText(r.price) : '—'} now, usually ${usual ? moneyText(usual) : '—'}</p>`;
 }
 
 async function openMob(id: number, push = true): Promise<void> {
@@ -984,11 +967,10 @@ async function openMob(id: number, push = true): Promise<void> {
   const local = mobName(m.m);
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
-    <div class="d-head"><div><div class="d-name">${esc(local)}${rankBadge(m.rank)}</div><div class="d-sub">${esc(m.place)} (${esc(KINDS[m.kind])}) · level ${lvlText(m.min, m.max, m.flags)} · ${m.spawns ? `${fmtInt(m.spawns)} spawns` : 'spawns unknown'}${local !== m.name ? ` · ${esc(m.name)}` : ''}</div></div></div>
-    <div class="d-price">${money(m.per100)}<span class="d-chg flat">per 100 kills${S.builtSkin && m.skin100 ? ', skins included' : ''}</span></div>
-    <p class="d-note">On ${houseLabel()}, at today's prices. ${Math.round(m.ahShare * 100)}% comes from auction house sales.${m.flags & 1 ? ' Faction NPC: only the other faction can kill it.' : ''}${m.flags & 2 ? ' Only spawns during a world event.' : ''}</p>
+    <div class="d-head"><div><div class="d-name">${esc(local)}${rankBadge(m.rank)}</div><div class="d-sub">${esc(m.place)} (${esc(KINDS[m.kind])}) · level ${lvlText(m.min, m.max, m.flags)} · ${m.spawns ? `${fmtInt(m.spawns)} spawns` : 'spawns unknown'}${m.flags & 1 ? ' · other faction only' : ''}${m.flags & 2 ? ' · world event only' : ''}${local !== m.name ? ` · ${esc(m.name)}` : ''}</div></div></div>
+    <div class="d-price">${m.cap ? money(m.perHour) : '<span class="flat">—</span>'}<span class="d-chg flat">gold per hour</span></div>
+    <div class="d-price d-next">${m.cap ? kphText(m.kph) : '<span class="flat">—</span>'}<span class="d-chg flat">kills per hour</span></div>
     ${spikeNote(m)}
-    ${spawnNote(m)}
     ${confidence(m)}
     <h3 class="d-h">Full loot table <span class="tools">
       <input id="loot-q" type="search" placeholder="Filter items…" value="${esc(S.loot.q)}">
