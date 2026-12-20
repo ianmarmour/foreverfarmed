@@ -4,7 +4,8 @@
 // the Worker's workers.dev address.
 import { defineConfig } from 'cf/config';
 
-const domain = process.env.SITE_DOMAIN?.trim();
+// Just the host name: forgive a pasted URL such as https://foreverfarmed.com/.
+const domain = process.env.SITE_DOMAIN?.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase();
 
 export default defineConfig({
   worker: {
