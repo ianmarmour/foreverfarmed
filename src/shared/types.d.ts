@@ -67,7 +67,7 @@ export interface Version {
   build: string;
   builtAt: number;
   pools: number;
-  forever: { kills: number; mobs: number; submissions: number; recordedUntil: string };
+  forever: { kills: number; mobs: number; submissions: number; recordedUntil: number | string };
   sources: { title: string; repo: string; licence?: string; rev?: string }[];
 }
 

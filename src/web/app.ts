@@ -115,8 +115,8 @@ interface MobView {
 }
 
 // Filters: inside a group any may match; across groups all must. 'only' filters each must hold.
-/** label: in the Add filter menu (with an optional one-line note); chip: on the active-filter chip, when it should read differently there. */
-const MOB_FILTERS: Record<string, { label: string; note?: string; chip?: string; group: string; test: (m: MobView) => boolean }> = {
+/** label: in the Add filter menu; chip: on the active-filter chip, when it should read differently there. */
+const MOB_FILTERS: Record<string, { label: string; chip?: string; group: string; test: (m: MobView) => boolean }> = {
   world: { label: 'Open world', group: 'place', test: (m) => m.kind === 'w' },
   dungeon: { label: 'Dungeons', group: 'place', test: (m) => m.kind === 'd' },
   raid: { label: 'Raids', group: 'place', test: (m) => m.kind === 'r' },
@@ -132,8 +132,8 @@ const MOB_FILTERS: Record<string, { label: string; note?: string; chip?: string;
   lv35: { label: 'Level 35–44', group: 'level', test: (m) => m.max >= 35 && m.min < 45 },
   lv25: { label: 'Level 25–34', group: 'level', test: (m) => m.max >= 25 && m.min < 35 },
   lv1: { label: 'Under level 25', group: 'level', test: (m) => m.min < 25 },
-  faction: { label: 'Faction NPCs', note: 'Guards and town folk only the other faction can attack', chip: 'No faction NPCs', group: 'only', test: (m) => !(m.flags & 1) },
-  event: { label: 'World event mobs', note: 'Only spawn during an event', chip: 'No world event mobs', group: 'only', test: (m) => !(m.flags & 2) },
+  faction: { label: 'Faction NPC', chip: 'No faction NPCs', group: 'only', test: (m) => !(m.flags & 1) },
+  event: { label: 'Event NPC', chip: 'No event NPCs', group: 'only', test: (m) => !(m.flags & 2) },
   // Not a filter: it adds each skinnable mob's skins to its gold, so every mob stays listed.
   skin: { label: 'Skinning', chip: 'Skinning included', group: 'skin', test: () => true },
   safe: { label: '⚠ Low confidence', chip: 'No ⚠ low confidence', group: 'only', test: (m) => !m.spike && !m.thin },
@@ -538,13 +538,16 @@ function switchHouse(change: Partial<Pick<Meta['houses'][number], 'region' | 'ru
 
 function renderStatus(): void {
   const d = data();
+  // When the newest player-recorded loot data was published (Forever Drop Tables), else when the tables were built.
+  const rec = version().forever.recordedUntil;
+  const dropTs = (typeof rec === 'number' ? rec : Math.floor(Date.parse(rec) / 1000)) || version().builtAt;
   const stale = Date.now() / 1000 - d.ts > 2 * 3600;
   const h = house();
   $('#status').innerHTML =
     `<span class="pulse${stale ? ' stale' : ''}"></span>` +
     `<span>Auction House: <b>${h.region.toUpperCase()} · ${esc(h.ruleset)} · ${esc(factionName(h.faction))}</b></span>` +
     `<span>Auction Data: <b>${utc(d.ts)} UTC</b> (${ago(d.ts)})</span>` +
-    `<span>Drop Data: <b>${esc(version().build)}</b></span>`;
+    `<span title="Loot tables for ${esc(version().build)}">Drop Data: <b>${utc(dropTs)} UTC</b> (${ago(dropTs)})</span>`;
 }
 
 function chips(active: string[], attr: string, label: (id: string) => string, cls: (id: string) => string = () => ''): string {
@@ -557,7 +560,7 @@ function renderFilters(): void {
   const menu = $('#menu');
   menu.hidden = !S.menu;
   $('#chips').innerHTML = chips([...S.mfilters], 'unmfilter', (id) => MOB_FILTERS[id]?.chip ?? MOB_FILTERS[id]?.label ?? id);
-  const opt = (id: string): string => `<button class="opt" data-mfilter="${id}" aria-pressed="${S.mfilters.has(id)}">${esc(MOB_FILTERS[id]?.label ?? id)}${MOB_FILTERS[id]?.note ? `<small>${esc(MOB_FILTERS[id]!.note)}</small>` : ''}</button>`;
+  const opt = (id: string): string => `<button class="opt" data-mfilter="${id}" aria-pressed="${S.mfilters.has(id)}">${esc(MOB_FILTERS[id]?.label ?? id)}</button>`;
   menu.innerHTML = MOB_MENU.map(([h, ids]) => `<div class="mg"><div class="mh">${h}</div>${ids.map(opt).join('')}</div>`).join('');
 }
 function mobLine(m: MobView): string {

@@ -440,7 +440,9 @@ for (const [npc, list] of pools) {
   const rec = recs.get(npc);
   const dt = DT[npc];
   let flags = 0;
-  if (q?.friendlyTo) flags |= 1; // friendly to a faction (guards, town folk)
+  // Friendly to one faction only ("A" or "H": guards, town folk the other faction can attack). "AH" is neutral to
+  // both (yellow beasts and the like): anyone can kill those, so they are not faction NPCs.
+  if (q?.friendlyTo === 'A' || q?.friendlyTo === 'H') flags |= 1;
   if (cl?.event) flags |= 2; // only spawns during a world event
   if (!cl && !q) flags |= 4; // new in Forever
   if (skins.get(npc)?.length) flags |= 8;
