@@ -23,8 +23,12 @@ plus:
   with 2 spawns can't feed you like one with 40. A rare that picks one of five spots counts once. Dungeons allow
   5 instances an hour, raids one clear per lockout. Spawn counts, respawn times and "up at once" are columns too.
 - **Layering**: each layer has its own copy of the open world's spawns, so every layer hop (up to 10 an hour, Layer Swaps under Settings
-  next to the pace; 10 to start, or no layering) adds a fresh set of the mob: cap = up at once × 3600 ÷ respawn +
-  up at once × hops. Dungeons, raids and battlegrounds are not layered.
+  next to the pace; 10 to start, or no layering) finds that layer's set of the mob again, as much of it as has respawned
+  since: cap = own + hops × min(up at once, own), own = up at once × 3600 ÷ respawn. A normal mob is back within the hour,
+  so each hop adds a full set; a rare on a 12-hour timer adds 1/12 of a kill. Dungeons, raids and battlegrounds are not
+  layered.
+- **Rares and bosses** count once at a time, whichever spawn point they use. One 1.12 has no timer for is counted at
+  12.5 hours, the median of the open-world rares it does have (other mobs: 5 minutes).
 - **Spawn map**: a mob's details show where it spawns in Forever (QuestieDB) on its zone's map, drawn from Forever's
   own client map tiles (wago.tools) with every explored area filled in. A mob in several zones gets a tab per zone.
 - **Price spike warning**: each hour every mob is also priced at its drops' usual prices (the median of the last 48

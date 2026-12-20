@@ -170,6 +170,9 @@ const RESETS_PER_HOUR = 5;
 const LOCKOUT_HOURS: Record<string, number> = { "Zul'Gurub": 72, "Ruins of Ahn'Qiraj": 72 };
 const RAID_LOCKOUT = 168;
 const ASSUMED_RESPAWN = 300; // a mob 1.12 doesn't know: the usual open-world timer
+const ASSUMED_RARE_RESPAWN = 45000; // a rare or boss 1.12 doesn't know: the median of the open-world rares it does (12.5 h)
+/** The respawn a mob is counted with when 1.12 has no timer for it. */
+const assumedRespawn = (rank: number): number => (rank >= 2 ? ASSUMED_RARE_RESPAWN : ASSUMED_RESPAWN);
 const PAGE = 100;
 const DEFAULT_MOB_FILTERS = ['world', 'normal', 'confHigh', 'confMed']; // solo farming: elites take far longer per kill
 const STORE = 'loot-ledger';
@@ -348,7 +351,9 @@ function buildMobRows(): void {
   const skinOn = (S.builtSkin = S.mfilters.has('skin'));
   const cut = S.cut > 0 && S.allPools ? cutValues(skinOn) : null;
   S.mobRows = S.mobs.map((m): MobView => {
-    const [id, name, min, max, rank, place, kind, spawns, coin, kills, flags, notable, pool, respawn = 0, live = spawns, hp0 = 0, gap0 = 0] = m;
+    const [id, name, min, max, rank, place, kind, spawns, coin, kills, flags, notable, pool, respawn = 0, live0 = spawns, hp0 = 0, gap0 = 0] = m;
+    // A rare or boss is up once at a time, whichever of its spawn points it picks (older data counted every point).
+    const live = rank >= 2 ? Math.min(live0, 1) : live0;
     let per100: number, ah: number, top: [number, number][], skin100 = 0;
     const v = vals.get(id);
     const c = cut?.get(id);
@@ -376,7 +381,7 @@ function buildMobRows(): void {
       }
       top = t.sort((a, b) => b[0] - a[0]).slice(0, 3).map((x): [number, number] => [x[1], x[2]]);
     }
-    const cap = capOf(kind, place, live, respawn);
+    const cap = capOf(kind, place, live, respawn || assumedRespawn(rank));
     const hp = hp0 || typicalHp(rank, max);
     // With only some spawn points up at once (a pool), the nearest live one is further away: spacing grows with sqrt.
     const gap = spawns > 1 ? (gap0 || S.typical.gap) * Math.sqrt(Math.max(1, spawns / Math.max(live, 1))) : 0;
@@ -457,8 +462,10 @@ function capOf(kind: Kind, place: string, live: number, respawn: number): number
   if (!live) return 0;
   if (kind === 'd') return live * RESETS_PER_HOUR;
   if (kind === 'r') return live / (LOCKOUT_HOURS[place] ?? RAID_LOCKOUT);
-  const own = (live * 3600) / (respawn || ASSUMED_RESPAWN);
-  return layered(kind) ? own + live * S.hops : own;
+  const own = (live * 3600) / respawn;
+  // Each layer swap finds that layer's set again, but only as much of it as has respawned in the hour since: a rare
+  // that takes 12 hours to come back gives a swap 1/12 of a kill, not a whole one.
+  return layered(kind) ? own + Math.min(live, own) * S.hops : own;
 }
 function respawnText(m: MobView): string {
   if (m.kind === 'd') return 'resets';
@@ -608,7 +615,7 @@ function renderTable(): void {
         <td class="col-drops l">${m.top.length ? `<div class="chips-ic">${m.top.map(([id, p]) => `<span class="ic-q q-${itemRef(id).q}" title="${esc(itemName(id))}: ${pct(p)} drop">${icon(id, 28)}</span>`).join('')}</div>` : '<span class="flat">—</span>'}</td>
         <td class="col-pool pool">${fmtInt(m.pool)}<small>items</small></td>
         <td class="col-spawns">${m.spawns ? fmtInt(m.spawns) : '<span class="flat">—</span>'}</td>
-        <td class="col-spawns">${respawnText(m) || `<span class="flat" title="Not in the 1.12 spawn tables: counted as ${durText(ASSUMED_RESPAWN)}">?</span>`}</td>
+        <td class="col-spawns">${respawnText(m) || `<span class="flat" title="Not in the 1.12 spawn tables: counted as ${durText(assumedRespawn(m.rank))}">?</span>`}</td>
       </tr>`;
     }).join('')
     : `<tr><td class="empty" colspan="${MOB_COLS.length}">No mob matches. Try another search or remove a filter.</td></tr>`;

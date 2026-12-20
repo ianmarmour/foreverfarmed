@@ -457,9 +457,11 @@ for (const [npc, list] of pools) {
   const spawns = Math.max(cl?.spawns ?? 0, countPoints(q?.spawns));
   // Respawn timers and pools come from 1.12. When Forever has more spawn points than 1.12, the extra ones count too.
   const respawn = cl?.respawn ?? 0;
-  const live = cl?.live ? round(cl.live * (cl.spawns > 0 ? Math.max(1, spawns / cl.spawns) : 1), 2) : spawns;
+  const rank = q?.rank ?? cl?.rank ?? 0;
+  // Without 1.12 data every spawn point counts as up, except for a rare or boss: one at a time, wherever it appears.
+  const live = cl?.live ? round(cl.live * (cl.spawns > 0 ? Math.max(1, spawns / cl.spawns) : 1), 2) : rank >= 2 ? 1 : spawns;
   const notable = list.filter((d) => d[1] >= 0.1 || d[3] & 1).slice(0, 60);
-  mobs.push([npc, name, minL, maxL, q?.rank ?? cl?.rank ?? 0, place, kind, spawns, Math.round(coin), rec?.opened ?? 0, flags, notable, list.length, respawn, live, cl?.hp ?? 0, cl?.gap ?? 0]);
+  mobs.push([npc, name, minL, maxL, rank, place, kind, spawns, Math.round(coin), rec?.opened ?? 0, flags, notable, list.length, respawn, live, cl?.hp ?? 0, cl?.gap ?? 0]);
 }
 // Bosses summoned by a script have no spawn anywhere (Ragnaros, Sapphiron...): place them in the instance whose
 // mobs share most of their loot.
