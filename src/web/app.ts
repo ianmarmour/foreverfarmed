@@ -918,6 +918,10 @@ function toggle(set: Set<string>, id: string): void {
 document.addEventListener('click', (e) => {
   const target = e.target as Element | null;
   const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootby],[data-mapzone],[data-mobsearch],#add,#clear,#more,#close,#scrim,#back');
+  // The Settings popover: its button toggles it; a click anywhere else closes it.
+  const pop = $('#settings');
+  if (target?.closest('#settings-btn')) { setSettings(pop.hidden); return; }
+  if (!pop.hidden && !target?.closest('#settings')) setSettings(false);
   if (S.menu && !target?.closest('#menu, #add')) {
     S.menu = false;
     renderFilters();
@@ -1026,7 +1030,12 @@ document.addEventListener('input', (e) => {
   clearTimeout(typing);
   typing = setTimeout(() => { S.q = t.value.trim(); S.limit = PAGE; renderTable(); }, 120);
 });
+function setSettings(open: boolean): void {
+  $('#settings').hidden = !open;
+  $('#settings-btn').setAttribute('aria-expanded', String(open));
+}
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('#settings').hidden) { setSettings(false); return; }
   if (e.key === 'Escape') {
     if (S.menu) { S.menu = false; renderFilters(); return; }
     if (S.item || S.mob) closeItem();

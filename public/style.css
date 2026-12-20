@@ -162,7 +162,17 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 .rk-item .ic { border-radius: 4px; flex: none; }
 @media (max-width: 640px) { .rk-row { grid-template-columns: 1fr auto; } .rk-row .k { grid-column: 1 / -1; padding-bottom: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; } }
 .cut { display: flex; align-items: center; gap: 6px; color: var(--mute); font-size: 13px; white-space: nowrap; }
-/* DPS, Layer hops and Min drop: one size, the same height as the search box */
+/* Settings: a button in the bar opening a small popover with Minimum Drop Percent, DPS and Layer Swaps */
+.settings { position: relative; }
+.set-btn { display: inline-flex; align-items: center; gap: 8px; height: var(--field); box-sizing: border-box; padding: 0 14px; border-radius: var(--r); border: 1px solid var(--line2); background: var(--panel); color: var(--ink2); font: inherit; font-size: 13px; cursor: pointer; }
+.set-btn svg { width: 15px; height: 15px; }
+.set-btn:hover, .set-btn[aria-expanded='true'] { border-color: var(--mute); color: var(--ink); }
+.set-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: 300px; box-sizing: border-box; background: var(--panel); border: 1px solid var(--line2); border-radius: 10px; box-shadow: 0 16px 40px #0009; padding: 6px 16px; }
+.set-pop[hidden] { display: none; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 600; }
+.set-row:first-child { border-top: 0; }
+.set-row input, .set-row select { width: 96px; height: var(--field); box-sizing: border-box; background: var(--bg2); color: var(--ink); border: 1px solid var(--line2); border-radius: var(--r); padding: 0 10px; font: inherit; font-size: 13px; font-weight: 400; }
+/* Settings fields: the same height as the search box */
 .cut input, .cut select { width: 72px; height: var(--field); box-sizing: border-box; background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: var(--r); padding: 0 10px; font: inherit; font-size: 13px; }
 .hint:empty { display: none; }
 .pace select { background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: 5px; padding: 1px 4px; font: inherit; }
@@ -255,6 +265,7 @@ html.locked { overflow: hidden; }
 }
 @media (max-width: 640px) {
   .item { min-width: 0; }
+  .set-pop { left: 0; right: auto; width: calc(100vw - 48px); }
   /* Ribbon: Auction Data and Drop Data side by side, timestamps only */
   .status { flex-wrap: nowrap; gap: 14px; padding-left: 16px; padding-right: 16px; white-space: nowrap; }
   .status .ago { display: none; }
