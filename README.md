@@ -19,7 +19,7 @@ plus:
   its 1.12 spawn points, at 7 yards a second) + 3 s to loot. That is capped by what the mob's spawns allow: spawns up at once × 3600 ÷ respawn time. A mob
   with 2 spawns can't feed you like one with 40. A rare that picks one of five spots counts once. Dungeons allow
   5 instances an hour, raids one clear per lockout. Spawn counts, respawn times and "up at once" are columns too.
-- **Layering**: each layer has its own copy of the open world's spawns, so every layer hop (up to 10 an hour, a setting
+- **Layering**: each layer has its own copy of the open world's spawns, so every layer hop (up to 10 an hour, the Layers setting
   next to the pace; 10 to start, or no layering) adds a fresh set of the mob: cap = up at once × 3600 ÷ respawn +
   up at once × hops. Dungeons, raids and battlegrounds are not layered.
 - **Spawn map**: a mob's details show where it spawns in Forever (QuestieDB) on its zone's map, drawn from Forever's
@@ -32,7 +32,7 @@ plus:
 - **Skinning**: the Skinning filters add each skinnable corpse's skins to its gold per kill and per hour
   (Include › Skinning). A skin that also drops shares one day's sales with the
   drop, so nothing is counted twice.
-- **Min drop**: type a drop chance (e.g. 1) and only drops at least that likely count: a mob's gold per kill and per
+- **Drops ≥**: type a drop chance (e.g. 1) and only drops at least that likely count: a mob's gold per kill and per
   hour, its top drops and its loot table total. Coin always counts. The browser loads
   every loot table once and re-prices each mob at this house's prices with the same sum the hourly job uses.
 - Every source of every item (mobs, skinning, herb and mining nodes, fishing), with links between items and mobs.

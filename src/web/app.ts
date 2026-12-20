@@ -601,7 +601,7 @@ function renderTable(): void {
     }).join('')
     : `<tr><td class="empty" colspan="${MOB_COLS.length}">No mob matches. Try another search or remove a filter.</td></tr>`;
   renderMore(rows.length);
-  $('#hint').innerHTML = S.cut > 0 && !S.allPools ? 'Loading every loot table for Min drop…' : '';
+  $('#hint').innerHTML = S.cut > 0 && !S.allPools ? 'Loading every loot table…' : '';
 }
 
 function renderAll(): void {
@@ -739,7 +739,7 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
       <div class="lr total"><span class="li">Coin</span><span></span><span></span><span></span><span class="gold">${money(m.coin * 100)}</span></div>
       <div class="lr total"><span class="li">Total per 100 kills${q ? ' (matching items)' : ''}</span><span></span><span></span><span></span><span class="gold">${money(itemsValue + (q ? 0 : m.coin * 100))}</span></div>
     </div>
-    ${S.cut > 0 ? `<p class="d-note">Min drop: drops under ${pct(S.cut)} count nothing.</p>` : ''}
+    ${S.cut > 0 ? `<p class="d-note">Only drops of ${pct(S.cut)} or more count.</p>` : ''}
     ${skins.length ? `<h3 class="d-h">Skinning Table</h3><div class="loot">${lh}${lootRows(skins)}
       <div class="lr total"><span class="li">Skinning adds per 100 kills</span><span></span><span></span><span></span><span class="gold">${money(m.skin100)}</span></div></div>
       <p class="d-note">${S.builtSkin ? 'Included in gold per hour.' : 'Not in gold per hour: add <b>Include › Skinning</b> under Add filter.'}</p>` : ''}`;
@@ -990,7 +990,7 @@ function setCut(c: number): void {
   if (S.mob) void refreshLoot();
   if (c > 0 && !S.allPools)
     void loadAllPools().then(() => { buildMobRows(); renderTable(); if (S.mob) void openMob(S.mob, false); }, () => {
-      $('#hint').innerHTML += ' <b>Couldn\'t load the loot tables for Min drop: try again in a minute.</b>';
+      $('#hint').innerHTML += ' <b>Couldn\'t load the loot tables: try again in a minute.</b>';
     });
 }
 document.addEventListener('input', (e) => {
