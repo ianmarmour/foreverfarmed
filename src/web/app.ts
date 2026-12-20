@@ -737,7 +737,7 @@ function renderMobTable(): void {
       return `<tr data-mob="${m.id}">
         <td class="rk col-rk">${i + 1}</td>
         <td class="item mob"><b title="${esc(mobName(m.m))}">${esc(mobName(m.m))}</b><small>${mobLine(m)}</small>${first ? `<small class="m-top" title="${esc(itemName(first[0]))} ${pct(first[1])}">${icon(first[0], 16)}<span>${esc(itemName(first[0]))} ${pct(first[1])}</span></small>` : '<small class="m-top">&nbsp;</small>'}</td>
-        <td class="gold big">${m.cap ? money(m.perHour, true) : '<span class="flat">—</span>'}${m.spike ? `<small class="risk" title="Low confidence: worth ${m.spike[0]}× its usual value because ${esc(itemName(m.spike[1]))} is selling far above its usual price. Open the mob for details.">⚠ price spike ${m.spike[0]}×</small>` : ''}${m.cap ? (m.cap < 3600 / m.secs ? `<small class="capped" title="You could kill ${kphText(3600 / m.secs)} an hour, but its spawns allow only ${kphText(m.cap)}">${kphText(m.cap)} kills/h max</small>` : `<small title="${durText(m.secs)} a kill at ${fmtInt(S.dps)} DPS: health ÷ DPS, the run to the next spawn and looting">${kphText(m.kph)} kills/h</small>`) : ''}</td>
+        <td class="gold big" title="${m.cap ? esc(paceTip(m)) : ''}">${m.cap ? money(m.perHour, true) : '<span class="flat">—</span>'}${m.spike ? `<span class="warn" title="Low confidence: worth ${m.spike[0]}× its usual value because ${esc(itemName(m.spike[1]))} is selling far above its usual price. Open the mob for details.">⚠</span>` : ''}</td>
         <td class="gold">${money(m.per100, true)}</td>
         <td class="col-ah">${m.per100 ? `${Math.round(m.ahShare * 100)}%` : '—'}</td>
         <td class="col-drops l">${m.top.length ? `<div class="drops">${m.top.map(([id, p]) => {
@@ -938,6 +938,14 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
     ${skins.length ? `<h3 class="d-h">If you skin it (per 100 skins)</h3><div class="loot">${lh}${lootRows(skins)}
       <div class="lr total"><span class="li">Skinning adds per 100 kills</span><span></span><span></span><span></span><span class="gold">${money(m.skin100)}</span></div></div>
       <p class="d-note">${S.builtSkin ? 'Counted in this mob\'s gold above (Count skins in the gold is on).' : 'Not counted in the gold above: turn on <b>Count skins in the gold</b> under Filters to add it.'} A skin that also drops shares one day's sales with the drop.</p>` : ''}`;
+}
+
+/** The kills an hour behind a mob's gold an hour, for the hover text on that number. */
+function paceTip(m: MobView): string {
+  const own = 3600 / m.secs;
+  return m.cap < own
+    ? `${kphText(m.cap)} kills an hour: its spawns allow only that many (you could kill ${kphText(own)} at ${fmtInt(S.dps)} DPS)`
+    : `${kphText(m.kph)} kills an hour at ${fmtInt(S.dps)} DPS, ${durText(m.secs)} a kill`;
 }
 
 /** Why a mob is flagged low confidence: one drop's price is far above its usual (median of the kept price history). */

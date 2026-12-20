@@ -23,7 +23,7 @@ can share), plus:
   next to the pace; 10 to start, or no layering) adds a fresh set of the mob: cap = up at once × 3600 ÷ respawn +
   up at once × hops. Dungeons, raids and battlegrounds are not layered.
 - **Price spike warning**: each hour every mob is also priced at its drops' usual prices (the median of the last 48
-  hourly prices). A mob worth 1.5× or more than that gets "⚠ price spike" in the list and a note naming the drop, its
+  hourly prices). A mob worth 1.5× or more than that gets a ⚠ beside its gold an hour (details on hover) and a note naming the drop, its
   price now and usually: low confidence, since the price may fall back. It is a label only; the ranking is unchanged.
 - **Skinning**: the Skinning filters add each skinnable corpse's skins to its gold per kill and per hour
   ("Count skins in the gold") or list only skinnable mobs. A skin that also drops shares one day's sales with the
