@@ -710,13 +710,14 @@ function openItem(id: number, push = true): void {
 
 /* ---------- mob drawer: the full loot table ---------- */
 interface LootLine { id: number; pct: number; per: number; f: number; value: number; ah: number }
-function lootRows(list: LootLine[]): string {
+function lootRows(list: LootLine[], risk: Map<number, string> = new Map()): string {
   return list.map((x) => {
     const r = itemRef(x.id);
     const tag = x.f & 1 ? '<span class="badge b-quest">Quest</span>'
       : x.f & 2 ? '<span class="badge b-dim" title="Listed as a drop by Forever databases, but nobody has recorded one yet, so the chance is unknown">rate?</span>'
         : x.f & 32 ? '<span class="badge b-dim" title="Measured from fewer than 10 looted corpses: a rough figure for now">rough</span>' : '';
-    return `<div class="lr${x.value < 1 ? ' dim' : ''}" data-item="${x.id}">
+    const why = risk.get(x.id);
+    return `<div class="lr${x.value < 1 ? ' dim' : ''}${why ? ' at-risk' : ''}" data-item="${x.id}"${why ? ` title="${esc(why)}"` : ''}>
       <span class="li">${icon(x.id, 22)}<b class="q-${r.q}">${esc(itemName(x.id))}</b>${tag}</span>
       <span>${pct(x.pct)}</span><span>${units(x.per * 100)}</span>
       <span>${r.sold ? fmtInt(r.sold) : '<span class="flat">—</span>'}</span>
@@ -740,12 +741,12 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
   const lh = `<div class="lh"><span>Item</span><span>Drop</span><span>Per 100</span><span>Sells / day</span><span>Earns</span></div>`;
   return `
     <div class="loot">${lh}
-      ${lootRows(list)}
+      ${lootRows(list, riskItems(m))}
       <div class="lr total"><span class="li">Coin</span><span></span><span></span><span></span><span class="gold">${money(m.coin * 100)}</span></div>
       <div class="lr total"><span class="li">Total per 100 kills${q ? ' (matching items)' : ''}</span><span></span><span></span><span></span><span class="gold">${money(itemsValue + (q ? 0 : m.coin * 100))}</span></div>
     </div>
     ${S.cut > 0 ? `<p class="d-note">Only drops of ${pct(S.cut)} or more count.</p>` : ''}
-    ${skins.length ? `<h3 class="d-h">Skinning Table</h3><div class="loot">${lh}${lootRows(skins)}
+    ${skins.length ? `<h3 class="d-h">Skinning Table</h3><div class="loot">${lh}${lootRows(skins, riskItems(m))}
       <div class="lr total"><span class="li">Skinning adds per 100 kills</span><span></span><span></span><span></span><span class="gold">${money(m.skin100)}</span></div></div>
       <p class="d-note">${S.builtSkin ? 'Included in gold per hour.' : 'Not in gold per hour: add <b>Include › Skinning</b> under Add filter.'}</p>` : ''}`;
 }
@@ -772,17 +773,16 @@ function warnLines(m: MobView): string[] {
   return out;
 }
 const warnTip = (m: MobView): string => warnLines(m).join('\n');
-/** The same reasons as a small card in the mob panel; each item opens its own panel. */
-function riskCard(m: MobView): string {
-  if (!m.spike && !m.thin) return '';
-  const item = (id: number): string => `<span class="rk-item" data-item="${id}">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span>`;
-  const row = (k: string, what: string, v: string): string => `<div class="rk-row"><span class="k">${k}</span>${what}<span class="v">${v}</span></div>`;
-  const rows: string[] = [];
-  if (m.thin) {
-    rows.push(row('Slow seller', item(m.thin[1]), `~${fmtInt(itemRef(m.thin[1]).sold)} sold a day · ${m.thin[0]}% of gold`));
+/** The drops behind a mob's low confidence, each with its reason: their loot table rows are marked. */
+function riskItems(m: MobView): Map<number, string> {
+  const out = new Map<number, string>();
+  if (m.thin) out.set(m.thin[1], `Slow seller: ~${fmtInt(itemRef(m.thin[1]).sold)} sold a day, ${m.thin[0]}% of this mob's gold`);
+  if (m.spike) {
+    const line = `Price spike: ${moneyText(itemRef(m.spike[1]).price)} now, usually ${moneyText(usualPrice(m.spike[1]))}`;
+    const had = out.get(m.spike[1]);
+    out.set(m.spike[1], had ? `${had}\n${line}` : line);
   }
-  if (m.spike) rows.push(row('Price spike', item(m.spike[1]), `${moneyText(itemRef(m.spike[1]).price)} now · usually ${moneyText(usualPrice(m.spike[1]))}`));
-  return `<div class="risk"><h4>⚠ Low confidence</h4>${rows.join('')}</div>`;
+  return out;
 }
 
 async function openMob(id: number, push = true): Promise<void> {
@@ -798,7 +798,6 @@ async function openMob(id: number, push = true): Promise<void> {
     <div class="d-head"><div><div class="d-name">${esc(local)}${rankBadge(m.rank)}</div><div class="d-sub">${esc(m.place)} (${esc(KINDS[m.kind])}) · level ${lvlText(m.min, m.max, m.flags)} · ${m.spawns ? `${fmtInt(m.spawns)} spawns` : 'spawns unknown'}${m.flags & 1 ? ' · other faction only' : ''}${m.flags & 2 ? ' · world event only' : ''}${local !== m.name ? ` · ${esc(m.name)}` : ''}</div></div></div>
     <div class="d-price">${m.cap ? money(m.perHour) : '<span class="flat">—</span>'}<span class="d-chg flat">gold per hour</span></div>
     <div class="d-price d-next">${m.cap ? kphText(m.kph) : '<span class="flat">—</span>'}<span class="d-chg flat">kills per hour</span></div>
-    ${riskCard(m)}
     <div id="spawnmap"></div>
     <h3 class="d-h">Loot Table <span class="tools">
       <input id="loot-q" type="search" placeholder="Filter items…" value="${esc(S.loot.q)}">
@@ -1060,6 +1059,8 @@ window.addEventListener('hashchange', () => {
 
 /* ---------- boot ---------- */
 void (async function boot() {
+  // The real table header straight away, above the skeleton rows the page starts with.
+  $('#grid thead').innerHTML = head(MOB_COLS, ...MOB_SORT);
   const saved = load();
   const link = parseHash(location.hash);
   const browser = (navigator.language || 'en').toLowerCase();
@@ -1076,6 +1077,7 @@ void (async function boot() {
   $('#hops').innerHTML = LAYER_HOPS.map((n) => `<option value="${n}" ${n === S.hops ? 'selected' : ''}>${n || 'Off'}</option>`).join('');
   if (typeof saved.c === 'number') S.cut = cutOf(saved.c);
   $<HTMLInputElement>('#cut').value = S.cut ? String(S.cut) : '';
+  renderFilters();
   S.mob = link?.mob ?? 0;
   S.item = link?.item ?? 0;
   try {

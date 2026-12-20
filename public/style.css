@@ -55,7 +55,7 @@ img { display: block; }
 .pick { background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: var(--r); padding: 6px 8px; font: inherit; font-size: 13px; }
 
 /* ---------- status ---------- */
-.status { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; padding: 14px 24px; font-size: 12.5px; color: var(--mute); border-bottom: 1px solid var(--line); background: var(--bg2); }
+.status { min-height: 38px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; padding: 14px 24px; font-size: 12.5px; color: var(--mute); border-bottom: 1px solid var(--line); background: var(--bg2); }
 .status b { color: var(--ink2); font-weight: 600; }
 /* Centre the letters themselves (capital top to baseline), not their line box, so the text and the dot sit in the
    ribbon's middle whatever font the system uses. Browsers without text-box keep the plain line box. */
@@ -136,7 +136,12 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 .empty { text-align: center !important; padding: 40px !important; color: var(--mute); white-space: normal !important; }
 /* Best drops stack one per line (up to three), so a mob's row is as tall whatever the item names. */
 .drops { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.grid tbody tr[data-mob] { height: 62px; }
+.grid tbody tr[data-mob], .grid tbody tr.sk { height: 62px; }
+/* Skeleton rows while the data loads */
+.sk i { display: block; height: 10px; border-radius: 4px; background: linear-gradient(90deg, var(--line) 25%, var(--line2) 50%, var(--line) 75%); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; }
+.sk i.s { height: 8px; margin-top: 8px; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk i { animation: none; } }
 /* Top drops: just the icons, edged in their quality colour (name and chance on hover) */
 .chips-ic { display: flex; gap: 6px; }
 .ic-q { display: inline-flex; border: 1.5px solid currentColor; border-radius: 6px; padding: 1px; line-height: 0; }
@@ -150,17 +155,6 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 .grid td > small.capped { color: var(--down); }
 .grid td .warn { color: #f2b33d; font-size: 13px; margin-left: 6px; vertical-align: 1px; }
 /* Low confidence card in the mob panel */
-.risk { margin: 16px 0 4px; border: 1px solid #f2b33d44; background: #f2b33d0d; border-radius: 10px; padding: 12px 14px 6px; }
-.risk h4 { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #f2b33d; }
-.rk-row { display: grid; grid-template-columns: 100px 1fr auto; gap: 10px; align-items: center; font-size: 13px; color: var(--ink2); padding: 8px 0; border-top: 1px solid #f2b33d22; }
-.rk-row:first-of-type { border-top: 0; }
-.rk-row .k { color: var(--mute); }
-.rk-row .v { color: var(--ink); text-align: right; white-space: nowrap; }
-.rk-item { display: inline-flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
-.rk-item b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rk-item:hover b { text-decoration: underline; }
-.rk-item .ic { border-radius: 4px; flex: none; }
-@media (max-width: 640px) { .rk-row { grid-template-columns: 1fr auto; } .rk-row .k { grid-column: 1 / -1; padding-bottom: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; } }
 .cut { display: flex; align-items: center; gap: 6px; color: var(--mute); font-size: 13px; white-space: nowrap; }
 /* Settings: a button in the bar opening a small popover with Minimum Drop Percent, DPS and Layer Swaps */
 .settings { position: relative; }
@@ -171,6 +165,7 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 .set-pop[hidden] { display: none; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 600; }
 .set-row:first-child { border-top: 0; }
+.set-row select { appearance: none; padding-right: 28px !important; background: var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa3ad' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center !important; cursor: pointer; }
 .set-row input, .set-row select { width: 96px; height: var(--field); box-sizing: border-box; background: var(--bg2); color: var(--ink); border: 1px solid var(--line2); border-radius: var(--r); padding: 0 10px; font: inherit; font-size: 13px; font-weight: 400; }
 /* Settings fields: the same height as the search box */
 .cut input, .cut select { width: 72px; height: var(--field); box-sizing: border-box; background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: var(--r); padding: 0 10px; font: inherit; font-size: 13px; }
@@ -248,6 +243,7 @@ html.locked { overflow: hidden; }
 .lr small { display: block; color: var(--mute); font-size: 10.5px; }
 .lr.total { background: var(--panel); font-weight: 600; }
 .lr.dim { opacity: .62; }
+.lr.at-risk, .lr.at-risk:hover { background: #f2b33d1f; box-shadow: inset 3px 0 #f2b33d; }
 .lr.sub { background: var(--panel); color: var(--mute); font-size: 12px; }
 .loading { color: var(--mute); padding: 18px; text-align: center; }
 
@@ -266,6 +262,8 @@ html.locked { overflow: hidden; }
 @media (max-width: 640px) {
   .item { min-width: 0; }
   .set-pop { left: 0; right: auto; width: calc(100vw - 48px); }
+  .controls { flex-basis: 100%; }
+  .controls:empty { min-height: 75px; } /* the house buttons, held at their wrapped height while the market loads */
   /* Ribbon: Auction Data and Drop Data side by side, timestamps only */
   .status { flex-wrap: nowrap; gap: 14px; padding-left: 16px; padding-right: 16px; white-space: nowrap; }
   .status .ago { display: none; }
@@ -274,7 +272,7 @@ html.locked { overflow: hidden; }
   .rk { width: 20px; }
   .grid th:first-child, .grid td:first-child { padding-left: 16px; }
   .grid th:nth-child(3), .grid td:nth-child(3) { padding-right: 16px; }
-  .grid tbody tr[data-mob] { height: 58px; }
+  .grid tbody tr[data-mob], .grid tbody tr.sk { height: 58px; }
   .col-place, .col-drops { display: none; }
   .search input { width: 100%; }
   .search { width: 100%; }
@@ -294,3 +292,5 @@ html.locked { overflow: hidden; }
 .mmap img { width: 100%; height: 100%; display: block; }
 .mmap i { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #ffd23f; border: 1px solid #2a1a00; box-shadow: 0 0 4px rgba(255, 210, 63, .8); }
 .mmap-tabs { flex-wrap: wrap; margin-top: 4px; }
+@media (min-width: 576px) and (max-width: 799px) { .controls:empty { min-height: 34px; flex-basis: 100%; } } /* one row of house buttons under the logo */
+@media (max-width: 364px) { .controls:empty { min-height: 115px; } }
