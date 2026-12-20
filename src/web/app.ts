@@ -814,7 +814,7 @@ async function renderSpawnMap(id: number, points: Record<string, number[]>, fres
   const dots: string[] = [];
   for (let i = 0; i + 1 < pts.length; i += 2) dots.push(`<i style="left:${(pts[i]! / 10).toFixed(1)}%;top:${(pts[i + 1]! / 10).toFixed(1)}%"></i>`);
   const tabs = zones.length > 1 ? `<div class="seg mmap-tabs">${zones.map((z) => `<button data-mapzone="${z}" aria-pressed="${z === zone}">${esc(maps[z]![1])} (${fmtInt((points[z]?.length ?? 0) / 2)})</button>`).join('')}</div>` : '';
-  $('#spawnmap').innerHTML = `<h3 class="d-h">Spawns in ${esc(map[1])}</h3>${tabs}
+  $('#spawnmap').innerHTML = `<h3 class="d-h">Location</h3>${tabs}
     <div class="mmap"><img src="data/maps/${map[0]}.webp" alt="Map of ${esc(map[1])}" loading="lazy">${dots.join('')}</div>`;
 }
 
