@@ -689,8 +689,7 @@ function openItem(id: number, push = true): void {
   const sell = it?.[4] ?? 0;
   const from = S.back ? S.mobById.get(S.back.mob) : undefined;
   const seen = r.sp.filter((v): v is number => v !== null && v > 0);
-  const ts = data().spark;
-  const span = ts.length > 1 ? Math.round((ts[ts.length - 1]! - ts[0]!) / 3600) : 0;
+  const span = data().spark.length; // one point an hour: 48 of them is the last 48 hours
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
     ${from ? `<button class="back" id="back" aria-label="Back to ${esc(mobName(from))}" title="Back to ${esc(mobName(from))}">←</button>` : ''}
