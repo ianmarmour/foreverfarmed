@@ -734,13 +734,11 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
   const list = L.all || q ? rows : rows.filter((x) => x.value >= 1 || x.f & 1);
   list.sort(L.by === 'chance' ? (a, b) => b.pct - a.pct || b.value - a.value : (a, b) => b.value - a.value || b.pct - a.pct);
   const itemsValue = rows.reduce((s, x) => s + x.value, 0);
-  const hidden = rows.length - list.length;
   const skins = value(p.s).sort((a, b) => b.value - a.value);
   const lh = `<div class="lh"><span>Item</span><span>Drop</span><span>Per 100</span><span>Sells / day</span><span>Earns</span></div>`;
   return `
     <div class="loot">${lh}
       ${lootRows(list)}
-      ${hidden > 0 ? `<div class="lr sub"><span>+ ${fmtInt(hidden)} more items worth less than 1 copper per 100 kills (mostly rare world drops). <a href="#" data-lootall="1">Show every item</a></span></div>` : ''}
       <div class="lr total"><span class="li">Coin</span><span></span><span></span><span></span><span class="gold">${money(m.coin * 100)}</span></div>
       <div class="lr total"><span class="li">Total per 100 kills${q ? ' (matching items)' : ''}</span><span></span><span></span><span></span><span class="gold">${money(itemsValue + (q ? 0 : m.coin * 100))}</span></div>
     </div>
