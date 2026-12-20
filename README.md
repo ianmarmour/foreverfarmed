@@ -63,8 +63,10 @@ Set these in the repository (Settings → Secrets and variables → Actions):
 | `BLIZZARD_CLIENT_ID`, `BLIZZARD_CLIENT_SECRET` | secrets | a Battle.net API client, so the workflow refreshes the data itself |
 | `SITE_DOMAIN` | variable | optional: the custom domain to serve the site on, such as `foreverfarmed.com` (a zone on the same account) |
 
-The site is also published as a **Claude artifact** by an hourly scheduled Claude task, which runs `npm run changed`
-to list the files that differ from the artifact's last publish, publishes just those, and records them with
+The site is also published as a **Claude artifact** by an hourly scheduled Claude task (at :08). It restores the
+branches, and when the data is under 90 minutes old (`npm run age`) it only builds the page; when the workflow has
+stopped refreshing it, it runs `npm run update` and `npm run state:push` itself. Then `npm run changed` lists the
+files that differ from the artifact's last publish, the task publishes just those and records them with
 `node src/pipeline/changed.ts --commit`.
 
 Between runs, three branches of this repository hold one commit each, replaced on every push:

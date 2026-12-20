@@ -15,7 +15,7 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: '48 * * * *' # hourly, after the Claude refresh at :38 (Blizzard updates auction data about once an hour)
+    - cron: '48 * * * *' # hourly (Blizzard updates auction data about once an hour)
 
 concurrency:
   group: site-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
