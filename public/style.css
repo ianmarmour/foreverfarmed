@@ -66,7 +66,7 @@ img { display: block; }
 
 /* ---------- board ---------- */
 main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
-.board-head { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.board-head { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
 .filters { position: relative; flex: 1; min-width: 280px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .chip, .add, .clear { border-radius: 99px; padding: 5px 11px; font-size: 13px; border: 1px solid var(--line2); background: var(--panel); }
@@ -87,7 +87,7 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 .search input { width: 320px; max-width: 80vw; background: var(--panel); border: 1px solid var(--line2); border-radius: var(--r); padding: 8px 34px 8px 12px; color: var(--ink); font: inherit; }
 .search input:focus { outline: 2px solid #d9a44166; outline-offset: 1px; }
 .search kbd { position: absolute; right: 10px; font: 11px var(--mono); color: var(--mute); border: 1px solid var(--line2); border-radius: 4px; padding: 0 5px; }
-.hint { color: var(--mute); font-size: 13px; margin: 14px 0 10px; max-width: 1000px; }
+.hint { color: var(--mute); font-size: 13px; margin: -4px 0 12px; max-width: 1000px; }
 .hint b { color: var(--ink2); }
 
 /* ---------- table ---------- */
