@@ -740,18 +740,15 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
   if (q) rows = rows.filter((x) => norm(itemName(x.id)).includes(q) || norm(S.items[x.id]?.[0] ?? '').includes(q));
   const list = rows;
   list.sort(L.by === 'chance' ? (a, b) => b.pct - a.pct || b.value - a.value : (a, b) => b.value - a.value || b.pct - a.pct);
-  const itemsValue = rows.reduce((s, x) => s + x.value, 0);
   const skins = value(p.s).sort((a, b) => b.value - a.value);
   const lh = `<div class="lh"><span>Item</span><span>Drop</span><span>Per 100</span><span>Sells / day</span><span>Earns</span></div>`;
   return `
     <div class="loot">${lh}
       ${lootRows(list, riskItems(m))}
-      <div class="lr total"><span class="li">Money dropped</span><span></span><span></span><span></span><span class="gold">${money(m.coin * 100)}</span></div>
-      <div class="lr total"><span class="li">Total per 100 kills${q ? ' (matching items)' : ''}</span><span></span><span></span><span></span><span class="gold">${money(itemsValue + (q ? 0 : m.coin * 100))}</span></div>
+      <div class="lr total"><span class="li">Raw Gold</span><span></span><span></span><span></span><span class="gold">${money(m.coin * 100)}</span></div>
     </div>
     ${S.cut > 0 ? `<p class="d-note">Only drops of ${pct(S.cut)} or more count.</p>` : ''}
-    ${skins.length ? `<h3 class="d-h">Skinning Table</h3><div class="loot">${lh}${lootRows(skins, riskItems(m))}
-      <div class="lr total"><span class="li">Skinning adds per 100 kills</span><span></span><span></span><span></span><span class="gold">${money(m.skin100)}</span></div></div>
+    ${skins.length ? `<h3 class="d-h">Skinning Table</h3><div class="loot">${lh}${lootRows(skins, riskItems(m))}</div>
       <p class="d-note">${S.builtSkin ? 'Included in gold per hour.' : 'Not in gold per hour: add <b>Include › Skinning</b> under Add filter.'}</p>` : ''}`;
 }
 
