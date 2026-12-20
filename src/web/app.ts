@@ -592,7 +592,7 @@ function renderTable(): void {
         <td class="col-place l">${esc(m.place)}</td>
         <td class="col-drops l">${m.top.length ? `<div class="chips-ic">${m.top.map(([id, p]) => `<span class="ic-q q-${itemRef(id).q}" title="${esc(itemName(id))}: ${pct(p)} drop">${icon(id, 28)}</span>`).join('')}</div>` : '<span class="flat">—</span>'}</td>
         <td class="col-pool pool">${fmtInt(m.pool)}<small>items</small></td>
-        <td class="col-spawns">${m.spawns ? fmtInt(m.spawns) : '<span class="flat">—</span>'}${m.spawns && m.live < m.spawns - 0.5 ? `<small>${kphText(m.live)} up at once</small>` : ''}</td>
+        <td class="col-spawns">${m.spawns ? fmtInt(m.spawns) : '<span class="flat">—</span>'}</td>
         <td class="col-spawns">${respawnText(m) || `<span class="flat" title="Not in the 1.12 spawn tables: counted as ${durText(ASSUMED_RESPAWN)}">?</span>`}</td>
       </tr>`;
     }).join('')
