@@ -1,4 +1,4 @@
-# Loot Ledger
+# Forever Farmed
 
 What to farm in **WoW Forever**: every mob's **full** loot table, priced from live auction house data,
 for every EU and US auction house, refreshed every hour.

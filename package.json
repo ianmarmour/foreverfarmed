@@ -1,5 +1,5 @@
 {
-  "name": "loot-ledger",
+  "name": "forever-farmed",
   "private": true,
   "description": "What to farm in WoW Forever: every mob's full loot table, priced from live auction house data.",
   "type": "module",

@@ -1,4 +1,4 @@
-// Loot Ledger: what to farm in WoW Forever. Reads data/meta.json, data/loot/* (loot tables), data/icons.json and
+// Forever Farmed: what to farm in WoW Forever. Reads data/meta.json, data/loot/* (loot tables), data/icons.json and
 // data/h/<region>-<house>.json (one auction house, refreshed hourly). Compiled to public/app.js by `npm run web`.
 // Views live in the URL hash as plain names: #us-110, #us-110-items, #us-110-mob-1837, #us-110-item-2589.
 import type {

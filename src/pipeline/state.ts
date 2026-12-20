@@ -58,7 +58,7 @@ function push(): void {
     for (const p of b.paths) copy(path.join(ROOT, p), path.join(dir, p), p, b.skip);
     git(dir, 'init', '-q', '-b', b.name);
     git(dir, 'add', '-A');
-    git(dir, '-c', 'user.name=Loot Ledger', '-c', 'user.email=loot-ledger@users.noreply.github.com', 'commit', '-q', '--allow-empty', '-m', `${b.name} ${new Date().toISOString()}`);
+    git(dir, '-c', 'user.name=Forever Farmed', '-c', 'user.email=loot-ledger@users.noreply.github.com', 'commit', '-q', '--allow-empty', '-m', `${b.name} ${new Date().toISOString()}`);
     const tree = git(dir, 'rev-parse', 'HEAD^{tree}');
     const before = fs.existsSync(path.join(WORK, `${b.name}.tree`)) ? fs.readFileSync(path.join(WORK, `${b.name}.tree`), 'utf8').trim() : '';
     if (tree === before) log(`${b.name} unchanged`);
