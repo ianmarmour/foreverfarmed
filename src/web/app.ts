@@ -115,7 +115,8 @@ interface MobView {
 }
 
 // Filters: inside a group any may match; across groups all must. 'only' filters each must hold.
-const MOB_FILTERS: Record<string, { label: string; group: string; test: (m: MobView) => boolean }> = {
+/** label: in the Add filter menu; chip: on the active-filter chip, when it should read differently there. */
+const MOB_FILTERS: Record<string, { label: string; chip?: string; group: string; test: (m: MobView) => boolean }> = {
   world: { label: 'Open world', group: 'place', test: (m) => m.kind === 'w' },
   dungeon: { label: 'Dungeons', group: 'place', test: (m) => m.kind === 'd' },
   raid: { label: 'Raids', group: 'place', test: (m) => m.kind === 'r' },
@@ -131,7 +132,8 @@ const MOB_FILTERS: Record<string, { label: string; group: string; test: (m: MobV
   lv35: { label: 'Level 35–44', group: 'level', test: (m) => m.max >= 35 && m.min < 45 },
   lv25: { label: 'Level 25–34', group: 'level', test: (m) => m.max >= 25 && m.min < 35 },
   lv1: { label: 'Under level 25', group: 'level', test: (m) => m.min < 25 },
-  hostile: { label: 'No guards or event spawns', group: 'only', test: (m) => !(m.flags & 3) },
+  // Faction NPCs only the other faction can attack (town guards and such) and mobs that only spawn during world events.
+  hostile: { label: 'Guards & event mobs', chip: 'No guards or event mobs', group: 'only', test: (m) => !(m.flags & 3) },
   // Not a filter: it adds each skinnable mob's skins to its gold, so every mob stays listed.
   skin: { label: 'Count skins in the gold', group: 'skin', test: () => true },
   skinnable: { label: 'Skinnable only', group: 'only', test: (m) => !!(m.flags & 8) },
@@ -142,7 +144,7 @@ const MOB_MENU: [string, string[]][] = [
   ['Location', ['world', 'dungeon', 'raid', 'bg', 'town', 'unknown']],
   ['Mob Type', ['normal', 'elite', 'rare', 'boss']],
   ['Mob Level', ['lv55', 'lv45', 'lv35', 'lv25', 'lv1']],
-  ['Only', ['hostile']],
+  ['Exclude', ['hostile']],
   ['Skinning', ['skin', 'skinnable']],
   ['Confidence', ['safe', 'risky']],
 ];
@@ -555,7 +557,7 @@ function chips(active: string[], attr: string, label: (id: string) => string, cl
 function renderFilters(): void {
   const menu = $('#menu');
   menu.hidden = !S.menu;
-  $('#chips').innerHTML = chips([...S.mfilters], 'unmfilter', (id) => MOB_FILTERS[id]?.label ?? id);
+  $('#chips').innerHTML = chips([...S.mfilters], 'unmfilter', (id) => MOB_FILTERS[id]?.chip ?? MOB_FILTERS[id]?.label ?? id);
   const opt = (id: string): string => `<button class="opt" data-mfilter="${id}" aria-pressed="${S.mfilters.has(id)}">${esc(MOB_FILTERS[id]?.label ?? id)}</button>`;
   menu.innerHTML = MOB_MENU.map(([h, ids]) => `<div class="mg"><div class="mh">${h}</div>${ids.map(opt).join('')}</div>`).join('');
 }
