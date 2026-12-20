@@ -109,6 +109,11 @@ export interface HouseFile {
   spark: number[];
   rows: MarketRow[];
   mobs: MobValue[];
+  /**
+   * Mobs worth far more than usual right now (a display warning; ranking is unchanged): mob -> [today's value / value at
+   * each drop's usual price (its median over the kept price history), the drop whose price moved the value most].
+   */
+  spikes?: Record<string, [number, number]>;
   loot: string;
 }
 

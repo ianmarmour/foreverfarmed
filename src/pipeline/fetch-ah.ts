@@ -119,17 +119,34 @@ const pools: PoolChunk = {};
 for (let i = 0; i < version.pools; i++) Object.assign(pools, readJson<PoolChunk>(path.join(lootDir, `pool/${i}.json`), {}));
 
 /** Gold per 100 kills of every mob at this house's prices (the same formula as the site's mob drawer). */
-function mobValues(rowById: Map<number, { price: number | null; sold: number; gold: number }>): MobValue[] {
-  const earn = (id: number, units: number): [number, number] => {
+type PriceRow = { price: number | null; usual: number | null; sold: number; gold: number };
+/** A mob is flagged when today's prices make it worth this many times its value at usual prices. */
+const SPIKE = 1.5;
+const median = (a: number[]): number | null => (a.length ? [...a].sort((x, y) => x - y)[a.length >> 1]! : null);
+
+function mobValues(rowById: Map<number, PriceRow>, spikes: Record<string, [number, number]>): MobValue[] {
+  const earn = (id: number, units: number, usual = false): [number, number] => {
     const r = rowById.get(id);
     const it = items[id];
     const sell = it?.[4] ?? 0;
+    const price = usual ? r?.usual : r?.price;
     // Vendors sell it without limit: nobody pays more on the AH. Otherwise count what units really sold for
     // (gold traded / units sold), never above today's market price: one silly listing can't inflate it.
-    if (!r?.price || r.sold < 5 || it?.[5] === 'v') return [units * sell, 0];
+    if (!r?.price || !price || r.sold < 5 || it?.[5] === 'v') return [units * sell, 0];
     const onAh = Math.min(units, r.sold);
-    const ah = onAh * Math.min(r.price, r.gold / r.sold) * AH_CUT;
+    const ah = onAh * Math.min(price, r.gold / r.sold) * AH_CUT;
     return [ah + (units - onAh) * sell, ah];
+  };
+  // The same loot table at each drop's usual price: when today's value is far above it, a price spike is behind it.
+  const usualCheck = (id: number, l: PoolEntry[], coin: number, now: number): void => {
+    let usual = coin, culprit = 0, most = 0;
+    for (const [item, , perKill, f] of l) {
+      if (f & 1 || !perKill) continue;
+      const [a] = earn(item, perKill * 100), [b] = earn(item, perKill * 100, true);
+      usual += b;
+      if (a - b > most) [most, culprit] = [a - b, item];
+    }
+    if (usual > 0 && now / usual >= SPIKE && culprit) spikes[id] = [Math.round((now / usual) * 10) / 10, culprit];
   };
   // Units per 100 kills of each item, with its chance (best of loot and skin) for the drops column.
   const units = (lists: PoolEntry[][]): Map<number, [number, number]> => {
@@ -157,6 +174,7 @@ function mobValues(rowById: Map<number, { price: number | null; sold: number; go
     const p = pools[m[0]];
     const coin = m[8] * 100;
     const [v, ah, top] = worth(units([p?.l ?? []]));
+    usualCheck(m[0], p?.l ?? [], coin, coin + v);
     const base: MobValue = [m[0], Math.round(coin + v), Math.round(ah), top];
     if (!p?.s.length) return base;
     // Skinning every corpse: value loot and skins together, so a skin that also drops shares one day's sales.
@@ -235,8 +253,14 @@ async function house(tok: string, region: string, h: { id: number; name: string 
       Math.round(soldN * scale), Math.round(goldN * scale), p, q, hist.gone[id] ?? null,
     ]);
   }
-  const rowById = new Map(rows.map((r) => [r[0], { price: r[1], sold: r[5], gold: r[6] }]));
-  const out: HouseFile = { ts: at(n - 1), refTs: at(ref), flowHours: Math.round(span / 3600), spark: T, rows, mobs: mobValues(rowById), loot: version!.hash };
+  // An item's usual price: the median of its kept hourly prices (needs a day of them, or there's nothing to compare).
+  const rowById = new Map(rows.map((r): [number, PriceRow] => {
+    const seen = r[7].filter((x): x is number => x !== null);
+    return [r[0], { price: r[1], usual: seen.length >= 24 ? median(seen) : r[1], sold: r[5], gold: r[6] }];
+  }));
+  const spikes: Record<string, [number, number]> = {};
+  const mobs = mobValues(rowById, spikes);
+  const out: HouseFile = { ts: at(n - 1), refTs: at(ref), flowHours: Math.round(span / 3600), spark: T, rows, mobs, spikes, loot: version!.hash };
   writeJson(path.join(OUT, 'h', `${key}.json`), out);
   const [group, ruleset] = GROUPS[h.id] ?? ['?', '?'];
   log(`${key} ${h.name}: ${cur.size} auctions, ${curPrices.size} items, ${n} points, ${out.flowHours}h of sales${isNew ? '' : ' (no new data)'}`);

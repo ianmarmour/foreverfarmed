@@ -133,6 +133,8 @@ interface MobView {
   top: [number, number][];
   /** What skinning every corpse adds per 100 kills (counted in per100 while the Count skins filter is on). */
   skin100: number;
+  /** Worth far more than usual right now: [times its usual value, the drop whose price spiked]. Low confidence. */
+  spike: [number, number] | null;
 }
 
 // Filters: inside a group any may match; across groups all must. 'only' filters each must hold.
@@ -441,7 +443,8 @@ function buildMobRows(): void {
     const gap = spawns > 1 ? (gap0 || S.typical.gap) * Math.sqrt(Math.max(1, spawns / Math.max(live, 1))) : 0;
     const secs = hp / S.dps + gap / RUN_SPEED + LOOT_SECS;
     const kph = Math.min(3600 / secs, cap);
-    return { id, m, name, min, max, rank, place, kind, spawns, respawn, live, cap, hp, gap, secs, kph, perHour: (per100 / 100) * kph, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top, skin100 };
+    return { id, m, name, min, max, rank, place, kind, spawns, respawn, live, cap, hp, gap, secs, kph, perHour: (per100 / 100) * kph, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top, skin100,
+      spike: (data().loot === version().hash && data().spikes?.[id]) || null };
   });
 }
 
@@ -734,7 +737,7 @@ function renderMobTable(): void {
       return `<tr data-mob="${m.id}">
         <td class="rk col-rk">${i + 1}</td>
         <td class="item mob"><b title="${esc(mobName(m.m))}">${esc(mobName(m.m))}</b><small>${mobLine(m)}</small>${first ? `<small class="m-top" title="${esc(itemName(first[0]))} ${pct(first[1])}">${icon(first[0], 16)}<span>${esc(itemName(first[0]))} ${pct(first[1])}</span></small>` : '<small class="m-top">&nbsp;</small>'}</td>
-        <td class="gold big">${m.cap ? money(m.perHour, true) : '<span class="flat">—</span>'}${m.cap ? (m.cap < 3600 / m.secs ? `<small class="capped" title="You could kill ${kphText(3600 / m.secs)} an hour, but its spawns allow only ${kphText(m.cap)}">${kphText(m.cap)} kills/h max</small>` : `<small title="${durText(m.secs)} a kill at ${fmtInt(S.dps)} DPS: health ÷ DPS, the run to the next spawn and looting">${kphText(m.kph)} kills/h</small>`) : ''}</td>
+        <td class="gold big">${m.cap ? money(m.perHour, true) : '<span class="flat">—</span>'}${m.spike ? `<small class="risk" title="Low confidence: worth ${m.spike[0]}× its usual value because ${esc(itemName(m.spike[1]))} is selling far above its usual price. Open the mob for details.">⚠ price spike ${m.spike[0]}×</small>` : ''}${m.cap ? (m.cap < 3600 / m.secs ? `<small class="capped" title="You could kill ${kphText(3600 / m.secs)} an hour, but its spawns allow only ${kphText(m.cap)}">${kphText(m.cap)} kills/h max</small>` : `<small title="${durText(m.secs)} a kill at ${fmtInt(S.dps)} DPS: health ÷ DPS, the run to the next spawn and looting">${kphText(m.kph)} kills/h</small>`) : ''}</td>
         <td class="gold">${money(m.per100, true)}</td>
         <td class="col-ah">${m.per100 ? `${Math.round(m.ahShare * 100)}%` : '—'}</td>
         <td class="col-drops l">${m.top.length ? `<div class="drops">${m.top.map(([id, p]) => {
@@ -937,6 +940,16 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
       <p class="d-note">${S.builtSkin ? 'Counted in this mob\'s gold above (Count skins in the gold is on).' : 'Not counted in the gold above: turn on <b>Count skins in the gold</b> under Filters to add it.'} A skin that also drops shares one day's sales with the drop.</p>` : ''}`;
 }
 
+/** Why a mob is flagged low confidence: one drop's price is far above its usual (median of the kept price history). */
+function spikeNote(m: MobView): string {
+  if (!m.spike) return '';
+  const [times, item] = m.spike;
+  const r = itemRef(item);
+  const seen = r.sp.filter((x): x is number => x !== null).sort((a, b) => a - b);
+  const usual = seen[seen.length >> 1] ?? 0;
+  return `<p class="d-note risk-note">⚠ <b>Low confidence.</b> At today's prices this mob is worth ${times}× what it is at its drops' usual prices, mostly because <b>${esc(itemName(item))}</b> sells for ${r.price ? moneyText(r.price) : '—'} now against ${usual ? moneyText(usual) : '—'} usually (the median of the last ${fmtInt(r.sp.length)} hourly prices). If that price falls back, so does this mob's gold an hour.</p>`;
+}
+
 function spawnNote(m: MobView): string {
   if (!m.cap) return '<p class="d-note">Nobody has recorded where it spawns, so it has no gold an hour.</p>';
   let supply: string;
@@ -966,6 +979,7 @@ async function openMob(id: number, push = true): Promise<void> {
     <div class="d-head"><div><div class="d-name">${esc(local)}${rankBadge(m.rank)}</div><div class="d-sub">${esc(m.place)} (${esc(KINDS[m.kind])}) · level ${lvlText(m.min, m.max, m.flags)} · ${m.spawns ? `${fmtInt(m.spawns)} spawns` : 'spawns unknown'}${local !== m.name ? ` · ${esc(m.name)}` : ''}</div></div></div>
     <div class="d-price">${money(m.per100)}<span class="d-chg flat">per 100 kills${S.builtSkin && m.skin100 ? ', skins included' : ''}</span></div>
     <p class="d-note">On ${houseLabel()}, at today's prices. ${Math.round(m.ahShare * 100)}% comes from auction house sales.${m.flags & 1 ? ' Faction NPC: only the other faction can kill it.' : ''}${m.flags & 2 ? ' Only spawns during a world event.' : ''}</p>
+    ${spikeNote(m)}
     ${spawnNote(m)}
     ${confidence(m)}
     <h3 class="d-h">Full loot table <span class="tools">
