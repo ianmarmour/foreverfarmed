@@ -33,7 +33,6 @@ const MOB_COLS: Col[] = [
   { key: 'rk', label: '#', cls: 'col-rk', nosort: true },
   { key: 'name', label: 'Mob', l: true },
   { key: 'perHour', label: 'Gold / hour' },
-  { key: 'per100', label: 'Gold / 100 kills' },
   { key: 'ahShare', label: 'From AH sales', cls: 'col-ah' },
   { key: 'place', label: 'Location', l: true, cls: 'col-place' },
   { key: 'drops', label: 'Top drops', l: true, cls: 'col-drops', nosort: true },
@@ -585,7 +584,6 @@ function renderTable(): void {
         <td class="rk col-rk">${i + 1}</td>
         <td class="item mob"><b title="${esc(mobName(m.m))}">${esc(mobName(m.m))}</b><small>${mobLine(m)}</small></td>
         <td class="gold big" title="${m.cap ? esc(paceTip(m)) : ''}">${m.cap ? money(m.perHour, true) : '<span class="flat">—</span>'}${m.spike || m.thin ? `<span class="warn" title="${esc(warnTip(m))}">⚠</span>` : ''}</td>
-        <td class="gold">${money(m.per100, true)}</td>
         <td class="col-ah">${m.per100 ? `${Math.round(m.ahShare * 100)}%` : '—'}</td>
         <td class="col-place l">${esc(m.place)}</td>
         <td class="col-drops l">${m.top.length ? `<div class="chips-ic">${m.top.map(([id, p]) => `<span class="ic-q q-${itemRef(id).q}" title="${esc(itemName(id))}: ${pct(p)} drop">${icon(id, 28)}</span>`).join('')}</div>` : '<span class="flat">—</span>'}</td>
