@@ -731,7 +731,7 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
       <div class="lr total"><span class="li">Total per 100 kills${q ? ' (matching items)' : ''}</span><span></span><span></span><span></span><span class="gold">${money(itemsValue + (q ? 0 : m.coin * 100))}</span></div>
     </div>
     ${S.cut > 0 ? `<p class="d-note">Min drop: drops under ${pct(S.cut)} count nothing.</p>` : ''}
-    ${skins.length ? `<h3 class="d-h">Skinning</h3><div class="loot">${lh}${lootRows(skins)}
+    ${skins.length ? `<h3 class="d-h">Skinning Table</h3><div class="loot">${lh}${lootRows(skins)}
       <div class="lr total"><span class="li">Skinning adds per 100 kills</span><span></span><span></span><span></span><span class="gold">${money(m.skin100)}</span></div></div>
       <p class="d-note">${S.builtSkin ? 'Included in gold per hour.' : 'Not in gold per hour: turn on <b>Count skins in the gold</b> under Filters.'}</p>` : ''}`;
 }
@@ -775,7 +775,7 @@ async function openMob(id: number, push = true): Promise<void> {
     <div class="d-price d-next">${m.cap ? kphText(m.kph) : '<span class="flat">—</span>'}<span class="d-chg flat">kills per hour</span></div>
     ${spikeNote(m)}
     <div id="spawnmap"></div>
-    <h3 class="d-h">Full loot table <span class="tools">
+    <h3 class="d-h">Loot Table <span class="tools">
       <input id="loot-q" type="search" placeholder="Filter items…" value="${esc(S.loot.q)}">
       <span class="seg"><button data-lootby="value" aria-pressed="${S.loot.by === 'value'}">By value</button><button data-lootby="chance" aria-pressed="${S.loot.by === 'chance'}">By chance</button></span>
       <span class="seg"><button data-lootall="0" aria-pressed="${!S.loot.all}">Worth something</button><button data-lootall="1" aria-pressed="${S.loot.all}">Every item</button></span>
