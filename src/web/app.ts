@@ -117,9 +117,9 @@ interface MobView {
 // Filters: inside a group any may match; across groups all must. 'only' filters each must hold.
 /**
  * label: in the Add filter menu; chip: on the active-filter chip, when it should read differently there.
- * invert: shown ticked in the menu while the filter is off (it hides something that is included by default).
+ * quiet: a default that shows no chip (it is always on unless the menu turns it off).
  */
-const MOB_FILTERS: Record<string, { label: string; chip?: string; group: string; invert?: boolean; test: (m: MobView) => boolean }> = {
+const MOB_FILTERS: Record<string, { label: string; chip?: string; group: string; quiet?: boolean; test: (m: MobView) => boolean }> = {
   world: { label: 'Open world', group: 'place', test: (m) => m.kind === 'w' },
   dungeon: { label: 'Dungeons', group: 'place', test: (m) => m.kind === 'd' },
   raid: { label: 'Raids', group: 'place', test: (m) => m.kind === 'r' },
@@ -140,13 +140,18 @@ const MOB_FILTERS: Record<string, { label: string; chip?: string; group: string;
   withEvent: { label: 'Event NPC', chip: 'Event NPCs', group: 'with', test: () => true },
   // Not a filter: it adds each skinnable mob's skins to its gold, so every mob stays listed.
   skin: { label: 'Skinning', group: 'skin', test: () => true },
-  safe: { label: '⚠ Low confidence', chip: 'No ⚠ low confidence', group: 'only', invert: true, test: (m) => !m.spike && !m.thin },
+  // Confidence in a mob's gold: low when it rests on a price spike or slow-selling drops (the ⚠). There is no
+  // medium yet, so every other mob counts as high.
+  confHigh: { label: 'High', group: 'conf', quiet: true, test: (m) => !m.spike && !m.thin },
+  confMed: { label: 'Medium', group: 'conf', quiet: true, test: () => false },
+  confLow: { label: 'Low', chip: 'Low confidence', group: 'conf', test: (m) => !!(m.spike || m.thin) },
 };
 const MOB_MENU: [string, string[]][] = [
   ['Location', ['world', 'dungeon', 'raid', 'bg', 'town', 'unknown']],
   ['Mob Type', ['normal', 'elite', 'rare', 'boss']],
   ['Mob Level', ['lv55', 'lv45', 'lv35', 'lv25', 'lv1']],
-  ['Include', ['withFaction', 'withEvent', 'skin', 'safe']],
+  ['Include', ['withFaction', 'withEvent', 'skin']],
+  ['Confidence', ['confHigh', 'confMed', 'confLow']],
 ];
 const AH_CUT = 0.95; // the auction house keeps 5% of each sale
 // Gold an hour = what a kill earns * kills an hour: your pace, unless the mob can't keep up. A mob allows
@@ -166,7 +171,7 @@ const LOCKOUT_HOURS: Record<string, number> = { "Zul'Gurub": 72, "Ruins of Ahn'Q
 const RAID_LOCKOUT = 168;
 const ASSUMED_RESPAWN = 300; // a mob 1.12 doesn't know: the usual open-world timer
 const PAGE = 100;
-const DEFAULT_MOB_FILTERS = ['world', 'normal']; // solo farming: elites take far longer per kill
+const DEFAULT_MOB_FILTERS = ['world', 'normal', 'confHigh', 'confMed']; // solo farming: elites take far longer per kill
 const STORE = 'loot-ledger';
 
 type Sort = [string, number];
@@ -562,8 +567,8 @@ function chips(active: string[], attr: string, label: (id: string) => string, cl
 function renderFilters(): void {
   const menu = $('#menu');
   menu.hidden = !S.menu;
-  $('#chips').innerHTML = chips([...S.mfilters], 'unmfilter', (id) => MOB_FILTERS[id]?.chip ?? MOB_FILTERS[id]?.label ?? id);
-  const opt = (id: string): string => `<button class="opt" data-mfilter="${id}" aria-pressed="${S.mfilters.has(id) !== !!MOB_FILTERS[id]?.invert}">${esc(MOB_FILTERS[id]?.label ?? id)}</button>`;
+  $('#chips').innerHTML = chips([...S.mfilters].filter((id) => !MOB_FILTERS[id]?.quiet), 'unmfilter', (id) => MOB_FILTERS[id]?.chip ?? MOB_FILTERS[id]?.label ?? id);
+  const opt = (id: string): string => `<button class="opt" data-mfilter="${id}" aria-pressed="${S.mfilters.has(id)}">${esc(MOB_FILTERS[id]?.label ?? id)}</button>`;
   menu.innerHTML = MOB_MENU.map(([h, ids]) => `<div class="mg"><div class="mh">${h}</div>${ids.map(opt).join('')}</div>`).join('');
 }
 function mobLine(m: MobView): string {
@@ -928,7 +933,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'more') { S.limit += PAGE; return renderTable(); }
   if (t.id === 'add') { S.menu = !S.menu; return renderFilters(); }
-  if (t.id === 'clear') { S.mfilters.clear(); return refilter(); }
+  if (t.id === 'clear') { S.mfilters = new Set([...S.mfilters].filter((id) => MOB_FILTERS[id]?.quiet)); return refilter(); }
   if (d.mapzone) {
     S.mapZone = d.mapzone;
     const id = S.mob;
@@ -1052,7 +1057,11 @@ void (async function boot() {
   const browser = (navigator.language || 'en').toLowerCase();
   const guess = browser.startsWith('zh-tw') || browser.startsWith('zh-hk') ? 'tw' : browser.slice(0, 2);
   S.lang = isLang(saved.lang) ? saved.lang : isLang(guess) ? guess : 'en';
-  if (Array.isArray(saved.mf)) S.mfilters = new Set(saved.mf.filter((x) => x in MOB_FILTERS));
+  if (Array.isArray(saved.mf)) {
+    S.mfilters = new Set(saved.mf.filter((x) => x in MOB_FILTERS));
+    // Saved before the Confidence section existed: start it at its default (High and Medium).
+    if (!saved.mf.some((x) => x.startsWith('conf'))) { S.mfilters.add('confHigh'); S.mfilters.add('confMed'); }
+  }
   if (typeof saved.d === 'number' && saved.d >= 1) S.dps = saved.d;
   $<HTMLInputElement>('#dps').value = String(S.dps);
   if (typeof saved.ly === 'number' && LAYER_HOPS.includes(saved.ly)) S.hops = saved.ly;
