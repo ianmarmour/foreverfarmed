@@ -720,7 +720,8 @@ function openItem(id: number, push = true): void {
 }
 
 /* ---------- mob drawer: the full loot table ---------- */
-interface LootLine { id: number; pct: number; per: number; f: number; value: number; ah: number }
+/** cut: under the Minimum Drop Percent, so its value shows but isn't counted in the mob's gold. */
+interface LootLine { id: number; pct: number; per: number; f: number; value: number; ah: number; cut: boolean }
 function lootRows(list: LootLine[], risk: Map<number, string> = new Map()): string {
   return list.map((x) => {
     const r = itemRef(x.id);
@@ -728,7 +729,8 @@ function lootRows(list: LootLine[], risk: Map<number, string> = new Map()): stri
       : x.f & 2 ? '<span class="badge b-dim" title="Listed as a drop by Forever databases, but nobody has recorded one yet, so the chance is unknown">rate?</span>'
         : x.f & 32 ? '<span class="badge b-dim" title="Measured from fewer than 10 looted corpses: a rough figure for now">rough</span>' : '';
     const why = risk.get(x.id);
-    return `<div class="lr${x.value < 1 ? ' dim' : ''}${why ? ' at-risk' : ''}" data-item="${x.id}"${why ? ` title="${esc(why)}"` : ''}>
+    const tip = [why, x.cut ? `Under your Minimum Drop Percent (${pct(S.cut)}): not counted in gold per hour` : ''].filter(Boolean).join('\n');
+    return `<div class="lr${x.value < 1 || x.cut ? ' dim' : ''}${why ? ' at-risk' : ''}" data-item="${x.id}"${tip ? ` title="${esc(tip)}"` : ''}>
       <span class="li">${icon(x.id, 22)}<b class="q-${r.q}">${esc(itemName(x.id))}</b>${tag}</span>
       <span>${pct(x.pct)}</span>
       <span>${r.sold ? fmtInt(r.sold) : '<span class="flat">—</span>'}</span>
@@ -739,8 +741,8 @@ function lootRows(list: LootLine[], risk: Map<number, string> = new Map()): stri
 function renderLoot(m: MobView, p: PoolChunk[string]): string {
   const L = S.loot;
   const value = (list: PoolEntry[]): LootLine[] => list.map(([id, pc, per, f]) => {
-    const e = f & 1 || pc < S.cut ? { total: 0, ah: 0 } : earn(id, per * 100);
-    return { id, pct: pc, per, f, value: e.total, ah: e.ah };
+    const e = f & 1 ? { total: 0, ah: 0 } : earn(id, per * 100);
+    return { id, pct: pc, per, f, value: e.total, ah: e.ah, cut: !(f & 1) && pc < S.cut };
   });
   let rows = value(p.l);
   const q = norm(L.q);
