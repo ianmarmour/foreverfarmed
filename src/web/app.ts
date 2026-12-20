@@ -705,8 +705,7 @@ function lootRows(list: LootLine[]): string {
     const r = itemRef(x.id);
     const tag = x.f & 1 ? '<span class="badge b-quest">Quest</span>'
       : x.f & 2 ? '<span class="badge b-dim" title="Listed as a drop by Forever databases, but nobody has recorded one yet, so the chance is unknown">rate?</span>'
-        : x.f & 32 ? '<span class="badge b-dim" title="Measured from fewer than 10 looted corpses: a rough figure for now">rough</span>'
-          : x.f & 16 ? '<span class="badge b-dim" title="In the 1.12 loot table, but none dropped from the corpses recorded in Forever: it may have been removed, so the chance shown is lowered to match">not seen in Forever</span>' : '';
+        : x.f & 32 ? '<span class="badge b-dim" title="Measured from fewer than 10 looted corpses: a rough figure for now">rough</span>' : '';
     return `<div class="lr${x.value < 1 ? ' dim' : ''}" data-item="${x.id}">
       <span class="li">${icon(x.id, 22)}<b class="q-${r.q}">${esc(itemName(x.id))}</b>${tag}</span>
       <span>${pct(x.pct)}</span><span>${units(x.per * 100)}</span>
