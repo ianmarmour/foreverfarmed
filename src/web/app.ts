@@ -779,8 +779,7 @@ function riskCard(m: MobView): string {
   const row = (k: string, what: string, v: string): string => `<div class="rk-row"><span class="k">${k}</span>${what}<span class="v">${v}</span></div>`;
   const rows: string[] = [];
   if (m.thin) {
-    rows.push(row('Slow seller', item(m.thin[1]), `~${fmtInt(itemRef(m.thin[1]).sold)} sold a day`));
-    rows.push(row('Share of gold', '<span>From this one item</span>', `${m.thin[0]}%`));
+    rows.push(row('Slow seller', item(m.thin[1]), `~${fmtInt(itemRef(m.thin[1]).sold)} sold a day · ${m.thin[0]}% of gold`));
   }
   if (m.spike) rows.push(row('Price spike', item(m.spike[1]), `${moneyText(itemRef(m.spike[1]).price)} now · usually ${moneyText(usualPrice(m.spike[1]))}`));
   return `<div class="risk"><h4>⚠ Low confidence</h4>${rows.join('')}</div>`;

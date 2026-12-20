@@ -188,7 +188,9 @@ html.locked { overflow: hidden; }
 .scrim.on { opacity: 1; pointer-events: auto; }
 /* Back (top left) mirrors Close (top right); the header moves down to clear it */
 .back { position: absolute; top: 14px; left: 16px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line2); background: var(--panel2); color: var(--ink); font-size: 16px; line-height: 1; padding: 0; cursor: pointer; }
-.back:hover { border-color: var(--mute); }
+/* Back and Close: the same hover and press states */
+.back:hover, .close:hover { border-color: var(--mute); background: var(--line); }
+.back:active, .close:active { transform: scale(.94); }
 /* On an item panel the header starts below the round Back / Close buttons (14px + 32px), with 16px between */
 .back + .d-head { margin-top: 40px; }
 .close { position: absolute; top: 14px; right: 16px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line2); background: var(--panel2); }
