@@ -1065,6 +1065,9 @@ window.addEventListener('hashchange', () => {
 void (async function boot() {
   // The real table header straight away, above the skeleton rows the page starts with.
   $('#grid thead').innerHTML = head(MOB_COLS, ...MOB_SORT);
+  // A full first page of placeholder rows (the page itself starts with a few): the board always fills it.
+  const sk = document.querySelector('#grid tbody tr.sk');
+  if (sk) $('#grid tbody').innerHTML = sk.outerHTML.repeat(PAGE);
   const saved = load();
   const link = parseHash(location.hash);
   const browser = (navigator.language || 'en').toLowerCase();
