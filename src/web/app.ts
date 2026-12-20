@@ -542,10 +542,8 @@ function renderStatus(): void {
   const rec = version().forever.recordedUntil;
   const dropTs = (typeof rec === 'number' ? rec : Math.floor(Date.parse(rec) / 1000)) || version().builtAt;
   const stale = Date.now() / 1000 - d.ts > 2 * 3600;
-  const h = house();
   $('#status').innerHTML =
     `<span class="pulse${stale ? ' stale' : ''}"></span>` +
-    `<span>Auction House: <b>${h.region.toUpperCase()} · ${esc(h.ruleset)} · ${esc(factionName(h.faction))}</b></span>` +
     `<span>Auction Data: <b>${utc(d.ts)} UTC</b> (${ago(d.ts)})</span>` +
     `<span title="Loot tables for ${esc(version().build)}">Drop Data: <b>${utc(dropTs)} UTC</b> (${ago(dropTs)})</span>`;
 }
