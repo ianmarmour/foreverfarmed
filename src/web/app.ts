@@ -139,7 +139,7 @@ const MOB_FILTERS: Record<string, { label: string; chip?: string; group: string;
   withFaction: { label: 'Faction NPC', chip: 'Faction NPCs', group: 'with', test: () => true },
   withEvent: { label: 'Event NPC', chip: 'Event NPCs', group: 'with', test: () => true },
   // Not a filter: it adds each skinnable mob's skins to its gold, so every mob stays listed.
-  skin: { label: 'Skinning', chip: 'Skinning included', group: 'skin', test: () => true },
+  skin: { label: 'Skinning', group: 'skin', test: () => true },
   safe: { label: '⚠ Low confidence', chip: 'No ⚠ low confidence', group: 'only', invert: true, test: (m) => !m.spike && !m.thin },
 };
 const MOB_MENU: [string, string[]][] = [
