@@ -676,7 +676,7 @@ function openItem(id: number, push = true): void {
   const from = S.back ? S.mobById.get(S.back.mob) : undefined;
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
-    ${from ? `<button class="back" id="back">← ${esc(mobName(from))}</button>` : ''}
+    ${from ? `<button class="back" id="back" aria-label="Back to ${esc(mobName(from))}" title="Back to ${esc(mobName(from))}">←</button>` : ''}
     <div class="d-head">${icon(id, 56)}<div><div class="d-name q-${r.q}">${esc(itemName(id))}</div><div class="d-sub">${esc(cat)} · ${houseLabel()}${tags.length ? ` · ${esc(tags.join(' · '))}` : ''}</div></div></div>
     <div class="d-price">${money(r.price)}<span class="d-chg">${r.price ? chg(r.chg) : '<span class="flat">not listed here</span>'}</span></div>
     <p class="d-note">Market price: average of the cheapest 15% of units listed.${r.gone ? ` Last listed ${utc(r.gone)} UTC.` : ''}${sell ? ` Vendors pay ${moneyText(sell)}.` : ''}</p>
