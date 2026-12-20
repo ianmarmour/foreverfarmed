@@ -102,6 +102,9 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 .grid tbody tr:hover td { background: #ffffff06; }
 .grid tbody tr:last-child td { border-bottom: 0; }
 .rk { color: var(--mute); font-size: 12px; width: 36px; }
+/* The same 24px inset at both ends of a row: before the rank, after the last column */
+.grid th:first-child, .grid td:first-child { padding-left: 24px; text-align: left; }
+.grid th:last-child, .grid td:last-child { padding-right: 24px; }
 .item { text-align: left !important; min-width: 240px; }
 .ic { display: inline-block; vertical-align: middle; border-radius: 5px; box-shadow: 0 0 0 1px #000a; flex: none; background-color: var(--panel2); }
 .item b { display: block; font-weight: 600; }
