@@ -731,7 +731,6 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
     return { id, pct: pc, per, f, value: e.total, ah: e.ah };
   });
   let rows = value(p.l);
-  const total = rows.length;
   const q = norm(L.q);
   if (q) rows = rows.filter((x) => norm(itemName(x.id)).includes(q) || norm(S.items[x.id]?.[0] ?? '').includes(q));
   const list = L.all || q ? rows : rows.filter((x) => x.value >= 1 || x.f & 1);
@@ -747,7 +746,7 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
       <div class="lr total"><span class="li">Coin</span><span></span><span></span><span></span><span class="gold">${money(m.coin * 100)}</span></div>
       <div class="lr total"><span class="li">Total per 100 kills${q ? ' (matching items)' : ''}</span><span></span><span></span><span></span><span class="gold">${money(itemsValue + (q ? 0 : m.coin * 100))}</span></div>
     </div>
-    <p class="d-note">${S.cut > 0 ? `Drops under ${pct(S.cut)} count nothing here: your <b>Min drop</b> setting. ` : ''}${fmtInt(total)} items in this mob's loot table. Drop chance is per kill; "Per 100" is how many you'd loot in 100 kills. Quest items only drop while you're on the quest. Units beyond what sells in a day are counted at vendor price.</p>
+    ${S.cut > 0 ? `<p class="d-note">Min drop: drops under ${pct(S.cut)} count nothing.</p>` : ''}
     ${skins.length ? `<h3 class="d-h">If you skin it (per 100 skins)</h3><div class="loot">${lh}${lootRows(skins)}
       <div class="lr total"><span class="li">Skinning adds per 100 kills</span><span></span><span></span><span></span><span class="gold">${money(m.skin100)}</span></div></div>
       <p class="d-note">${S.builtSkin ? 'Counted in this mob\'s gold above (Count skins in the gold is on).' : 'Not counted in the gold above: turn on <b>Count skins in the gold</b> under Filters to add it.'} A skin that also drops shares one day's sales with the drop.</p>` : ''}`;
