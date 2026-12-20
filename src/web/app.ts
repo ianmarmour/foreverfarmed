@@ -35,7 +35,7 @@ const MOB_COLS: Col[] = [
   { key: 'perHour', label: 'Gold / hour' },
   { key: 'per100', label: 'Gold / 100 kills' },
   { key: 'ahShare', label: 'From AH sales', cls: 'col-ah' },
-  { key: 'drops', label: 'Best drops on your auction house', l: true, cls: 'col-drops', nosort: true },
+  { key: 'place', label: 'Location', l: true, cls: 'col-place' },
   { key: 'pool', label: 'Loot table', cls: 'col-pool' },
   { key: 'spawns', label: 'Spawns', cls: 'col-spawns' },
   { key: 'respawn', label: 'Respawn', cls: 'col-spawns' },
@@ -506,7 +506,7 @@ function mobView(): MobView[] {
     rows = g === 'only' ? rows.filter((m) => tests.every((t) => t(m))) : rows.filter((m) => tests.some((t) => t(m)));
   }
   const [key, dir] = S.msort ?? MOB_SORT;
-  return [...rows].sort((a, b) => (key === 'name' ? dir * mobName(a.m).localeCompare(mobName(b.m)) : dir * (mobValue(a, key) - mobValue(b, key))) || b.perHour - a.perHour || b.per100 - a.per100);
+  return [...rows].sort((a, b) => (key === 'name' ? dir * mobName(a.m).localeCompare(mobName(b.m)) : key === 'place' ? dir * a.place.localeCompare(b.place) : dir * (mobValue(a, key) - mobValue(b, key))) || b.perHour - a.perHour || b.per100 - a.per100);
 }
 
 /* ---------- render ---------- */
@@ -560,7 +560,7 @@ function renderFilters(): void {
   menu.innerHTML = MOB_MENU.map(([h, ids]) => `<div class="mg"><div class="mh">${h}</div>${ids.map(opt).join('')}</div>`).join('');
 }
 function mobLine(m: MobView): string {
-  return `${esc(m.place)} · level ${lvlText(m.min, m.max, m.flags)}${rankBadge(m.rank)}${m.flags & 4 ? '<span class="badge b-new">New</span>' : ''}${m.flags & 1 ? '<span class="badge b-faction">Faction NPC</span>' : ''}${m.flags & 2 ? '<span class="badge b-dim">Event</span>' : ''}`;
+  return `Level ${lvlText(m.min, m.max, m.flags)}${rankBadge(m.rank)}${m.flags & 4 ? '<span class="badge b-new">New</span>' : ''}${m.flags & 1 ? '<span class="badge b-faction">Faction NPC</span>' : ''}${m.flags & 2 ? '<span class="badge b-dim">Event</span>' : ''}`;
 }
 
 function head(cols: Col[], skey: string, sdir: number): string {
@@ -580,17 +580,13 @@ function renderTable(): void {
   const shown = rows.slice(0, S.limit);
   $('#grid tbody').innerHTML = shown.length
     ? shown.map((m, i) => {
-      const first = m.top[0];
       return `<tr data-mob="${m.id}">
         <td class="rk col-rk">${i + 1}</td>
-        <td class="item mob"><b title="${esc(mobName(m.m))}">${esc(mobName(m.m))}</b><small>${mobLine(m)}</small>${first ? `<small class="m-top" title="${esc(itemName(first[0]))} ${pct(first[1])}">${icon(first[0], 16)}<span>${esc(itemName(first[0]))} ${pct(first[1])}</span></small>` : '<small class="m-top">&nbsp;</small>'}</td>
+        <td class="item mob"><b title="${esc(mobName(m.m))}">${esc(mobName(m.m))}</b><small>${mobLine(m)}</small></td>
         <td class="gold big" title="${m.cap ? esc(paceTip(m)) : ''}">${m.cap ? money(m.perHour, true) : '<span class="flat">—</span>'}${m.spike || m.thin ? `<span class="warn" title="${esc(warnTip(m))}">⚠</span>` : ''}</td>
         <td class="gold">${money(m.per100, true)}</td>
         <td class="col-ah">${m.per100 ? `${Math.round(m.ahShare * 100)}%` : '—'}</td>
-        <td class="col-drops l">${m.top.length ? `<div class="drops">${m.top.map(([id, p]) => {
-          const r = itemRef(id);
-          return `<span class="drop" title="${esc(itemName(id))}: ${pct(p)} drop">${icon(id, 20)}<span class="dn q-${r.q}">${esc(itemName(id))}</span><span class="dp">${pct(p)}</span></span>`;
-        }).join('')}</div>` : '<span class="flat">Coin and vendor items only</span>'}</td>
+        <td class="col-place l">${esc(m.place)}<small>${esc(KINDS[m.kind])}</small></td>
         <td class="col-pool pool">${fmtInt(m.pool)}<small>items</small></td>
         <td class="col-spawns">${m.spawns ? fmtInt(m.spawns) : '<span class="flat">—</span>'}${m.spawns && m.live < m.spawns - 0.5 ? `<small>${kphText(m.live)} up at once</small>` : ''}</td>
         <td class="col-spawns">${respawnText(m) || `<span class="flat" title="Not in the 1.12 spawn tables: counted as ${durText(ASSUMED_RESPAWN)}">?</span>`}</td>
@@ -931,7 +927,7 @@ document.addEventListener('click', (e) => {
   if (d.sort) {
     const k = d.sort;
     const cur = S.msort ?? MOB_SORT;
-    S.msort = cur[0] === k ? [k, -cur[1]] : [k, k === 'name' || k === 'respawn' ? 1 : -1];
+    S.msort = cur[0] === k ? [k, -cur[1]] : [k, k === 'name' || k === 'place' || k === 'respawn' ? 1 : -1];
     renderTable();
   }
 });
