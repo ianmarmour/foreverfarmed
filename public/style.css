@@ -165,7 +165,7 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 .set-pop[hidden] { display: none; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 600; }
 .set-row:first-child { border-top: 0; }
-.set-row select { appearance: none; padding-right: 28px !important; background: var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa3ad' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center !important; cursor: pointer; }
+.set-row select { appearance: none; padding: 2px 28px 0 10px !important; /* level with the text in the inputs above */ background: var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa3ad' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center !important; cursor: pointer; }
 .set-row input, .set-row select { width: 96px; height: var(--field); box-sizing: border-box; background: var(--bg2); color: var(--ink); border: 1px solid var(--line2); border-radius: var(--r); padding: 0 10px; font: inherit; font-size: 13px; font-weight: 400; }
 /* Settings fields: the same height as the search box */
 .cut input, .cut select { width: 72px; height: var(--field); box-sizing: border-box; background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: var(--r); padding: 0 10px; font: inherit; font-size: 13px; }
