@@ -55,10 +55,11 @@ img { display: block; }
 .pick { background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: var(--r); padding: 6px 8px; font: inherit; font-size: 13px; }
 
 /* ---------- status ---------- */
-.status { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; padding: 9px 24px; font-size: 12.5px; color: var(--mute); border-bottom: 1px solid var(--line); background: var(--bg2); }
+.status { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; padding: 14px 24px; font-size: 12.5px; color: var(--mute); border-bottom: 1px solid var(--line); background: var(--bg2); }
 .status b { color: var(--ink2); font-weight: 600; }
-/* This font sits a little high in its line box: nudge the text (not the dot) to the ribbon's centre */
-.status > span:not(.pulse) { position: relative; top: 2px; }
+/* Centre the letters themselves (capital top to baseline), not their line box, so the text and the dot sit in the
+   ribbon's middle whatever font the system uses. Browsers without text-box keep the plain line box. */
+.status > span:not(.pulse) { text-box: trim-both cap alphabetic; }
 .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--up); box-shadow: 0 0 0 0 #6fd59a88; animation: pulse 2.4s infinite; }
 .pulse.stale { background: var(--down); animation: none; }
 .status .mock { color: var(--down); font-weight: 600; }
