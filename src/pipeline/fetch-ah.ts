@@ -136,8 +136,11 @@ function mobValues(rowById: Map<number, PriceRow>, spikes: Record<string, [numbe
     // Vendors sell it without limit: nobody pays more on the AH. Otherwise count what units really sold for
     // (gold traded / units sold), never above today's market price: one silly listing can't inflate it.
     if (!r?.price || !price || r.sold < 5 || it?.[5] === 'v') return [units * sell, 0];
+    // Whichever pays more: a vendor beats the AH when the price after its cut is lower.
+    const unit = Math.min(price, r.gold / r.sold) * AH_CUT;
+    if (unit <= sell) return [units * sell, 0];
     const onAh = Math.min(units, r.sold);
-    const ah = onAh * Math.min(price, r.gold / r.sold) * AH_CUT;
+    const ah = onAh * unit;
     return [ah + (units - onAh) * sell, ah];
   };
   // The same loot table at each drop's usual price: when today's value is far above it, a price spike is behind it.

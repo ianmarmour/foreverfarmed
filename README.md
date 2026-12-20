@@ -11,6 +11,9 @@ plus:
   faction NPCs and the 600 mobs that are new in Forever. Filter them by place, rank, level, or "new in Forever".
 - **Full loot tables**: every item a mob can drop (gear, recipes, world drops, trade goods, quest items),
   not just a handful. Gold per 100 kills is computed over the whole table.
+- **What a drop is worth**: what units really sold for on your auction house after its 5% cut (never above
+  today's price), for as many as sell there in a day; the vendor price for the rest, and for every unit when the
+  vendor pays more than the auction house.
 - **Our own Forever loot database**, rebuilt automatically from maintained sources (see below). Drop chances
   follow what players actually loot **in Forever**, and fall back on the 1.12 rate only until enough corpses are
   recorded to tell. Each mob shows how many Forever corpses its rates rest on.

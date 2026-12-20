@@ -333,8 +333,11 @@ function earn(id: number, n: number): { total: number; ah: number } {
   // Vendors sell it without limit: nobody pays more on the AH. Otherwise count what units really sold for
   // (gold traded / units sold), never above today's market price: one silly listing can't inflate it.
   if (!r?.price || r.sold < 5 || S.items[id]?.[5] === 'v') return { total: n * sell, ah: 0 };
+  // Whichever pays more: a vendor beats the AH when the price after its cut is lower.
+  const unit = Math.min(r.price, r.gold / r.sold) * AH_CUT;
+  if (unit <= sell) return { total: n * sell, ah: 0 };
   const onAh = Math.min(n, r.sold);
-  const ah = onAh * Math.min(r.price, r.gold / r.sold) * AH_CUT;
+  const ah = onAh * unit;
   return { total: ah + (n - onAh) * sell, ah };
 }
 
