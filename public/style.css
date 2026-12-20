@@ -210,16 +210,15 @@ html.locked { overflow: hidden; }
 .d-chg { font-size: 14px; font-weight: 500; }
 .d-note { color: var(--mute); font-size: 12.5px; margin: 6px 0; }
 .d-h { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink2); margin: 24px 0 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.d-src { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.srow { display: grid; grid-template-columns: 82px minmax(0, 1fr) 92px; gap: 12px; align-items: center; padding: 7px 10px; background: var(--bg2); font-size: 13px; }
-.srow[data-mob] { cursor: pointer; }
-.srow[data-mob]:hover { background: var(--panel2); }
-.srow .sk { color: var(--mute); font-size: 11.5px; }
-.srow small { display: block; color: var(--mute); font-size: 11.5px; }
-.srow .sp2 { font-weight: 600; text-align: right; }
-.srow.sh { white-space: nowrap; background: var(--panel2); color: var(--mute); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding-top: 6px; padding-bottom: 6px; }
-.srow.sh span:nth-child(n+3) { text-align: right; }
-.srow.nf { opacity: .72; }
+/* Drop Sources: the loot table's rows, with the source named like the board's Mob column */
+.lh.src, .lr.src { grid-template-columns: minmax(0, 1fr) 190px 92px; }
+.lr.src { padding-top: 8px; padding-bottom: 8px; }
+.lr.src[data-mob] { cursor: pointer; }
+.lr.src[data-mob]:hover { background: var(--panel2); }
+.src .sn { min-width: 0; }
+.src .sn b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.src .sn small { display: flex; align-items: center; gap: 6px; color: var(--mute); font-size: 11.5px; margin-top: 2px; }
+.lh.src .sl, .lr.src .sl { text-align: left; color: var(--ink2); }
 .chart { width: 100%; height: auto; }
 .chart text { fill: var(--mute); font: 10.5px var(--mono); }
 .chart .grid-l { stroke: var(--line); }
@@ -268,8 +267,8 @@ html.locked { overflow: hidden; }
   .set-pop { left: 0; right: auto; width: calc(100vw - 48px); }
   .controls { flex-basis: 100%; }
   /* Drop Sources: no Type column, so the names have room */
-  .srow { grid-template-columns: minmax(0, 1fr) 90px; gap: 10px; }
-  .srow > .sk, .srow.sh > span:first-child { display: none; }
+  .lh.src, .lr.src { grid-template-columns: minmax(0, 1fr) 90px; }
+  .src .sl { display: none; }
   .controls:empty { min-height: 75px; } /* the house buttons, held at their wrapped height while the market loads */
   /* Ribbon: Auction Data and Drop Data side by side, timestamps only */
   .status { flex-wrap: nowrap; gap: 14px; padding-left: 16px; padding-right: 16px; white-space: nowrap; }
@@ -286,7 +285,7 @@ html.locked { overflow: hidden; }
   .d-stats { grid-template-columns: repeat(2, 1fr); grid-template-rows: none; grid-auto-flow: row; }
   .drawer { padding: 18px 14px 32px; }
   .lh, .lr { grid-template-columns: minmax(0, 1fr) 90px 76px; gap: 8px; }
-  .lh span:nth-child(3), .lr > span:nth-child(3) { display: none; }
+  .lh:not(.src) span:nth-child(3), .lr:not(.src) > span:nth-child(3) { display: none; }
   .lr .li b { white-space: normal; overflow: visible; flex: 1 1 0; min-width: 0; } /* long names wrap beside the icon */
   .lr .li { flex-wrap: wrap; }
   .tools { margin-left: 0; }

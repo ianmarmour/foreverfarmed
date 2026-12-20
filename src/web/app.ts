@@ -665,12 +665,16 @@ function sourcesBlock(r: Row): string {
   if (r.src === null) return '<p class="d-note">New in WoW Forever, and nobody has recorded where it drops yet.</p>';
   if (r.src === 'v') return '<p class="d-note">Vendors sell it with unlimited stock, so farming it makes no sense.</p>';
   if (!r.src.length) return '<p class="d-note">No mob, node or fishing spot gives it. It\'s crafted, disenchanted, or comes from a quest or container.</p>';
+  // Laid out like the board's Mob column: the name, then level (or skill) with its badges underneath.
   const rows = r.src.map((s) => {
     const isMob = s.k === 'm' || s.k === 's';
-    const where = (isMob ? [`level ${lvlText(s.min, s.max, s.mflags)}`, s.place] : [s.skill ? `skill ${s.skill}` : '', s.place]).filter(Boolean).join(' · ');
-    return `<div class="srow${s.nf ? ' nf' : ''}"${isMob ? ` data-mob="${s.id}"` : ''}><span class="sk">${esc(SOURCES[s.k])}</span><div><b>${esc(s.name)}</b>${isMob ? rankBadge(s.rank) : ''}<small>${esc(where)}</small></div><span class="sp2">${pct(s.pct)}</span></div>`;
+    const sub = isMob ? `Level ${lvlText(s.min, s.max, s.mflags)}` : s.skill ? `Skill ${s.skill}` : '';
+    const kind = s.k === 'm' ? '' : `<span class="badge b-dim">${esc(SOURCES[s.k])}</span>`;
+    return `<div class="lr src${s.nf ? ' dim' : ''}"${isMob ? ` data-mob="${s.id}"` : ''}>
+      <span class="sn"><b>${esc(s.name)}</b><small>${sub}${isMob ? rankBadge(s.rank) : ''}${kind}</small></span>
+      <span class="sl">${esc(s.place) || '<span class="flat">—</span>'}</span><span>${pct(s.pct)}</span></div>`;
   }).join('');
-  return `<div class="d-src"><div class="srow sh"><span>Type</span><span>Source</span><span>Drop Chance</span></div>${rows}</div>`;
+  return `<div class="loot"><div class="lh src"><span>Source</span><span class="sl">Location</span><span>Drop Chance</span></div>${rows}</div>`;
 }
 
 function openItem(id: number, push = true): void {
