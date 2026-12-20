@@ -258,7 +258,6 @@ function supply(r: Row): string {
 }
 const pct = (v: number | null | undefined): string =>
   v === null || v === undefined ? '—' : v >= 10 ? `${Math.round(v)}%` : v >= 1 ? `${v.toFixed(1)}%` : v >= 0.1 ? `${v.toFixed(2)}%` : v > 0 ? `${+v.toPrecision(2)}%` : '?';
-const units = (v: number): string => (v >= 10 ? fmtInt(v) : v >= 0.1 ? v.toFixed(1) : v > 0 ? String(+v.toPrecision(2)) : '0');
 const utc = (ts: number): string => new Date(ts * 1000).toISOString().slice(11, 16);
 /** Day and time, e.g. "Dec 18 11:32": the chart's axis spans days, so the time alone repeats. */
 const dayUtc = (ts: number): string => `${new Date(ts * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })} ${utc(ts)}`;
@@ -669,10 +668,9 @@ function sourcesBlock(r: Row): string {
   const rows = r.src.map((s) => {
     const isMob = s.k === 'm' || s.k === 's';
     const where = (isMob ? [`level ${lvlText(s.min, s.max, s.mflags)}`, s.place] : [s.skill ? `skill ${s.skill}` : '', s.place]).filter(Boolean).join(' · ');
-    return `<div class="srow${s.nf ? ' nf' : ''}"${isMob ? ` data-mob="${s.id}"` : ''}><span class="sk">${esc(SOURCES[s.k])}</span><div><b>${esc(s.name)}</b>${isMob ? rankBadge(s.rank) : ''}<small>${esc(where)}</small></div><span class="sp2">${pct(s.pct)}</span><span class="su">${units(s.per * 100)}</span></div>`;
+    return `<div class="srow${s.nf ? ' nf' : ''}"${isMob ? ` data-mob="${s.id}"` : ''}><span class="sk">${esc(SOURCES[s.k])}</span><div><b>${esc(s.name)}</b>${isMob ? rankBadge(s.rank) : ''}<small>${esc(where)}</small></div><span class="sp2">${pct(s.pct)}</span></div>`;
   }).join('');
-  // Same columns as a mob's loot table: the chance per kill, then how many drop per 100 kills (stacks can make it over 100).
-  return `<div class="d-src"><div class="srow sh"><span>Type</span><span>Source</span><span>Drop</span><span>Per 100</span></div>${rows}</div>`;
+  return `<div class="d-src"><div class="srow sh"><span>Type</span><span>Source</span><span>Drop</span></div>${rows}</div>`;
 }
 
 function openItem(id: number, push = true): void {
@@ -723,7 +721,7 @@ function lootRows(list: LootLine[], risk: Map<number, string> = new Map()): stri
     const why = risk.get(x.id);
     return `<div class="lr${x.value < 1 ? ' dim' : ''}${why ? ' at-risk' : ''}" data-item="${x.id}"${why ? ` title="${esc(why)}"` : ''}>
       <span class="li">${icon(x.id, 22)}<b class="q-${r.q}">${esc(itemName(x.id))}</b>${tag}</span>
-      <span>${pct(x.pct)}</span><span>${units(x.per * 100)}</span>
+      <span>${pct(x.pct)}</span>
       <span>${r.sold ? fmtInt(r.sold) : '<span class="flat">—</span>'}</span>
       <span class="gold">${x.f & 1 ? '<span class="flat">—</span>' : money(x.value)}${x.f & 1 || x.ah ? '' : `<small>${S.items[x.id]?.[4] ? 'vendor' : 'no vendor price'}</small>`}</span></div>`;
   }).join('') || `<div class="lr sub"><span>No item matches.</span></div>`;
@@ -741,11 +739,11 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
   const list = rows;
   list.sort(L.by === 'chance' ? (a, b) => b.pct - a.pct || b.value - a.value : (a, b) => b.value - a.value || b.pct - a.pct);
   const skins = value(p.s).sort((a, b) => b.value - a.value);
-  const lh = `<div class="lh"><span>Item</span><span>Drop</span><span>Per 100</span><span>Sells / day</span><span>Earns</span></div>`;
+  const lh = `<div class="lh"><span>Item</span><span>Drop</span><span>Sells / day</span><span>Earns</span></div>`;
   return `
     <div class="loot">${lh}
       ${lootRows(list, riskItems(m))}
-      <div class="lr total"><span class="li">Raw Gold</span><span></span><span></span><span></span><span class="gold">${money(m.coin * 100)}</span></div>
+      <div class="lr total"><span class="li">Raw Gold</span><span></span><span></span><span class="gold">${money(m.coin * 100)}</span></div>
     </div>
     ${S.cut > 0 ? `<p class="d-note">Only drops of ${pct(S.cut)} or more count.</p>` : ''}
     ${skins.length ? `<h3 class="d-h">Skinning Table</h3><div class="loot">${lh}${lootRows(skins, riskItems(m))}</div>
