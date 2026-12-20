@@ -44,9 +44,7 @@ img { display: block; }
 .logo::before { top: 8px; box-shadow: 0 6px 0 var(--bg); }
 .logo::after { top: 20px; right: 11px; }
 .word { font: 600 22px/1 var(--serif); letter-spacing: .01em; }
-.tag { margin: 0; color: var(--mute); font-size: 13px; flex: 1; min-width: 220px; }
-.tag .dot { margin: 0 8px; color: var(--line2); }
-.controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-left: auto; }
 .seg { display: inline-flex; border: 1px solid var(--line2); border-radius: var(--r); overflow: hidden; }
 .seg button { background: transparent; border: 0; padding: 6px 11px; color: var(--ink2); font-size: 13px; }
 .seg button + button { border-left: 1px solid var(--line2); }
