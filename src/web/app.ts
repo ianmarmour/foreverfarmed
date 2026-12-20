@@ -754,20 +754,31 @@ function paceTip(m: MobView): string {
 }
 
 /** Why a mob is low confidence, one short line per reason. */
+/** An item's usual price: the median of its kept hourly prices. */
+function usualPrice(id: number): number {
+  const seen = itemRef(id).sp.filter((x): x is number => x !== null).sort((a, b) => a - b);
+  return seen[seen.length >> 1] ?? 0;
+}
+/** Why a mob is low confidence, one short line per reason (the board's ⚠ tooltip). */
 function warnLines(m: MobView): string[] {
   const out: string[] = [];
-  if (m.spike) {
-    const r = itemRef(m.spike[1]);
-    const seen = r.sp.filter((x): x is number => x !== null).sort((a, b) => a - b);
-    const usual = seen[seen.length >> 1] ?? 0;
-    out.push(`${itemName(m.spike[1])}: ${r.price ? moneyText(r.price) : '—'} now, usually ${usual ? moneyText(usual) : '—'}`);
-  }
-  if (m.thin) out.push(`${m.thin[0]}% of its gold is drops that sell under 20 a day, mostly ${itemName(m.thin[1])} (about ${fmtInt(itemRef(m.thin[1]).sold)} a day)`);
+  if (m.thin) out.push(`Slow seller: ${itemName(m.thin[1])}, ~${fmtInt(itemRef(m.thin[1]).sold)} sold a day (${m.thin[0]}% of the gold)`);
+  if (m.spike) out.push(`Price spike: ${itemName(m.spike[1])}, ${moneyText(itemRef(m.spike[1]).price)} now, usually ${moneyText(usualPrice(m.spike[1]))}`);
   return out;
 }
 const warnTip = (m: MobView): string => warnLines(m).join('\n');
-function spikeNote(m: MobView): string {
-  return warnLines(m).map((l) => `<p class="d-note risk-note">⚠ ${esc(l)}</p>`).join('');
+/** The same reasons as a small card in the mob panel; each item opens its own panel. */
+function riskCard(m: MobView): string {
+  if (!m.spike && !m.thin) return '';
+  const item = (id: number): string => `<span class="rk-item" data-item="${id}">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span>`;
+  const row = (k: string, what: string, v: string): string => `<div class="rk-row"><span class="k">${k}</span>${what}<span class="v">${v}</span></div>`;
+  const rows: string[] = [];
+  if (m.thin) {
+    rows.push(row('Slow seller', item(m.thin[1]), `~${fmtInt(itemRef(m.thin[1]).sold)} sold a day`));
+    rows.push(row('Share of gold', '<span>From this one item</span>', `${m.thin[0]}%`));
+  }
+  if (m.spike) rows.push(row('Price spike', item(m.spike[1]), `${moneyText(itemRef(m.spike[1]).price)} now · usually ${moneyText(usualPrice(m.spike[1]))}`));
+  return `<div class="risk"><h4>⚠ Low confidence</h4>${rows.join('')}</div>`;
 }
 
 async function openMob(id: number, push = true): Promise<void> {
@@ -783,7 +794,7 @@ async function openMob(id: number, push = true): Promise<void> {
     <div class="d-head"><div><div class="d-name">${esc(local)}${rankBadge(m.rank)}</div><div class="d-sub">${esc(m.place)} (${esc(KINDS[m.kind])}) · level ${lvlText(m.min, m.max, m.flags)} · ${m.spawns ? `${fmtInt(m.spawns)} spawns` : 'spawns unknown'}${m.flags & 1 ? ' · other faction only' : ''}${m.flags & 2 ? ' · world event only' : ''}${local !== m.name ? ` · ${esc(m.name)}` : ''}</div></div></div>
     <div class="d-price">${m.cap ? money(m.perHour) : '<span class="flat">—</span>'}<span class="d-chg flat">gold per hour</span></div>
     <div class="d-price d-next">${m.cap ? kphText(m.kph) : '<span class="flat">—</span>'}<span class="d-chg flat">kills per hour</span></div>
-    ${spikeNote(m)}
+    ${riskCard(m)}
     <div id="spawnmap"></div>
     <h3 class="d-h">Loot Table <span class="tools">
       <input id="loot-q" type="search" placeholder="Filter items…" value="${esc(S.loot.q)}">
