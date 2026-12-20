@@ -135,18 +135,18 @@ const MOB_FILTERS: Record<string, { label: string; chip?: string; group: string;
   // Faction NPCs only the other faction can attack (town guards and such) and mobs that only spawn during world events.
   hostile: { label: 'Guards & event mobs', chip: 'No guards or event mobs', group: 'only', test: (m) => !(m.flags & 3) },
   // Not a filter: it adds each skinnable mob's skins to its gold, so every mob stays listed.
-  skin: { label: 'Count skins in the gold', group: 'skin', test: () => true },
-  skinnable: { label: 'Skinnable only', group: 'only', test: (m) => !!(m.flags & 8) },
-  safe: { label: 'Hide ⚠ low confidence', group: 'only', test: (m) => !m.spike && !m.thin },
-  risky: { label: 'Only ⚠ low confidence', group: 'only', test: (m) => !!(m.spike || m.thin) },
+  skin: { label: 'Skinning', chip: 'Skinning included', group: 'skin', test: () => true },
+  skinnable: { label: 'Skinnable mobs', chip: 'Skinnable only', group: 'only', test: (m) => !!(m.flags & 8) },
+  safe: { label: '⚠ Low confidence', chip: 'No ⚠ low confidence', group: 'only', test: (m) => !m.spike && !m.thin },
+  risky: { label: '⚠ Low confidence', chip: 'Only ⚠ low confidence', group: 'only', test: (m) => !!(m.spike || m.thin) },
 };
 const MOB_MENU: [string, string[]][] = [
   ['Location', ['world', 'dungeon', 'raid', 'bg', 'town', 'unknown']],
   ['Mob Type', ['normal', 'elite', 'rare', 'boss']],
   ['Mob Level', ['lv55', 'lv45', 'lv35', 'lv25', 'lv1']],
-  ['Exclude', ['hostile']],
-  ['Skinning', ['skin', 'skinnable']],
-  ['Confidence', ['safe', 'risky']],
+  ['Exclude', ['hostile', 'safe']],
+  ['Include', ['skin']],
+  ['Show only', ['skinnable', 'risky']],
 ];
 const AH_CUT = 0.95; // the auction house keeps 5% of each sale
 // Gold an hour = what a kill earns * kills an hour: your pace, unless the mob can't keep up. A mob allows
@@ -696,6 +696,7 @@ function openItem(id: number, push = true): void {
     ${S.lang !== 'en' && it ? `<div class="d-langs"><span>en</span><div>${esc(it[0])}</div></div>` : ''}
     <div class="d-links"><a href="https://www.wowhead.com/forever/item=${r.id}" target="_blank" rel="noopener">View on Wowhead ↗</a></div>`;
   showDrawer();
+  $('#drawer').scrollTop = 0;
   if (push) sync();
 }
 
@@ -739,7 +740,7 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
     ${S.cut > 0 ? `<p class="d-note">Min drop: drops under ${pct(S.cut)} count nothing.</p>` : ''}
     ${skins.length ? `<h3 class="d-h">Skinning Table</h3><div class="loot">${lh}${lootRows(skins)}
       <div class="lr total"><span class="li">Skinning adds per 100 kills</span><span></span><span></span><span></span><span class="gold">${money(m.skin100)}</span></div></div>
-      <p class="d-note">${S.builtSkin ? 'Included in gold per hour.' : 'Not in gold per hour: turn on <b>Count skins in the gold</b> under Filters.'}</p>` : ''}`;
+      <p class="d-note">${S.builtSkin ? 'Included in gold per hour.' : 'Not in gold per hour: add <b>Include › Skinning</b> under Add filter.'}</p>` : ''}`;
 }
 
 /** The kills an hour behind a mob's gold an hour, for the hover text on that number. */
@@ -770,7 +771,8 @@ function spikeNote(m: MobView): string {
 async function openMob(id: number, push = true): Promise<void> {
   const m = S.mobRows.find((x) => x.id === id);
   if (!m) return closeItem();
-  if (S.mob !== m.id) S.loot = { by: 'value', q: '' };
+  const other = S.mob !== m.id; // a different mob (or coming from an item): start at the top
+  if (other) S.loot = { by: 'value', q: '' };
   S.mob = m.id;
   S.item = 0;
   const local = mobName(m.m);
@@ -788,6 +790,7 @@ async function openMob(id: number, push = true): Promise<void> {
     <div id="loot"><div class="loading">Loading every item this mob drops…</div></div>
     <div class="d-links"><a href="https://www.wowhead.com/forever/npc=${m.id}" target="_blank" rel="noopener">View on Wowhead ↗</a></div>`;
   showDrawer();
+  if (other) $('#drawer').scrollTop = 0;
   if (push) sync();
   const p = await pool(m.id).catch(() => null);
   if (S.mob !== m.id) return;

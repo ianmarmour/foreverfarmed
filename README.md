@@ -30,7 +30,7 @@ plus:
 - **Slow seller warning**: a mob also gets the ⚠ when half or more of its gold is drops that sell fewer than 20 a
   day, since that gold is hard to actually sell. The Confidence filters hide these mobs or show only them.
 - **Skinning**: the Skinning filters add each skinnable corpse's skins to its gold per kill and per hour
-  ("Count skins in the gold") or list only skinnable mobs. A skin that also drops shares one day's sales with the
+  (Include › Skinning) or list only skinnable mobs (Show only › Skinnable mobs). A skin that also drops shares one day's sales with the
   drop, so nothing is counted twice.
 - **Min drop**: type a drop chance (e.g. 1) and only drops at least that likely count: a mob's gold per kill and per
   hour, its top drops and its loot table total. Coin always counts. The browser loads
