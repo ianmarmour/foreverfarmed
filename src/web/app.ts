@@ -33,7 +33,7 @@ const MOB_COLS: Col[] = [
   { key: 'rk', label: '#', cls: 'col-rk', nosort: true },
   { key: 'name', label: 'Mob', l: true },
   { key: 'perHour', label: 'Gold / hour' },
-  { key: 'ahShare', label: 'From AH sales', cls: 'col-ah' },
+  { key: 'ahShare', label: 'AH share', cls: 'col-ah' },
   { key: 'place', label: 'Location', l: true, cls: 'col-place' },
   { key: 'drops', label: 'Top drops', l: true, cls: 'col-drops', nosort: true },
   { key: 'pool', label: 'Loot table', cls: 'col-pool' },
