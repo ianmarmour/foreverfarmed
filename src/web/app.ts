@@ -135,6 +135,8 @@ interface MobView {
   skin100: number;
   /** Worth far more than usual right now: [times its usual value, the drop whose price spiked]. Low confidence. */
   spike: [number, number] | null;
+  /** Most of its gold is drops that sell under 20 a day: [% of its gold, the main such drop]. Low confidence. */
+  thin: [number, number] | null;
 }
 
 // Filters: inside a group any may match; across groups all must. 'only' filters each must hold.
@@ -160,6 +162,8 @@ const MOB_FILTERS: Record<string, { label: string; group: string; test: (m: MobV
   // Not a filter: it adds each skinnable mob's skins to its gold, so every mob stays listed.
   skin: { label: 'Count skins in the gold', group: 'skin', test: () => true },
   skinnable: { label: 'Skinnable only', group: 'only', test: (m) => !!(m.flags & 8) },
+  safe: { label: 'Hide ⚠ low confidence', group: 'only', test: (m) => !m.spike && !m.thin },
+  risky: { label: 'Only ⚠ low confidence', group: 'only', test: (m) => !!(m.spike || m.thin) },
 };
 const MOB_MENU: [string, string[]][] = [
   ['Where', ['world', 'dungeon', 'raid', 'bg', 'town', 'unknown']],
@@ -167,6 +171,7 @@ const MOB_MENU: [string, string[]][] = [
   ['Mob level', ['lv55', 'lv45', 'lv35', 'lv25', 'lv1']],
   ['Only', ['hostile', 'newf', 'measured']],
   ['Skinning', ['skin', 'skinnable']],
+  ['Confidence', ['safe', 'risky']],
 ];
 const AH_CUT = 0.95; // the auction house keeps 5% of each sale
 // Gold an hour = what a kill earns * kills an hour: your pace, unless the mob can't keep up. A mob allows
@@ -444,7 +449,8 @@ function buildMobRows(): void {
     const secs = hp / S.dps + gap / RUN_SPEED + LOOT_SECS;
     const kph = Math.min(3600 / secs, cap);
     return { id, m, name, min, max, rank, place, kind, spawns, respawn, live, cap, hp, gap, secs, kph, perHour: (per100 / 100) * kph, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top, skin100,
-      spike: (data().loot === version().hash && data().spikes?.[id]) || null };
+      spike: (data().loot === version().hash && data().spikes?.[id]) || null,
+      thin: (data().loot === version().hash && data().thin?.[id]) || null };
   });
 }
 
@@ -737,7 +743,7 @@ function renderMobTable(): void {
       return `<tr data-mob="${m.id}">
         <td class="rk col-rk">${i + 1}</td>
         <td class="item mob"><b title="${esc(mobName(m.m))}">${esc(mobName(m.m))}</b><small>${mobLine(m)}</small>${first ? `<small class="m-top" title="${esc(itemName(first[0]))} ${pct(first[1])}">${icon(first[0], 16)}<span>${esc(itemName(first[0]))} ${pct(first[1])}</span></small>` : '<small class="m-top">&nbsp;</small>'}</td>
-        <td class="gold big" title="${m.cap ? esc(paceTip(m)) : ''}">${m.cap ? money(m.perHour, true) : '<span class="flat">—</span>'}${m.spike ? `<span class="warn" title="Low confidence: worth ${m.spike[0]}× its usual value because ${esc(itemName(m.spike[1]))} is selling far above its usual price. Open the mob for details.">⚠</span>` : ''}</td>
+        <td class="gold big" title="${m.cap ? esc(paceTip(m)) : ''}">${m.cap ? money(m.perHour, true) : '<span class="flat">—</span>'}${m.spike || m.thin ? `<span class="warn" title="${esc(warnTip(m))}">⚠</span>` : ''}</td>
         <td class="gold">${money(m.per100, true)}</td>
         <td class="col-ah">${m.per100 ? `${Math.round(m.ahShare * 100)}%` : '—'}</td>
         <td class="col-drops l">${m.top.length ? `<div class="drops">${m.top.map(([id, p]) => {
@@ -948,14 +954,21 @@ function paceTip(m: MobView): string {
     : `${kphText(m.kph)} kills an hour at ${fmtInt(S.dps)} DPS, ${durText(m.secs)} a kill`;
 }
 
-/** The price spike behind a low-confidence mob: the item, its price now and its usual (median kept) price. */
+/** Why a mob is low confidence, one short line per reason. */
+function warnLines(m: MobView): string[] {
+  const out: string[] = [];
+  if (m.spike) {
+    const r = itemRef(m.spike[1]);
+    const seen = r.sp.filter((x): x is number => x !== null).sort((a, b) => a - b);
+    const usual = seen[seen.length >> 1] ?? 0;
+    out.push(`${itemName(m.spike[1])}: ${r.price ? moneyText(r.price) : '—'} now, usually ${usual ? moneyText(usual) : '—'}`);
+  }
+  if (m.thin) out.push(`${m.thin[0]}% of its gold is drops that sell under 20 a day, mostly ${itemName(m.thin[1])} (about ${fmtInt(itemRef(m.thin[1]).sold)} a day)`);
+  return out;
+}
+const warnTip = (m: MobView): string => warnLines(m).join('\n');
 function spikeNote(m: MobView): string {
-  if (!m.spike) return '';
-  const item = m.spike[1];
-  const r = itemRef(item);
-  const seen = r.sp.filter((x): x is number => x !== null).sort((a, b) => a - b);
-  const usual = seen[seen.length >> 1] ?? 0;
-  return `<p class="d-note risk-note">⚠ ${esc(itemName(item))}: ${r.price ? moneyText(r.price) : '—'} now, usually ${usual ? moneyText(usual) : '—'}</p>`;
+  return warnLines(m).map((l) => `<p class="d-note risk-note">⚠ ${esc(l)}</p>`).join('');
 }
 
 async function openMob(id: number, push = true): Promise<void> {

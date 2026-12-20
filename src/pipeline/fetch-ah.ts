@@ -122,9 +122,12 @@ for (let i = 0; i < version.pools; i++) Object.assign(pools, readJson<PoolChunk>
 type PriceRow = { price: number | null; usual: number | null; sold: number; gold: number };
 /** A mob is flagged when today's prices make it worth this many times its value at usual prices. */
 const SPIKE = 1.5;
+/** A mob is also flagged when at least THIN_SHARE of its gold is drops that sell fewer than THIN_SOLD a day. */
+const THIN_SOLD = 20;
+const THIN_SHARE = 0.5;
 const median = (a: number[]): number | null => (a.length ? [...a].sort((x, y) => x - y)[a.length >> 1]! : null);
 
-function mobValues(rowById: Map<number, PriceRow>, spikes: Record<string, [number, number]>): MobValue[] {
+function mobValues(rowById: Map<number, PriceRow>, spikes: Record<string, [number, number]>, thin: Record<string, [number, number]>): MobValue[] {
   const earn = (id: number, units: number, usual = false): [number, number] => {
     const r = rowById.get(id);
     const it = items[id];
@@ -173,8 +176,18 @@ function mobValues(rowById: Map<number, PriceRow>, spikes: Record<string, [numbe
   return mobs.map((m): MobValue => {
     const p = pools[m[0]];
     const coin = m[8] * 100;
-    const [v, ah, top] = worth(units([p?.l ?? []]));
+    const lu = units([p?.l ?? []]);
+    const [v, ah, top] = worth(lu);
     usualCheck(m[0], p?.l ?? [], coin, coin + v);
+    // Thin market: most of the gold is drops that barely sell, so it can't really be turned into gold.
+    let slow = 0, culprit = 0, most = 0;
+    for (const [id, [n]] of lu) {
+      if ((rowById.get(id)?.sold ?? 0) >= THIN_SOLD) continue;
+      const [, a] = earn(id, n);
+      slow += a;
+      if (a > most) [most, culprit] = [a, id];
+    }
+    if (culprit && slow / (coin + v) >= THIN_SHARE) thin[m[0]] = [Math.round((slow / (coin + v)) * 100), culprit];
     const base: MobValue = [m[0], Math.round(coin + v), Math.round(ah), top];
     if (!p?.s.length) return base;
     // Skinning every corpse: value loot and skins together, so a skin that also drops shares one day's sales.
@@ -259,8 +272,9 @@ async function house(tok: string, region: string, h: { id: number; name: string 
     return [r[0], { price: r[1], usual: seen.length >= 24 ? median(seen) : r[1], sold: r[5], gold: r[6] }];
   }));
   const spikes: Record<string, [number, number]> = {};
-  const mobs = mobValues(rowById, spikes);
-  const out: HouseFile = { ts: at(n - 1), refTs: at(ref), flowHours: Math.round(span / 3600), spark: T, rows, mobs, spikes, loot: version!.hash };
+  const thin: Record<string, [number, number]> = {};
+  const mobs = mobValues(rowById, spikes, thin);
+  const out: HouseFile = { ts: at(n - 1), refTs: at(ref), flowHours: Math.round(span / 3600), spark: T, rows, mobs, spikes, thin, loot: version!.hash };
   writeJson(path.join(OUT, 'h', `${key}.json`), out);
   const [group, ruleset] = GROUPS[h.id] ?? ['?', '?'];
   log(`${key} ${h.name}: ${cur.size} auctions, ${curPrices.size} items, ${n} points, ${out.flowHours}h of sales${isNew ? '' : ' (no new data)'}`);

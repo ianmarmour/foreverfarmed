@@ -114,6 +114,8 @@ export interface HouseFile {
    * each drop's usual price (its median over the kept price history), the drop whose price moved the value most].
    */
   spikes?: Record<string, [number, number]>;
+  /** Mobs whose gold is mostly drops selling under 20 a day (a display warning): mob -> [% of its gold, the main such drop]. */
+  thin?: Record<string, [number, number]>;
   loot: string;
 }
 
