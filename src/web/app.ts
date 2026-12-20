@@ -136,9 +136,7 @@ const MOB_FILTERS: Record<string, { label: string; chip?: string; group: string;
   hostile: { label: 'Guards & event mobs', chip: 'No guards or event mobs', group: 'only', test: (m) => !(m.flags & 3) },
   // Not a filter: it adds each skinnable mob's skins to its gold, so every mob stays listed.
   skin: { label: 'Skinning', chip: 'Skinning included', group: 'skin', test: () => true },
-  skinnable: { label: 'Skinnable mobs', chip: 'Skinnable only', group: 'only', test: (m) => !!(m.flags & 8) },
   safe: { label: '⚠ Low confidence', chip: 'No ⚠ low confidence', group: 'only', test: (m) => !m.spike && !m.thin },
-  risky: { label: '⚠ Low confidence', chip: 'Only ⚠ low confidence', group: 'only', test: (m) => !!(m.spike || m.thin) },
 };
 const MOB_MENU: [string, string[]][] = [
   ['Location', ['world', 'dungeon', 'raid', 'bg', 'town', 'unknown']],
@@ -146,7 +144,6 @@ const MOB_MENU: [string, string[]][] = [
   ['Mob Level', ['lv55', 'lv45', 'lv35', 'lv25', 'lv1']],
   ['Exclude', ['hostile', 'safe']],
   ['Include', ['skin']],
-  ['Show only', ['skinnable', 'risky']],
 ];
 const AH_CUT = 0.95; // the auction house keeps 5% of each sale
 // Gold an hour = what a kill earns * kills an hour: your pace, unless the mob can't keep up. A mob allows

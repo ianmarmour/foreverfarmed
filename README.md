@@ -28,9 +28,9 @@ plus:
   hourly prices). A mob worth 1.5× or more than that gets a ⚠ beside its gold an hour (details on hover) and a note naming the drop, its
   price now and usually: low confidence, since the price may fall back. It is a label only; the ranking is unchanged.
 - **Slow seller warning**: a mob also gets the ⚠ when half or more of its gold is drops that sell fewer than 20 a
-  day, since that gold is hard to actually sell. The Confidence filters hide these mobs or show only them.
+  day, since that gold is hard to actually sell. Exclude › ⚠ Low confidence hides these mobs.
 - **Skinning**: the Skinning filters add each skinnable corpse's skins to its gold per kill and per hour
-  (Include › Skinning) or list only skinnable mobs (Show only › Skinnable mobs). A skin that also drops shares one day's sales with the
+  (Include › Skinning). A skin that also drops shares one day's sales with the
   drop, so nothing is counted twice.
 - **Min drop**: type a drop chance (e.g. 1) and only drops at least that likely count: a mob's gold per kill and per
   hour, its top drops and its loot table total. Coin always counts. The browser loads
