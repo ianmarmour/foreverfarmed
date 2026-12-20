@@ -522,6 +522,8 @@ function mobView(): MobView[] {
 }
 
 /* ---------- render ---------- */
+/** Where the last header controls are kept, so the next visit can draw them before any data arrives (see index.html). */
+const CONTROLS_STORE = `${STORE}:controls`;
 function renderControls(): void {
   const h = house();
   const houses = meta().houses;
@@ -534,6 +536,7 @@ function renderControls(): void {
     `<select class="pick" id="ruleset" aria-label="Ruleset">${rulesets.map((r) => `<option value="${esc(r)}" ${r === h.ruleset ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>` +
     seg(FACTIONS.filter(([f]) => houses.some((x) => x.region === h.region && x.faction === f)), h.faction, 'faction') +
     `<select class="pick" id="lang" aria-label="Language">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === S.lang ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+  try { localStorage.setItem(CONTROLS_STORE, $('#controls').innerHTML); } catch { /* storage unavailable: the page's default controls show first */ }
 }
 
 function switchHouse(change: Partial<Pick<Meta['houses'][number], 'region' | 'ruleset' | 'faction'>>): void {

@@ -22,7 +22,8 @@
     <a class="brand" href="#" aria-label="Forever Farmed home">
       <img class="wordmark" src="forever-farmed-header.svg" width="200" height="36" alt="Forever Farmed">
     </a>
-    <div class="controls" id="controls"></div>
+    <div class="controls" id="controls"><div class="seg" role="group" aria-label="region"><button class="eu" data-region="eu" aria-pressed="true">EU</button><button class="us" data-region="us" aria-pressed="false">US</button></div><select class="pick" id="ruleset" aria-label="Ruleset"><option value="PvP" selected>PvP</option><option value="Normal">Normal</option><option value="Roleplay">Roleplay</option><option value="Roleplay PvP">Roleplay PvP</option></select><div class="seg" role="group" aria-label="faction"><button class="alliance" data-faction="alliance" aria-pressed="true">Alliance</button><button class="horde" data-faction="horde" aria-pressed="false">Horde</button><button class="neutral" data-faction="neutral" aria-pressed="false">Blackwater</button></div><select class="pick" id="lang" aria-label="Language"><option value="en" selected>English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option><option value="pt">Português</option><option value="ru">Русский</option><option value="ko">한국어</option><option value="zh">简体中文</option><option value="tw">繁體中文</option></select></div>
+    <script>try { var c = localStorage.getItem('loot-ledger:controls'); if (c) document.getElementById('controls').innerHTML = c; } catch (e) {}</script>
   </header>
 
   <div class="status" id="status"><span class="pulse"></span><span>Loading the market…</span></div>
