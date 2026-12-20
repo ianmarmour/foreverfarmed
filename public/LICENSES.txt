@@ -1,0 +1,19 @@
+Forever Farmed: data licences
+
+The loot files this site serves (data/loot/) combine data from:
+
+  CMaNGOS classic-db       https://github.com/cmangos/classic-db         GPL-3.0
+  QuestieDB                https://github.com/Questie/QuestieDB          GPL-3.0
+  Forever Drop Tables      https://github.com/valcheffnet/DropTables     CC BY-SA 4.0
+  AllTheThings             https://github.com/ATTWoWAddon/AllTheThings   MIT
+  WoW Forever client data  https://wago.tools
+
+The combined loot files are licensed under the GNU General Public License v3.0
+(https://www.gnu.org/licenses/gpl-3.0.html). CC BY-SA 4.0 material may be adapted under GPLv3.
+
+Prices come from the Blizzard Battle.net API.
+
+The Lora font (fonts/) is licensed under the SIL Open Font License 1.1: see fonts/Lora-OFL.txt.
+
+Forever Farmed is a fan project, not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and
+related names are trademarks of Blizzard Entertainment, Inc.
