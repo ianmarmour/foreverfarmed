@@ -256,6 +256,7 @@ html.locked { overflow: hidden; }
 .foot { text-align: center; }
 .foot p { margin: 0 auto 8px; max-width: 820px; }
 .foot-links { margin-top: 12px !important; }
+.sponsor { display: inline-flex; align-items: center; gap: 6px; }
 
 @media (max-width: 900px) {
   .col-spawns, .col-ah, .col-pool { display: none; }
