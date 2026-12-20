@@ -132,8 +132,6 @@ const MOB_FILTERS: Record<string, { label: string; group: string; test: (m: MobV
   lv25: { label: 'Level 25–34', group: 'level', test: (m) => m.max >= 25 && m.min < 35 },
   lv1: { label: 'Under level 25', group: 'level', test: (m) => m.min < 25 },
   hostile: { label: 'No guards or event spawns', group: 'only', test: (m) => !(m.flags & 3) },
-  newf: { label: 'New in Forever', group: 'only', test: (m) => !!(m.flags & 4) },
-  measured: { label: 'Rates measured in Forever', group: 'only', test: (m) => m.kills >= 20 },
   // Not a filter: it adds each skinnable mob's skins to its gold, so every mob stays listed.
   skin: { label: 'Count skins in the gold', group: 'skin', test: () => true },
   skinnable: { label: 'Skinnable only', group: 'only', test: (m) => !!(m.flags & 8) },
@@ -141,10 +139,10 @@ const MOB_FILTERS: Record<string, { label: string; group: string; test: (m: MobV
   risky: { label: 'Only ⚠ low confidence', group: 'only', test: (m) => !!(m.spike || m.thin) },
 };
 const MOB_MENU: [string, string[]][] = [
-  ['Where', ['world', 'dungeon', 'raid', 'bg', 'town', 'unknown']],
-  ['Mob', ['normal', 'elite', 'rare', 'boss']],
-  ['Mob level', ['lv55', 'lv45', 'lv35', 'lv25', 'lv1']],
-  ['Only', ['hostile', 'newf', 'measured']],
+  ['Location', ['world', 'dungeon', 'raid', 'bg', 'town', 'unknown']],
+  ['Mob Type', ['normal', 'elite', 'rare', 'boss']],
+  ['Mob Level', ['lv55', 'lv45', 'lv35', 'lv25', 'lv1']],
+  ['Only', ['hostile']],
   ['Skinning', ['skin', 'skinnable']],
   ['Confidence', ['safe', 'risky']],
 ];
