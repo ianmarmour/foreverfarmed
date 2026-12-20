@@ -690,9 +690,9 @@ function openItem(id: number, push = true): void {
     <div class="d-head">${icon(id, 56)}<div><div class="d-name q-${r.q}">${esc(itemName(id))}</div><div class="d-sub">${esc(cat)} · ${houseLabel()}${tags.length ? ` · ${esc(tags.join(' · '))}` : ''}</div></div></div>
     <div class="d-price">${money(r.price)}<span class="d-chg">${r.price ? chg(r.chg) : '<span class="flat">not listed here</span>'}</span></div>
     <p class="d-note">Market price: average of the cheapest 15% of units listed.${r.gone ? ` Last listed ${utc(r.gone)} UTC.` : ''}${sell ? ` Vendors pay ${moneyText(sell)}.` : ''}</p>
-    <h3 class="d-h">Where to get it</h3>
+    ${r.sp.some((v) => v !== null) ? `<h3 class="d-h">Price History</h3>${chart(r)}` : ''}
+    <h3 class="d-h">Drop Sources</h3>
     ${sourcesBlock(r)}
-    ${r.sp.some((v) => v !== null) ? `<h3 class="d-h">Price, last ${data().spark.length} updates</h3>${chart(r)}` : ''}
     <div class="d-stats">
       <div><span>Cheapest now</span><b>${money(r.min)}</b></div>
       <div><span>Listed now</span><b>${fmtInt(r.qty)}</b></div>
