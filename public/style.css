@@ -203,6 +203,9 @@ html.locked { overflow: hidden; }
 .d-name { font: 700 22px/1.2 var(--serif); }
 .d-sub { color: var(--mute); font-size: 13px; margin-top: 3px; }
 .d-price { font-size: 26px; font-weight: 600; margin: 18px 0 2px; display: flex; align-items: baseline; gap: 12px; }
+/* Two figures, one under the other: amount, label, extra, with the labels lined up in one column */
+.d-prices { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; column-gap: 12px; row-gap: 4px; margin: 18px 0 2px; font-size: 26px; font-weight: 600; }
+.d-prices .d-price { display: contents; }
 .d-chg { font-size: 14px; font-weight: 500; }
 .d-note { color: var(--mute); font-size: 12.5px; margin: 6px 0; }
 .d-h { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink2); margin: 24px 0 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -285,7 +288,6 @@ html.locked { overflow: hidden; }
   .tools { margin-left: 0; }
   .tools input { width: 100%; }
 }
-.d-price.d-next { margin-top: 2px; }
 
 /* spawn map in the mob drawer */
 .mmap { position: relative; margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; line-height: 0; aspect-ratio: 1002 / 668; background: var(--bg2); }
