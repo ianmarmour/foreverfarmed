@@ -250,7 +250,12 @@ html.locked { overflow: hidden; }
   .lh span:nth-child(4), .lr > span:nth-child(4) { display: none; }
 }
 @media (max-width: 640px) {
-  .item b, .item small { max-width: 52vw; }
+  .item { min-width: 0; }
+  .item b, .item small { max-width: calc(100vw - 232px); } /* what the rank and gold columns and the page margins leave */
+  /* Only #, Mob and Gold / hour show: the same 16px inset at both ends, and the table fits without scrolling */
+  .rk { width: 20px; }
+  .grid th:first-child, .grid td:first-child { padding-left: 16px; }
+  .grid th:nth-child(3), .grid td:nth-child(3) { padding-right: 16px; }
   .grid tbody tr[data-mob] { height: 58px; }
   .col-place, .col-drops { display: none; }
   .search input { width: 100%; }
