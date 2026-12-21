@@ -1113,7 +1113,7 @@ async function openRoute(zone: string): Promise<void> {
     <h3 class="d-h">Route</h3>
     <div class="rmap" id="rmap"><div class="rview" id="rview"><img src="data/maps/${map[0]}-hd.webp" onerror="this.onerror=null;this.src='data/maps/${map[0]}.webp'" alt="Map of ${esc(map[1])}" draggable="false"><div class="rmini" id="rmini"></div>
       <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" aria-hidden="true"><polyline class="rshade" points="${line}"/><polyline class="rline" points="${line}"/><polyline class="rdone" id="rdone" points=""/></svg>
-      ${arrows.join('')}${spots}<span class="rider" id="rider"><svg viewBox="-10 -10 20 20"><path d="M9,0 L-6,7 L-3,0 L-6,-7 Z"/></svg></span></div>
+      ${arrows.join('')}${spots}<span class="rider" id="rider"><svg viewBox="-10 -10 20 20"><path d="M9.5,0 L1.5,-6.3 A6.5,6.5 0 1 0 1.5,6.3 Z"/><circle cx="-1" cy="0" r="2.2"/></svg></span></div>
       <div class="rzoom"><button data-zoom="in" aria-label="Zoom in">+</button><button data-zoom="out" aria-label="Zoom out">−</button><button data-zoom="fit">Fit route</button><button data-zoom="zone">Whole zone</button></div></div>
     <div class="rplay">
       <button class="rbtn" id="rplay" aria-label="Play">${PLAY}</button>
@@ -1190,11 +1190,16 @@ function placeRider(): void {
   const [t0, t1, x0, y0, x1, y1] = p.frames[lo]!;
   const f = t1 > t0 ? Math.min(1, Math.max(0, (p.t - t0) / (t1 - t0))) : 0;
   const x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f;
-  // Facing: the next leg with any length (a stop has none).
-  let k = lo;
-  while (k < p.frames.length - 1 && p.frames[k]![2] === p.frames[k]![4] && p.frames[k]![3] === p.frames[k]![5]) k++;
-  const fr = p.frames[k]!;
-  const angle = Math.atan2(((fr[5] - fr[3]) * map.clientHeight), ((fr[4] - fr[2]) * map.clientWidth)) * 180 / Math.PI;
+  // Facing: toward the point about 8 screen pixels ahead along the path (around the lap's end if need be). A
+  // single segment of the smoothed line can be a unit or two long, too short to give a true heading.
+  const sx = (map.clientWidth * H.view.z) / 10000, sy = (map.clientHeight * H.view.z) / 10000;
+  let ax = x, ay = y;
+  for (let k = lo, n = 0; n < p.frames.length; k = (k + 1) % p.frames.length, n++) {
+    const fr = p.frames[k]!;
+    ax = fr[4]; ay = fr[5];
+    if (Math.hypot((ax - x) * sx, (ay - y) * sy) >= 8) break;
+  }
+  const angle = Math.atan2((ay - y) * sy, (ax - x) * sx) * 180 / Math.PI;
   rider.style.left = `${x / 100}%`;
   rider.style.top = `${y / 100}%`;
   rider.style.transform = `rotate(${angle.toFixed(0)}deg) scale(${(1 / H.view.z).toFixed(4)})`;
