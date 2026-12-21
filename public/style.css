@@ -184,7 +184,7 @@ html.mode-herb #herbs { display: block; }
 .empty { text-align: center !important; padding: 40px !important; color: var(--mute); white-space: normal !important; }
 /* Best drops stack one per line (up to three), so a mob's row is as tall whatever the item names. */
 .drops { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.grid tbody tr[data-mob], .grid tbody tr.sk { height: 62px; }
+.grid tbody tr[data-mob], .grid tbody tr[data-route], .grid tbody tr.sk { height: 62px; }
 /* Skeleton rows while the data loads */
 .sk i { display: block; height: 10px; border-radius: 4px; background: linear-gradient(90deg, var(--line) 25%, var(--line2) 50%, var(--line) 75%); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; }
 .sk i.s { height: 8px; margin-top: 8px; }
@@ -329,7 +329,7 @@ html.locked { overflow: hidden; }
   .grid .col-rk { width: 51px; }
   .grid th:first-child, .grid td:first-child { padding-left: 16px; }
   .grid th:nth-child(3), .grid td:nth-child(3) { padding-right: 16px; }
-  .grid tbody tr[data-mob], .grid tbody tr.sk { height: 58px; }
+  .grid tbody tr[data-mob], .grid tbody tr[data-route], .grid tbody tr.sk { height: 58px; }
   .col-place, .col-drops { display: none; }
   .search input { width: 100%; }
   .search { width: 100%; }

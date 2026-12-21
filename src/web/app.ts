@@ -997,6 +997,8 @@ const HERB_COLS: Col[] = [
   { key: 'skill', label: 'Skill', cls: 'col-pool' },
 ];
 const HERB_SORT: Sort = ['perHour', -1];
+/** About how many zones have a herb loop: the herb board's placeholder rows while it loads. */
+const HERB_ZONES = 38;
 /** Columns that sort smallest first on the first click (the rest: biggest first). */
 const HERB_ASC = new Set(['name', 'lap', 'skill']);
 interface HerbRow { zone: string; name: string; loop: number; sum: RouteSummary; perHour: number; items: [number, number, number][] }
@@ -1547,6 +1549,9 @@ void (async function boot() {
   // A full first page of placeholder rows (the page itself starts with a few): the board always fills it.
   const sk = document.querySelector('#grid tbody tr.sk');
   if (sk) $('#grid tbody').innerHTML = sk.outerHTML.repeat(PAGE);
+  // The herb board likewise: a placeholder row for each zone with a loop.
+  const hsk = document.querySelector('#hgrid tbody tr.sk');
+  if (hsk) $('#hgrid tbody').innerHTML = hsk.outerHTML.repeat(HERB_ZONES);
   const saved = load();
   // The page the URL names (/herbing/felwood, /item/2589, ...); an old #us-110-mob-1837 link still opens its panel.
   const view = readPath(location.pathname);
