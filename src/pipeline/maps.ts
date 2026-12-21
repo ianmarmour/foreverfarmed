@@ -76,7 +76,8 @@ for (const ui of new Set(Object.values(maps).map(([u]) => String(u)))) {
   const ovl = overlays!.filter((o) => o.UiMapArtID === art).map((o) => ({ o, t: overlayTiles!.filter((t) => t.WorldMapOverlayID === o.ID && t.LayerIndex === '0') }));
   const key = [...parts.map((t) => `${t.RowIndex}.${t.ColIndex}.${t.FileDataID}`), ...ovl.flatMap(({ o, t }) => t.map((x) => `${o.ID}.${x.FileDataID}`))].sort().join(',');
   const file = path.join(outDir, `${ui}.webp`);
-  if (done[ui] === key && fs.existsSync(file)) continue;
+  const hd = path.join(outDir, `${ui}-hd.webp`); // full size, for zooming into a herb route
+  if (done[ui] === key && fs.existsSync(file) && fs.existsSync(hd)) continue;
   try {
     const rows = Math.max(...parts.map((t) => +t.RowIndex! + 1)), cols = Math.max(...parts.map((t) => +t.ColIndex! + 1));
     const layers: OverlayOptions[] = [];
@@ -98,15 +99,16 @@ for (const ui of new Set(Object.values(maps).map(([u]) => String(u)))) {
       }
     }
     const full = await sharp({ create: { width: W, height: H, channels: 4, background: '#000' } }).composite(layers).png().toBuffer();
-    await sharp(full).extract({ left: 0, top: 0, width: Math.min(MAP_W, cols * TILE), height: Math.min(MAP_H, rows * TILE) })
-      .resize({ width: WIDTH }).webp({ quality: 72 }).toFile(file);
+    const visible = sharp(full).extract({ left: 0, top: 0, width: Math.min(MAP_W, cols * TILE), height: Math.min(MAP_H, rows * TILE) });
+    await visible.clone().resize({ width: WIDTH }).webp({ quality: 72 }).toFile(file);
+    await visible.clone().webp({ quality: 70 }).toFile(hd);
     done[ui] = key;
     drawn++;
   } catch (e) {
     log(`map ${ui}: ${e instanceof Error ? e.message : e}`);
   }
 }
-for (const ui of Object.keys(done)) if (!fs.existsSync(path.join(outDir, `${ui}.webp`))) delete done[ui];
+for (const ui of Object.keys(done)) if (!fs.existsSync(path.join(outDir, `${ui}.webp`)) || !fs.existsSync(path.join(outDir, `${ui}-hd.webp`))) delete done[ui];
 for (const [area, [ui]] of Object.entries(maps)) if (!done[ui]) delete maps[area];
 writeJson(path.join(dir, 'done.json'), done);
 writeJson(path.join(OUT, 'maps.json'), maps);

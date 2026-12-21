@@ -950,7 +950,26 @@ const H = {
   run: 0,
   open: '',
   play: { t: 0, total: 0, on: false, last: 0, frames: [] as [number, number, number, number, number, number][] },
+  /** The route map's view: zoom, and the map point (% across, % down) at its top-left corner; fit: the loop's view. */
+  view: { z: 1, x: 0, y: 0 },
+  fit: { z: 1, x: 0, y: 0 },
 };
+/** Show the route map at a zoom and position (kept inside the map). Dots, line and rider keep their size. */
+function setView(v: { z: number; x: number; y: number }): void {
+  const z = Math.min(12, Math.max(1, v.z)), span = 100 / z;
+  H.view = { z, x: Math.min(100 - span, Math.max(0, v.x)), y: Math.min(100 - span, Math.max(0, v.y)) };
+  const el = document.getElementById('rview');
+  if (!el) return;
+  el.style.transform = `scale(${z}) translate(${-H.view.x}%, ${-H.view.y}%)`;
+  el.style.setProperty('--z', String(z));
+  placeRider();
+}
+/** Zoom by a factor, keeping the map point under (fx, fy) (0..1 across the frame) where it is. */
+function zoomAt(factor: number, fx = 0.5, fy = 0.5): void {
+  const { z, x, y } = H.view, nz = Math.min(12, Math.max(1, z * factor));
+  const px = x + (fx * 100) / z, py = y + (fy * 100) / z;
+  setView({ z: nz, x: px - (fx * 100) / nz, y: py - (fy * 100) / nz });
+}
 const HERB_STORE = 'ff:herbs';
 /** What one unit of an item earns at this house: what units really sold for after the AH cut, or the vendor price
  *  when that pays more (the loot tables' rule, per unit). */
@@ -1035,9 +1054,10 @@ async function openRoute(zone: string): Promise<void> {
       <div class="d-price"><span>${lapMin < 10 ? lapMin.toFixed(1) : Math.round(lapMin)} min</span><span class="d-chg flat">a lap · ${fmtInt(r.nodesPerLap)} herbs</span><span></span></div>
     </div>
     <h3 class="d-h">Route</h3>
-    <div class="rmap" id="rmap"><img src="data/maps/${map[0]}.webp" alt="Map of ${esc(map[1])}">
+    <div class="rmap" id="rmap"><div class="rview" id="rview"><img src="data/maps/${map[0]}-hd.webp" onerror="this.onerror=null;this.src='data/maps/${map[0]}.webp'" alt="Map of ${esc(map[1])}" draggable="false">
       <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" aria-hidden="true"><polyline class="rshade" points="${line}"/><polyline class="rline" points="${line}"/></svg>
       ${spots}<span class="rider" id="rider"><svg viewBox="-10 -10 20 20"><path d="M9,0 L-6,7 L-3,0 L-6,-7 Z"/></svg></span></div>
+      <div class="rzoom"><button data-zoom="in" aria-label="Zoom in">+</button><button data-zoom="out" aria-label="Zoom out">−</button><button data-zoom="fit">Fit route</button><button data-zoom="zone">Whole zone</button></div></div>
     <div class="rplay">
       <button class="rbtn" id="rplay" aria-label="Play">${PLAY}</button>
       <input id="rscrub" type="range" min="0" max="1000" value="0" aria-label="Where on the lap">
@@ -1065,6 +1085,15 @@ async function openRoute(zone: string): Promise<void> {
     }
   }
   H.play = { t: 0, total: t, on: false, last: 0, frames };
+  // Open zoomed to the loop: its extent with a margin (in % of the map, the same scale both ways on screen).
+  const xs: number[] = [], ys: number[] = [];
+  for (const l of r.legs) for (let i = 0; i + 1 < l.line.length; i += 2) { xs.push(l.line[i]! / 100); ys.push(l.line[i + 1]! / 100); }
+  if (xs.length) {
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    const z = Math.max(1, Math.min(8, 100 / ((maxX - minX) * 1.25 + 2), 100 / ((maxY - minY) * 1.25 + 2)));
+    H.fit = { z, x: (minX + maxX) / 2 - 50 / z, y: (minY + maxY) / 2 - 50 / z };
+  } else H.fit = { z: 1, x: 0, y: 0 };
+  setView(H.fit);
   placeRider();
   renderHerbTable(nodes);
   showDrawer();
@@ -1089,7 +1118,7 @@ function placeRider(): void {
   const angle = Math.atan2(((fr[5] - fr[3]) * map.clientHeight), ((fr[4] - fr[2]) * map.clientWidth)) * 180 / Math.PI;
   rider.style.left = `${x / 100}%`;
   rider.style.top = `${y / 100}%`;
-  rider.style.transform = `rotate(${angle.toFixed(0)}deg)`;
+  rider.style.transform = `rotate(${angle.toFixed(0)}deg) scale(${(1 / H.view.z).toFixed(4)})`;
   const scrub = document.getElementById('rscrub') as HTMLInputElement | null;
   if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round((p.t / p.total) * 1000));
   const time = document.getElementById('rtime');
@@ -1114,6 +1143,32 @@ function setPlaying(on: boolean): void {
 }
 
 /* ---------- events ---------- */
+// The route map: the wheel zooms around the pointer, dragging pans.
+document.addEventListener('wheel', (e) => {
+  const map = (e.target as Element | null)?.closest<HTMLElement>('#rmap');
+  if (!map) return;
+  e.preventDefault();
+  const b = map.getBoundingClientRect();
+  zoomAt(Math.exp(-e.deltaY * 0.0015), (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
+}, { passive: false });
+let drag: { id: number; x: number; y: number; vx: number; vy: number } | null = null;
+document.addEventListener('pointerdown', (e) => {
+  const map = (e.target as Element | null)?.closest<HTMLElement>('#rmap');
+  if (!map || (e.target as Element).closest('.rzoom')) return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: H.view.x, vy: H.view.y };
+  map.setPointerCapture(e.pointerId);
+  map.classList.add('dragging');
+});
+document.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const map = document.getElementById('rmap');
+  if (!map) return;
+  const b = map.getBoundingClientRect();
+  setView({ z: H.view.z, x: drag.vx - ((e.clientX - drag.x) / b.width) * (100 / H.view.z), y: drag.vy - ((e.clientY - drag.y) / b.height) * (100 / H.view.z) });
+});
+const endDrag = (): void => { drag = null; document.getElementById('rmap')?.classList.remove('dragging'); };
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
 /** Beta mode (?beta=1, remembered per browser): early features such as the Grinding / Herbing tabs show. */
 const BETA = document.documentElement.classList.contains('beta');
 function setMode(mode: string): void {
@@ -1132,6 +1187,8 @@ document.addEventListener('click', (e) => {
   const route = target?.closest<HTMLElement>('[data-route]');
   if (route) { void openRoute(route.dataset.route!); return; }
   if (target?.closest('#rplay')) { setPlaying(!H.play.on); return; }
+  const zoom = target?.closest<HTMLElement>('[data-zoom]')?.dataset.zoom;
+  if (zoom) { if (zoom === 'in') zoomAt(1.6); else if (zoom === 'out') zoomAt(1 / 1.6); else setView(zoom === 'fit' ? H.fit : { z: 1, x: 0, y: 0 }); return; }
   const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootby],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
   // The Settings popover: its button toggles it; a click anywhere else closes it.
   const pop = $('#settings');
