@@ -898,13 +898,14 @@ function closeItem(): void {
 }
 
 /* ---------- state: the view in the URL path, the auction house in its hash, preferences in local storage ---------- */
-/** What a URL shows: /grinding, /herbing, /herbing/felwood, /mob/1837, /item/2589 (and the house as #us-110). */
+/** What a URL shows: /grinding, /grinding/mob/1837, /herbing, /herbing/felwood, /item/2589 (and the house as #us-110). */
 interface View { mode?: 'grind' | 'herb'; mob?: number; item?: number; route?: string }
 const slug = (name: string): string => norm(name).replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 function readPath(path: string): View {
-  const [a, b] = path.split('/').filter(Boolean).map(decodeURIComponent);
+  const [a, b, c] = path.split('/').filter(Boolean).map(decodeURIComponent);
   if (a === 'item' && Number(b) > 0) return { item: Number(b) };
-  if (a === 'mob' && Number(b) > 0) return { mode: 'grind', mob: Number(b) };
+  if (a === 'grinding' && b === 'mob' && Number(c) > 0) return { mode: 'grind', mob: Number(c) };
+  if (a === 'mob' && Number(b) > 0) return { mode: 'grind', mob: Number(b) }; // briefly the mob links' form
   if (a === 'herbing') return { mode: 'herb', ...(b ? { route: b } : {}) };
   if (a === 'grinding') return { mode: 'grind' };
   return {};
@@ -912,31 +913,26 @@ function readPath(path: string): View {
 const herbMode = (): boolean => BETA && !$('#herbs').hidden;
 function pathFor(): string {
   if (S.item) return `/item/${S.item}`;
-  if (S.mob) return `/mob/${S.mob}`;
+  if (S.mob) return `/grinding/mob/${S.mob}`;
   if (!herbMode()) return '/grinding';
   const row = H.open ? H.rows.find((r) => r.zone === H.open) : undefined;
   return row ? `/herbing/${slug(row.name)}` : H.want ? `/herbing/${H.want}` : '/herbing';
 }
-function hashFor(): string {
-  return S.house?.key ?? '';
-}
+/** An old link's hash (#us-110, #us-110-mob-1837, #us-110-item-2589): read once, then dropped from the URL. */
 function parseHash(h: string): { house: string; mob?: number; item?: number } | null {
   const m = /^([a-z]+-\d+)(?:-(?:items|mob-(\d+)|item-(\d+)))?$/.exec(h.replace(/^#/, ''));
   if (!m?.[1]) return null;
   return { house: m[1], ...(m[2] ? { mob: +m[2] } : {}), ...(m[3] ? { item: +m[3] } : {}) };
 }
-let lastHash = '';
-/** Puts the view in the URL: a new page (a panel opened or closed, a tab switched) is a history entry, so the
- *  browser's back button steps back through them; a new house only rewrites the hash. */
+/** Puts the view in the URL path: a new page (a panel opened or closed, a tab switched) is a history entry, so the
+ *  browser's back button steps back through them. The auction house isn't in the URL; the browser remembers it. */
 let showing = false; // applying a URL: it already says what's shown
 function sync(): void {
   if (!S.meta || showing) return; // still starting, or applying a URL
-  const h = hashFor(), path = pathFor();
-  const url = path + (h ? `#${h}` : '');
-  if (url !== location.pathname + location.hash) {
-    lastHash = h;
-    if (path !== location.pathname && S.booted) history.pushState(null, '', url);
-    else history.replaceState(null, '', url);
+  const path = pathFor();
+  if (path !== location.pathname + location.hash) {
+    if (path !== location.pathname && S.booted) history.pushState(null, '', path);
+    else history.replaceState(null, '', path);
   }
   save();
 }
@@ -1502,13 +1498,10 @@ document.addEventListener('keydown', (e) => {
     $($('#herbs').hidden ? '#q' : '#hq').focus();
   }
 });
-// Following a "Link to this mob/item" or the back button: open what the hash names.
+// An old link with a hash followed on the open page: open what it names (sync then drops the hash).
 window.addEventListener('hashchange', () => {
-  const h = location.hash.slice(1);
-  if (h === lastHash || !S.meta) return;
-  const p = parseHash(h);
-  if (!p) return;
-  lastHash = h;
+  const p = parseHash(location.hash);
+  if (!p || !S.meta) return;
   S.mob = p.mob ?? 0;
   S.item = p.item ?? 0;
   if (p.house !== S.house?.key && meta().houses.some((x) => x.key === p.house)) void loadHouse(p.house);
