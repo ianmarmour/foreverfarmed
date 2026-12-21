@@ -1118,7 +1118,7 @@ async function openRoute(zone: string): Promise<void> {
     <div class="d-head"><div><div class="d-name">${esc(map[1])}</div><div class="d-sub">Herbalism ${set.skill} · ${houseLabel()}</div></div></div>
     <div class="d-prices">
       <div class="d-price"><span>${money(perHour)}</span><span class="d-chg flat">gold per hour</span><span></span></div>
-      <div class="d-price"><span>${fmtInt(sum[3])}</span><span class="d-chg flat">herbs per loop on average</span><span></span></div>
+      <div class="d-price"><span>${fmtInt(sum[3])}</span><span class="d-chg flat">herbs per loop</span><span></span></div>
       <div class="d-price"><span>${lapMin < 10 ? lapMin.toFixed(1) : Math.round(lapMin)} min</span><span class="d-chg flat">per loop</span><span></span></div>
     </div>
     <h3 class="d-h">Route</h3>
