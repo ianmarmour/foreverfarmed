@@ -18,7 +18,7 @@ const DROPTABLES = 'https://raw.githubusercontent.com/valcheffnet/DropTables/mai
 const GATHERMATE = 'https://raw.githubusercontent.com/Nevcairiel/';
 const NORGANNON = 'https://raw.githubusercontent.com/zmarotrix/NorgannonDB/main/data/';
 const WAGO = 'https://wago.tools';
-const WAGO_TABLES = ['ItemSparse', 'Item', 'AreaTable', 'UiMap', 'Lock'] as const;
+const WAGO_TABLES = ['ItemSparse', 'Item', 'AreaTable', 'UiMap', 'Lock', 'FactionTemplate'] as const;
 type WagoTable = (typeof WAGO_TABLES)[number];
 const WAGO_REFRESH = 20 * 3600 * 1000; // download again (for new hotfixes) about once a day
 const log = logger('sources');
@@ -39,6 +39,10 @@ export interface QuestieNpc {
   zone: number;
   friendlyTo: string | null;
   subName: string;
+  /** most health (0: not known) */
+  hp: number;
+  /** faction template (0: not known) */
+  faction: number;
 }
 /** NorgannonDB's Forever NPC record: QuestieDB's, plus what its players recorded where QuestieDB has nothing (the new
  *  zones' NPCs), and respawn timers. */
@@ -156,7 +160,9 @@ export class Sources {
       log(`wago.tools builds: ${e instanceof Error ? e.message : e}`);
     }
     const base = path.join(this.dir, 'wago');
+    // A build is cached once every table is there (a table added since is downloaded with the rest).
     const stamp = (b: string): { hotfixes: boolean; at: number } | null => {
+      if (WAGO_TABLES.some((t) => !fs.existsSync(path.join(base, b, t + '.csv')))) return null;
       try {
         return JSON.parse(fs.readFileSync(path.join(base, b, 'complete.json'), 'utf8')) as { hotfixes: boolean; at: number };
       } catch {
@@ -205,7 +211,7 @@ export class Sources {
     };
     const loc = {} as Record<Lang, CsvRow[]>;
     for (const lang of LANGS) loc[lang] = read(`ItemSparse.${LOCALES[lang]}`);
-    return { build, loc, ItemSparse: read('ItemSparse'), Item: read('Item'), AreaTable: read('AreaTable'), UiMap: read('UiMap'), Lock: read('Lock') };
+    return { build, loc, ItemSparse: read('ItemSparse'), Item: read('Item'), AreaTable: read('AreaTable'), UiMap: read('UiMap'), Lock: read('Lock'), FactionTemplate: read('FactionTemplate') };
   }
 
   /** GatherMate2_Data's WoW Forever herb and ore positions (Lua: zone uiMapID -> packed coordinate -> node id; taken
@@ -249,7 +255,7 @@ export class Sources {
     for (const [id, r] of rows(await get('data/Forever/foreverNpcDB.lua'), 'npcData'))
       npc.set(id, {
         name: str(r[0]), minLevel: n(r[3]), maxLevel: n(r[4]), rank: n(r[5]), spawns: spawns(r[6]), zone: n(r[8]),
-        friendlyTo: typeof r[12] === 'string' && r[12] ? r[12] : null, subName: str(r[13]),
+        friendlyTo: typeof r[12] === 'string' && r[12] ? r[12] : null, subName: str(r[13]), hp: Math.max(n(r[1]), n(r[2])), faction: n(r[11]),
       });
     const item = new Map<number, QuestieItem>();
     for (const [id, r] of rows(await get('data/Forever/foreverItemDB.lua'), 'itemData'))

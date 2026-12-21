@@ -13,7 +13,7 @@
 //   zone map % <-> world yards: the client's UiMapAssignment (state/maps, saved by npm run maps).
 import path from 'node:path';
 import fs from 'node:fs';
-import type { Maps, NodesFile } from '../shared/types.d.ts';
+import type { HostileFile, Maps, NodesFile } from '../shared/types.d.ts';
 import { loadClassic, type ClassicNode } from './lib/classic.ts';
 import { Sources, parseCsv } from './lib/sources.ts';
 import { OUT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
@@ -208,6 +208,43 @@ for (const z of Object.values(out.zones))
       const spots = z.sites.filter((s) => s[2].includes(+id)).length;
       if (spots) z.up[id] = round(Math.min(z.up[id]!, 1 / spots), 3);
     }
+
+// Mobs that attack a level-60 gatherer, for paths that keep clear of them (paths.ts). Spawns: QuestieDB's, and
+// NorgannonDB's for the NPCs QuestieDB has none for (Forever's new zones). A mob attacks when its faction template
+// (the client's FactionTemplate) is an enemy of every player (or of both Alliance and Horde), or isn't known (most of the new
+// zones' mobs: those not friendly to either side are taken to attack); mobs friendly to either
+// side, neutral wildlife and anything gray to a level 60 (47 and under) leave a gatherer alone. Health: QuestieDB's, or
+// the typical health of a mob of that level and rank where it has none.
+const N = await src.norgannon();
+const enemy = new Map(W.FactionTemplate.map((r) => [Number(r.ID), Number(r.EnemyGroup)]));
+const attacks = (t: number): boolean => { const e = enemy.get(t); if (e === undefined) return true; return (e & 1) !== 0 || ((e & 2) !== 0 && (e & 4) !== 0); };
+const isElite = (rank: number): number => (rank === 1 || rank === 2 || rank === 3 ? 1 : 0);
+const hpByLevel = new Map<string, number[]>();
+for (const q of Q.npc.values()) if (q.hp > 0 && q.maxLevel > 0) { const k = `${q.maxLevel}/${isElite(q.rank)}`; hpByLevel.set(k, [...(hpByLevel.get(k) ?? []), q.hp]); }
+const typicalHp = (level: number, elite: number): number => {
+  for (let l = level; l > 0; l--) { const a = hpByLevel.get(`${l}/${elite}`); if (a && a.length >= 5) return median(a); }
+  return elite ? 3 * typicalHp(level, 0) : 50 * level;
+};
+const hostile: HostileFile = {};
+let hostiles = 0;
+for (const id of new Set([...Q.npc.keys(), ...N.keys()])) {
+  const q = Q.npc.get(id), x = N.get(id);
+  const spawns = Object.keys(q?.spawns ?? {}).length ? q!.spawns : x?.spawns ?? {};
+  const friendly = q?.friendlyTo ?? x?.friendlyTo ?? null;
+  if (friendly || !attacks(q?.faction || x?.faction || 0)) continue;
+  const lo = q?.minLevel || x?.minLevel || 0, hi = q?.maxLevel || x?.maxLevel || lo;
+  const level = Math.round((lo + hi) / 2);
+  if (level < 48 || hi > 63) continue; // (63+: raid bosses NorgannonDB saw outside their raid)
+  const elite = isElite(q?.rank || x?.rank || 0);
+  const hp = q?.hp || typicalHp(hi, elite);
+  for (const [zone, pts] of Object.entries(spawns)) {
+    if (!out.zones[zone]) continue;
+    for (const [px, py] of pts) if (px !== undefined && py !== undefined && px >= 0) { (hostile[zone] ??= []).push([round(px, 2), round(py, 2), level, hp, elite]); hostiles++; }
+  }
+}
+for (const list of Object.values(hostile)) list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+writeJson(path.join(STATE, 'terrain', 'hostile.json'), hostile);
+log(`${hostiles} hostile mob spawns (level 48+) in ${Object.keys(hostile).length} gathering zones`);
 
 const sites = Object.values(out.zones).reduce((n, z) => n + z.sites.length, 0);
 const multi = Object.values(out.zones).reduce((n, z) => n + z.sites.filter((s) => s[2].length > 1).length, 0);

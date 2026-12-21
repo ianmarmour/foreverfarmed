@@ -1163,11 +1163,18 @@ function herbSettings(ix: RoutesIndex): { skill: number; combo: number; stopSecs
   const remount = sp >= 11 ? 3 : sp > 7 ? 1.5 : 0;
   return { skill, combo: (speed * ix.falls.length + fall) * ix.skills.length + step, stopSecs: 2 + remount, remount };
 }
-/** A precomputed loop at this house's prices. */
+/** A loop's summary with its fights (worked out at the index's DPS) taking as long as they take at yours. */
+function atDps(sum: RouteSummary, refDps: number | undefined): RouteSummary {
+  const hp = sum[6] ?? 0;
+  if (!hp || !refDps) return sum;
+  const lap = Math.max(sum[1], sum[0] + hp * (1 / S.dps - 1 / refDps));
+  return [lap, sum[1], sum[2], sum[3], sum[4], sum[5], hp];
+}
 /** Forever's Scarce materials (Wowhead marks them; Bountiful Harvest makes each rank 20% likelier): Stranglevine. */
 const SCARCE = new Set([249274]);
 /** Lotus Claw: Death Lotus from any herb gathered in Mount Hyjal; 7% of Demonsage gathers had one (Wowhead's looter). */
 const LOTUS = { item: 248822, chance: 0.07, zone: '616' };
+/** A precomputed loop at this house's prices. */
 function priced(zone: string, name: string, loop: number, sum: RouteSummary): HerbRow {
   const laps = 3600 / sum[0];
   const bounty = 1 + 0.2 * (+$<HTMLSelectElement>('#hbounty').value || 0);
@@ -1187,7 +1194,7 @@ async function renderHerbs(): Promise<void> {
   if (!set) { H.rows = []; renderHerbTable(`Loops start at ${GATHER[H.kind].skill.toLowerCase()} ${ix.skills[0]}.`); return; }
   H.rows = Object.entries(ix.zones).flatMap(([zone, z]) => {
     const loop = z.combos[set.combo] ?? -1, sum = z.loops[loop];
-    return sum ? [priced(zone, z.name, loop, sum)] : [];
+    return sum ? [priced(zone, z.name, loop, atDps(sum, ix.dps))] : [];
   }).filter((r) => r.perHour > 0);
   renderHerbTable();
   if (H.want) { const want = H.want; H.want = ''; openRouteNamed(want); }
@@ -1266,7 +1273,7 @@ async function openRoute(zone: string): Promise<void> {
     <h3 class="d-h">${g.list}</h3>
     <div class="loot"><div class="lh herbs"><span>${g.item}</span><span>Per Hour</span><span>Gold / Hour</span></div>
       ${items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
-    <p class="d-note">${Math.round(sum[1] / 60)} min riding and ${Math.round((sum[0] - sum[1]) / 60)} min gathering a lap (${g.node === 'h' ? `${set.stopSecs} s a herb` : `2 s a swing, several swings a vein${set.remount ? `, ${set.remount} s to remount` : ''}`}). Grey dots are ${g.spots} this loop skips as not worth the ride.${g.node === 'o' ? ' Many veins are in caves and mines: the route rides into them.' : ''} ${g.node === 'h' ? 'Hover a spot to see what can grow there.' : 'Hover a spot to see which veins it can have.'}${estimated.length ? ` ${esc(estimated.join(', '))} ${estimated.length > 1 ? 'are' : 'is'} new in Forever: what ${estimated.length > 1 ? 'they give' : 'it gives'} a gather is estimated until it's recorded.` : ''}</p>`;
+    <p class="d-note">${Math.round(sum[1] / 60)} min riding and ${Math.round((sum[0] - sum[1]) / 60)} min ${sum[6] ? 'gathering and fighting' : 'gathering'} a lap (${g.node === 'h' ? `${set.stopSecs} s a herb` : `2 s a swing, several swings a vein${set.remount ? `, ${set.remount} s to remount` : ''}`}). ${sum[6] ? `About ${durText(sum[6] / S.dps)} of each lap is fighting mobs that attack while you gather (at ${fmtInt(S.dps)} DPS); the route rides around their camps where that's quicker. ` : ''}Grey dots are ${g.spots} this loop skips as not worth the ride.${g.node === 'o' ? ' Many veins are in caves and mines: the route rides into them.' : ''} ${g.node === 'h' ? 'Hover a spot to see what can grow there.' : 'Hover a spot to see which veins it can have.'}${estimated.length ? ` ${esc(estimated.join(', '))} ${estimated.length > 1 ? 'are' : 'is'} new in Forever: what ${estimated.length > 1 ? 'they give' : 'it gives'} a gather is estimated until it's recorded.` : ''}</p>`;
   const r = { legs: legs.map(([site, stop, secs, l]) => ({ site, stop, secs, line: l })) };
   // The timeline: the rider never stops. A spot's expected gathering time (only some spots have a herb up) is spread
   // over the ride after it, so a loop still takes its full time.
@@ -1565,16 +1572,19 @@ document.addEventListener('input', (e) => {
     lootTyping = setTimeout(() => { S.loot.q = t.value.trim(); void refreshLoot(); }, 120);
     return;
   }
-  if (t.id === 'dps') {
+  if (t.id === 'dps' || t.id === 'hdps') {
+    // One setting, shown in both Grinding's and Herbing's settings.
     clearTimeout(dpsTyping);
     dpsTyping = setTimeout(() => {
       const d = parseFloat(t.value);
       if (!Number.isFinite(d) || d < 1 || d === S.dps) return;
       S.dps = Math.min(100000, d);
+      $<HTMLInputElement>(t.id === 'dps' ? '#hdps' : '#dps').value = String(S.dps);
       save();
       buildMobRows();
       renderTable();
       if (S.mob) void openMob(S.mob, false);
+      if (H.rows.length || H.open) void renderHerbs().then(() => { if (H.open) void openRoute(H.open); });
     }, 400);
     return;
   }
@@ -1641,7 +1651,7 @@ void (async function boot() {
     if (!saved.mf.some((x) => x.startsWith('conf'))) { S.mfilters.add('confHigh'); S.mfilters.add('confMed'); }
   }
   if (typeof saved.d === 'number' && saved.d >= 1) S.dps = saved.d;
-  $<HTMLInputElement>('#dps').value = String(S.dps);
+  $<HTMLInputElement>('#dps').value = $<HTMLInputElement>('#hdps').value = String(S.dps);
   if (typeof saved.ly === 'number' && LAYER_HOPS.includes(saved.ly)) S.hops = saved.ly;
   $('#hops').innerHTML = LAYER_HOPS.map((n) => `<option value="${n}" ${n === S.hops ? 'selected' : ''}>${n || 'Off'}</option>`).join('');
   if (typeof saved.c === 'number') S.cut = cutOf(saved.c);

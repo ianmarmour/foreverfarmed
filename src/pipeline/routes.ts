@@ -18,6 +18,7 @@ const SKILLS = [150, 200, 225, 250, 275, 300];
 // Mining's steps: where each ore opens up (Tin 65, Iron 125, Mithril 175, Truesilver 230, Small Thorium 245, Rich 275).
 const ORE_SKILLS = [65, 125, 175, 230, 245, 275, 300];
 const GATHER = 2; // seconds: Forever's Herb Gathering and Mining (one swing) casts
+const DPS = 350; // damage a second the loops are worked out at (the page rescales the fights to its own setting)
 const WEEK = 7 * 86400;
 const AH_CUT = 0.95;
 const log = logger('routes');
@@ -59,7 +60,7 @@ for (const { kind, skills, pathSuffix, dir, label } of [
   const indexFile = path.join(dir, 'index.json');
   const old = readJson<RoutesIndex | null>(indexFile, null);
   const stale = !old || now - old.built > WEEK; // prices: once a week
-  const index: RoutesIndex = { built: stale ? now : old!.built, speeds: SPEEDS, falls: FALLS, skills, zones: {} };
+  const index: RoutesIndex = { built: stale ? now : old!.built, speeds: SPEEDS, falls: FALLS, skills, dps: DPS, zones: {} };
   let worked = 0;
   for (const [zone, z] of Object.entries(nodes.zones)) {
     const pathsFile = path.join(OUT, 'paths', `${zone}${pathSuffix}.json`), shapesFile = path.join(OUT, 'paths', `${zone}${pathSuffix}.shapes.json`);
@@ -81,7 +82,7 @@ for (const { kind, skills, pathSuffix, dir, label } of [
       // Each stop: gathering (2 s, or 2 s a swing at a vein), then 3 s to summon a mount again, or a global cooldown back
       // into travel form.
       const remountSecs = speed >= 11 ? 3 : speed > 7 ? 1.5 : 0;
-      const r = bestRoute({ zone: z, types: nodes.types, paths, shapes, valueOf, polishMs: 120 }, { kind, skill, speed, fall: f, gatherSecs: GATHER, remountSecs });
+      const r = bestRoute({ zone: z, types: nodes.types, paths, shapes, valueOf, polishMs: 120 }, { kind, skill, speed, fall: f, gatherSecs: GATHER, remountSecs, dps: DPS });
       if (!r || r.perHour <= 0) { combos.push(-1); return; }
       const sig = `${speed}|${r.order.join(',')}`;
       let at = seen.get(sig);
@@ -90,7 +91,7 @@ for (const { kind, skills, pathSuffix, dir, label } of [
         seen.set(sig, at);
         const laps = 3600 / r.lapSecs;
         const top = Math.max(...r.order.flatMap((i) => z.sites[i]![2].map((id) => (nodes.types[id]?.[1] === kind ? nodes.types[id]![2] : 0))));
-        loops.push([Math.round(r.lapSecs), Math.round(r.rideSecs), r.order.length, +r.nodesPerLap.toFixed(2), top, r.items.map(([item, u]): [number, number] => [item, +(u / laps).toFixed(3)])]);
+        loops.push([Math.round(r.lapSecs), Math.round(r.rideSecs), r.order.length, +r.nodesPerLap.toFixed(2), top, r.items.map(([item, u]): [number, number] => [item, +(u / laps).toFixed(3)]), Math.round(r.hpPerLap)]);
         lines.push(r.legs.map((l): [number, number, number, number[]] => [l.site, +l.stop.toFixed(1), +l.secs.toFixed(1), l.line]));
       }
       combos.push(at);

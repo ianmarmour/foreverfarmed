@@ -6,16 +6,16 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { NodesFile, PathsFile, ShapesFile } from '../shared/types.d.ts';
+import type { HostileFile, NodesFile, PathsFile, ShapesFile } from '../shared/types.d.ts';
 import { zoneFloors, type Floors } from './lib/floors.ts';
-import { classify, safeFall, standAt, traveller } from './lib/paths.ts';
-import { TILE, readAdt, readWdt, zoneGrid, type TerrainChunk } from './lib/terrain.ts';
+import { aggroRadius, classify, danger, safeFall, standAt, traveller } from './lib/paths.ts';
+import { TILE, UNIT, readAdt, readWdt, zoneGrid, type TerrainChunk } from './lib/terrain.ts';
 import { parseCsv } from './lib/sources.ts';
 import { OUT, STATE, fetchRetry, logger, readJson, writeJson } from './lib/util.ts';
 import { place, readGroups, readObjFiles, readPlacements, readTriangles, type Placement } from './lib/wmo.ts';
 
 const WAGO = 'https://wago.tools';
-const VERSION = 3; // bump when the path rules change, to work every zone out again
+const VERSION = 4; // bump when the path rules change, to work every zone out again
 const NEAR_MODEL = 30; // yards: a placed model this close to an ore site is read for its floors
 const ORE_VERSION = 2; // bump when the cave and model floor rules change, to work every zone's ore paths out again
 const FALLS = [0, 0.5, 0.9]; // share of health a drop may cost: none (14.6 yd), half (42 yd), 90% (64 yd)
@@ -33,6 +33,8 @@ fs.mkdirSync(outDir, { recursive: true });
 
 const nodes = readJson<NodesFile | null>(path.join(OUT, 'nodes.json'), null);
 if (!nodes) throw new Error('public/data/nodes.json is missing: run npm run nodes first');
+const hostile = readJson<HostileFile | null>(path.join(dir, 'hostile.json'), null);
+if (!hostile) throw new Error('state/terrain/hostile.json is missing: run npm run nodes first');
 
 let build = '';
 try {
@@ -133,10 +135,11 @@ for (const [zone, z] of Object.entries(nodes.zones)) {
       const xMax = (32 - row) * TILE, yMax = (32 - col) * TILE;
       return xMax > minX && xMax - TILE < maxX && yMax > minY && yMax - TILE < maxY;
     });
+    const mobs = hostile[zone] ?? [];
     // Herb sites by position only (as before heights were known); ore sites with their heights, and the model rules.
     const key = crypto.createHash('sha1').update(JSON.stringify(nk === 'h'
-      ? [VERSION, build, tiles, z.box, sites.map(([s]) => s.slice(0, 3))]
-      : [VERSION, ORE_VERSION, build, tiles, z.box, sites.map(([s]) => s)])).digest('hex').slice(0, 16);
+      ? [VERSION, build, tiles, z.box, sites.map(([s]) => s.slice(0, 3)), mobs]
+      : [VERSION, ORE_VERSION, build, tiles, z.box, sites.map(([s]) => s), mobs])).digest('hex').slice(0, 16);
     if (zonesDone[doneKey] === key && fs.existsSync(out) && fs.existsSync(shapesOut)) continue;
 
     // A run works zones out for at most BUDGET; the rest wait for the next run (the hourly job has a time limit).
@@ -161,7 +164,18 @@ for (const [zone, z] of Object.entries(nodes.zones)) {
     const siteAt = new Map<number, number[]>();
     stand.forEach((s, i) => { if (s !== null) siteAt.set(s, [...(siteAt.get(s) ?? []), sites[i]![1]]); });
     const targets = new Set(siteAt.keys());
-    const go = traveller(g, kind, floors);
+    const go = traveller(g, kind, floors, mobs.length ? danger(g, mobs) : undefined);
+    // What a gatherer fights at each site: the mobs whose aggro radius reaches where they stand to gather (dismounted,
+    // they come): the health of the ordinary ones, and how many elites.
+    const fight: NonNullable<PathsFile['fight']> = {};
+    stand.forEach((st, i) => {
+      if (st === null || !mobs.length) return;
+      const c = st < g.rows * g.cols ? st : floors!.cell[st - g.rows * g.cols]!, r = (c / g.cols) | 0, k = c - r * g.cols;
+      let hp = 0, elites = 0;
+      for (const [px, py, level, mhp, elite] of mobs)
+        if (Math.hypot((py / 100) * g.rows - r - 0.5, (px / 100) * g.cols - k - 0.5) * UNIT <= aggroRadius(level)) { if (elite) elites++; else hp += mhp; }
+      if (hp || elites) fight[sites[i]![1]] = [hp, elites];
+    });
     const legs: PathsFile['legs'] = FALLS.map(() => ({}));
     const shapes: number[][] = [], shapeId = new Map<string, number>();
     const cells = g.rows * g.cols;
@@ -182,14 +196,15 @@ for (const [zone, z] of Object.entries(nodes.zones)) {
           return id;
         };
         const list = [...found]
-          .flatMap(([t, l]) => (siteAt.get(t) ?? []).map((j) => [j, Math.round(l.ground), Math.round(l.swim), t] as const))
-          .concat((siteAt.get(s) ?? []).filter((j) => j !== sites[i]![1]).map((j) => [j, 0, 0, s] as const)) // sharing the spot
-          .sort((a, b) => a[1] + a[2] * 2.4 - (b[1] + b[2] * 2.4)) // swimming is about 2.4 times slower than a mount
+          .flatMap(([t, l]) => (siteAt.get(t) ?? []).map((j) => [j, Math.round(l.ground), Math.round(l.swim), t, Math.round(l.mob * 10) / 10] as const))
+          .concat((siteAt.get(s) ?? []).filter((j) => j !== sites[i]![1]).map((j) => [j, 0, 0, s, 0] as const)) // sharing the spot
+          // swimming is about 2.4 times slower than a mount; a second lost to mobs is 11.2 yards of riding
+          .sort((a, b) => a[1] + a[2] * 2.4 + a[4] * 11.2 - (b[1] + b[2] * 2.4 + b[4] * 11.2))
           .slice(0, NEAREST);
-        legs[f]![sites[i]![1]] = list.map(([j, gy, sy, t]): [number, number, number, number] => [j, gy, sy, shapeTo(t)]);
+        legs[f]![sites[i]![1]] = list.map(([j, gy, sy, t, m]): PathsFile['legs'][number][string][number] => (m ? [j, gy, sy, shapeTo(t), m] : [j, gy, sy, shapeTo(t)]));
       });
     });
-    const data: PathsFile = { falls: FALLS, legs };
+    const data: PathsFile = { falls: FALLS, legs, ...(Object.keys(fight).length ? { fight } : {}) };
     writeJson(out, data);
     writeJson(shapesOut, shapes satisfies ShapesFile);
     zonesDone[doneKey] = key;

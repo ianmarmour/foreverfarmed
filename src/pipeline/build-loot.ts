@@ -213,7 +213,7 @@ for (const [id, x] of N) {
   if (x.respawn > 0) norgRespawn.set(id, x.respawn);
   const q = Q.npc.get(id);
   if (countPoints(q?.spawns) || !countPoints(x.spawns)) continue;
-  Q.npc.set(id, { name: q?.name || x.name, minLevel: q?.minLevel || x.minLevel, maxLevel: q?.maxLevel || x.maxLevel, rank: q?.rank || x.rank, spawns: x.spawns, zone: q?.zone || x.zone, friendlyTo: q?.friendlyTo ?? x.friendlyTo, subName: q?.subName ?? '' });
+  Q.npc.set(id, { name: q?.name || x.name, minLevel: q?.minLevel || x.minLevel, maxLevel: q?.maxLevel || x.maxLevel, rank: q?.rank || x.rank, spawns: x.spawns, zone: q?.zone || x.zone, friendlyTo: q?.friendlyTo ?? x.friendlyTo, subName: q?.subName ?? '', hp: q?.hp ?? 0, faction: q?.faction || x.faction });
   filled++;
 }
 log(`NorgannonDB: spawn points for ${filled} NPCs QuestieDB has none for`);

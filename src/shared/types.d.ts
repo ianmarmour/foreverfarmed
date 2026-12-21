@@ -151,8 +151,11 @@ export interface PathsFile {
   /** the fall settings: the share of health a cliff drop may cost */
   falls: number[];
   /** per fall setting: site (its index in nodes.json's zone sites) -> its nearest sites by travel
-   *  [site, yards ridden, yards swum, the leg's shape (an index into the zone's shapes file)] */
-  legs: Record<string, [number, number, number, number][]>[];
+   *  [site, yards ridden, yards swum, the leg's shape (an index into the zone's shapes file), seconds lost to mobs on
+   *  the way (absent: none)] */
+  legs: Record<string, ([number, number, number, number] | [number, number, number, number, number])[]>[];
+  /** site -> what a gatherer fights there: [health of the ordinary mobs in reach, elites in reach] (absent: none) */
+  fight?: Record<string, [number, number]>;
 }
 
 /** The lines of one zone's legs (public/data/paths/<zone>.shapes.json, loaded only to draw a route): the line ridden
@@ -169,11 +172,18 @@ export interface RoutesIndex {
   speeds: number[];
   falls: string[];
   skills: number[];
+  /** damage a second the fights are in the loops' lap times at */
+  dps: number;
   /** zone (area id) -> per combination: the loop's index in the zone's file (routes/<zone>.json), or -1 for none */
   zones: Record<string, { name: string; combos: number[]; loops: RouteSummary[] }>;
 }
-/** [seconds a lap, seconds riding, herb spots, herbs gathered a lap, highest skill on it, [item, units a lap][]] */
-export type RouteSummary = [number, number, number, number, number, [number, number][]];
+/** [seconds a lap, seconds riding, herb spots, herbs gathered a lap, highest skill on it, [item, units a lap][], health
+ *  of the mobs fought a lap (in the lap's seconds at the reference damage a second, routes.ts's DPS)] */
+export type RouteSummary = [number, number, number, number, number, [number, number][], number];
 /** One zone's loops (public/data/routes/<zone>.json), to draw: per loop, stop by stop: [site, seconds at the stop,
  *  seconds riding to the next stop, the line ridden (x, y pairs in hundredths of a percent of the zone map)]. */
 export type RouteLines = [number, number, number, number[]][][];
+
+/** Mobs that attack a level-60 gatherer, per zone (state/terrain/hostile.json, made by nodes.ts for paths.ts):
+ *  [x %, y % of the zone map, level, health, elite (1) or not (0)]. */
+export type HostileFile = Record<string, [number, number, number, number, number][]>;

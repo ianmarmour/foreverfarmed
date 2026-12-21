@@ -6,7 +6,9 @@
 // yards), and stop at each site that has a node up (gathering, then remounting; an ore vein takes several swings, each
 // with its own loot). A site has a herb up with the share
 // of that herb's spots its pools keep up (public/data/nodes.json); a lap shorter than the respawn finds the spots it
-// picked last time not back yet.
+// picked last time not back yet. Mobs cost time: riding past them (the seconds the paths file gives each leg), and
+// fighting the ones in reach of a site when stopping there (their health at the character's damage a second; an elite a
+// fixed half minute, slipped away from or fought).
 import type { NodesFile, PathsFile } from '../../shared/types.d.ts';
 
 export interface RouteSettings {
@@ -21,6 +23,8 @@ export interface RouteSettings {
   /** seconds one gather (one swing at a vein) takes, and getting back on the mount after a stop (0 on foot) */
   gatherSecs: number;
   remountSecs: number;
+  /** damage a second, for the mobs fought at a stop */
+  dps: number;
 }
 
 export interface RouteInput {
@@ -43,6 +47,8 @@ export interface Route {
   /** expected herbs gathered a lap and gold (copper) an hour */
   nodesPerLap: number;
   perHour: number;
+  /** health of the mobs fought a lap, on average (part of lapSecs, at the settings' dps) */
+  hpPerLap: number;
   /** per herb item: [item, units an hour, copper an hour] */
   items: [number, number, number][];
   /** the loop to draw and animate, stop by stop in riding order: the site, the seconds spent there on average
@@ -53,9 +59,10 @@ export interface Route {
 
 const SWIM = 4.72; // yards a second
 const RESPAWN = 300; // seconds, the usual herb timer
+const ELITE_SECS = 30; // seconds an elite in reach of a site costs a stop
 
 /** A site: its chance of a node up, what a visit earns and yields, and the seconds a visit stops for (on average). */
-interface Site { i: number; chance: number; value: number; stop: number; respawn: number; items: [number, number][] }
+interface Site { i: number; chance: number; value: number; stop: number; respawn: number; items: [number, number][]; hp: number }
 
 /** The best loop for these settings, or null when no herb in the zone is gatherable. */
 export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
@@ -80,16 +87,19 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
         value += units * valueOf(item);
       }
     }
-    if (chance > 0 && i in legs) sites.push({ i, chance, value, stop, respawn, items: [...items] });
+    // Stopping (only when a node is up) brings the mobs in reach.
+    const [fightHp, elites] = paths.fight?.[i] ?? [0, 0];
+    stop += chance * (fightHp / s.dps + elites * ELITE_SECS);
+    if (chance > 0 && i in legs) sites.push({ i, chance, value, stop, respawn, items: [...items], hp: chance * fightHp });
   });
   if (!sites.length) return null;
 
   // Travel time between every pair of these sites: shortest paths over the legs (a leg may pass other herb spots).
-  const time = (g: number, w: number): number => g / s.speed + w / SWIM;
+  const time = (g: number, w: number, mob = 0): number => g / s.speed + w / SWIM + mob;
   const adj = new Map<number, [number, number][]>();
   const shapeOf = new Map<string, number>();
   for (const [from, list] of Object.entries(legs)) {
-    adj.set(+from, list.map(([to, g, w]) => [to, time(g, w)]));
+    adj.set(+from, list.map(([to, g, w, , mob]) => [to, time(g, w, mob)]));
     for (const [to, , , shape] of list) shapeOf.set(`${from}>${to}`, shape);
   }
   const idx = new Map(sites.map((x, k) => [x.i, k]));
@@ -143,10 +153,11 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   const rideSecs = ride(tour);
   const lapSecs = lapTime(tour);
   const items = new Map<number, number>();
-  let nodes = 0;
+  let nodes = 0, hp = 0;
   for (const k of tour) {
     const x = sites[k]!, f = Math.min(1, lapSecs / x.respawn);
     nodes += x.chance * f;
+    hp += x.hp;
     for (const [item, u] of x.items) items.set(item, (items.get(item) ?? 0) + u * f);
   }
   const laps = 3600 / lapSecs;
@@ -164,7 +175,7 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   return {
     legs: drawn,
     order: tour.map((k) => sites[k]!.i),
-    lapSecs, rideSecs, nodesPerLap: nodes,
+    lapSecs, rideSecs, nodesPerLap: nodes, hpPerLap: hp,
     perHour: lapValue(tour) * laps,
     items: [...items].map(([item, u]): [number, number, number] => [item, u * laps, u * laps * valueOf(item)]).sort((a, b) => b[2] - a[2]),
   };
