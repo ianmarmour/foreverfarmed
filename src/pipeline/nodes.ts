@@ -212,13 +212,15 @@ for (const z of Object.values(out.zones))
 // Mobs that attack a level-60 gatherer, for paths that keep clear of them (paths.ts). Spawns: QuestieDB's, and
 // NorgannonDB's for the NPCs QuestieDB has none for (Forever's new zones). A mob attacks when its faction template
 // (the client's FactionTemplate) is an enemy of every player (or of both Alliance and Horde), or isn't known (most of the new
-// zones' mobs: those not friendly to either side that players have looted are taken to attack; one never looted is a
-// vendor or quest giver); mobs friendly to either
+// zones' mobs: those not friendly to either side are taken to attack, except in a capital city, where
+// they're Forever's new vendors and quest givers); mobs friendly to either
 // side, neutral wildlife and anything gray to a level 60 (47 and under) leave a gatherer alone. Health: QuestieDB's, or
 // the typical health of a mob of that level and rank where it has none.
 const N = await src.norgannon();
 const enemy = new Map(W.FactionTemplate.map((r) => [Number(r.ID), Number(r.EnemyGroup)]));
-const attacks = (t: number, looted: boolean): boolean => { const e = enemy.get(t); if (e === undefined) return looted; return (e & 1) !== 0 || ((e & 2) !== 0 && (e & 4) !== 0); };
+// Capital cities (AreaTable flag 0x100): an NPC there with no faction template is one of Forever's new vendors or quest givers.
+const capital = new Set(W.AreaTable.filter((r) => (Number(r.Flags_0) & 0x100) !== 0).map((r) => String(r.ID)));
+const attacks = (t: number, zone: string): boolean => { const e = enemy.get(t); if (e === undefined) return !capital.has(zone); return (e & 1) !== 0 || ((e & 2) !== 0 && (e & 4) !== 0); };
 const isElite = (rank: number): number => (rank === 1 || rank === 2 || rank === 3 ? 1 : 0);
 const hpByLevel = new Map<string, number[]>();
 for (const q of Q.npc.values()) if (q.hp > 0 && q.maxLevel > 0) { const k = `${q.maxLevel}/${isElite(q.rank)}`; hpByLevel.set(k, [...(hpByLevel.get(k) ?? []), q.hp]); }
@@ -232,14 +234,15 @@ for (const id of new Set([...Q.npc.keys(), ...N.keys()])) {
   const q = Q.npc.get(id), x = N.get(id);
   const spawns = Object.keys(q?.spawns ?? {}).length ? q!.spawns : x?.spawns ?? {};
   const friendly = q?.friendlyTo ?? x?.friendlyTo ?? null;
-  if (friendly || !attacks(q?.faction || x?.faction || 0, x?.looted ?? false)) continue;
+  if (friendly) continue;
+  const template = q?.faction || x?.faction || 0;
   const lo = q?.minLevel || x?.minLevel || 0, hi = q?.maxLevel || x?.maxLevel || lo;
   const level = Math.round((lo + hi) / 2);
   if (level < 48 || hi > 63) continue; // (63+: raid bosses NorgannonDB saw outside their raid)
   const elite = isElite(q?.rank || x?.rank || 0);
   const hp = q?.hp || typicalHp(hi, elite);
   for (const [zone, pts] of Object.entries(spawns)) {
-    if (!out.zones[zone]) continue;
+    if (!out.zones[zone] || !attacks(template, zone)) continue;
     for (const [px, py] of pts) if (px !== undefined && py !== undefined && px >= 0) { (hostile[zone] ??= []).push([round(px, 2), round(py, 2), level, hp, elite]); hostiles++; }
   }
 }

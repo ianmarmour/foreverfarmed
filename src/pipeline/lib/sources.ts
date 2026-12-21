@@ -60,8 +60,6 @@ export interface NorgannonNpc {
   faction: number;
   /** seconds (0: not known) */
   respawn: number;
-  /** players have looted it (it can be killed) */
-  looted: boolean;
 }
 export interface QuestieItem {
   npcDrops: number[];
@@ -241,7 +239,6 @@ export class Sources {
       out.set(+m[1]!, {
         name: m[2]!.replace(/\\(.)/g, '$1'), minLevel: n(f.minLevel), maxLevel: n(f.maxLevel), rank: n(f.rank), spawns: spawns(f.spawns),
         zone: n(f.zone), friendlyTo: reaction, faction: n(f.factionTemplate), respawn: n(f.respawn),
-        looted: !!f.drops && typeof f.drops === 'object' && Object.keys(f.drops).length > 0,
       });
     }
     return out;
