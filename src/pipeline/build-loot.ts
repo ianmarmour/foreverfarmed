@@ -290,9 +290,10 @@ function byName(n: string): string {
 }
 /** Most units of an item one drop can be (its stack size in Forever's client, else 1.12). */
 const stackSize = (id: number): number => Math.max(1, +(sparse.get(id)?.Stackable ?? 0) || C.items[id]?.[5] || 1);
-/** Quest items: flagged in the 1.12 loot table, or a quest item in Forever's client (Drop Tables' list; it never records them). */
+/** Drops only for players on a quest: as the 1.12 loot table says when it has the drop (a quest-class item can drop
+ *  for everyone, like Winterfall E'ko); else a quest item in Forever's client (Drop Tables' list, or the item class). */
 const isQuestItem = (id: number, classic: LootTable[string] | undefined): boolean =>
-  (classic !== undefined && classic[2] === 1) || D.questItems.has(id) || (!classic && classOf(id)[0] === 12);
+  classic !== undefined ? classic[2] === 1 : D.questItems.has(id) || classOf(id)[0] === 12;
 
 /* ---------- count per drop (1.12 stack sizes, for items Forever recordings haven't sized yet) ---------- */
 const itemRatio = new Map<number, number>();
@@ -392,7 +393,9 @@ for (const npc of npcIds) {
     const seen = rec?.items.get(item);
     let flags = 0, pct: number, units: number;
     if (isQuestItem(item, c) && !seen) flags |= 1;
-    if (rec && rec.opened > 0 && !(flags & 1) && (seen || c)) {
+    // Drop Tables' recorder skips the quest-class items on its list, so no corpse shows one: their rate is 1.12's.
+    const unrecorded = D.questItems.has(item) && !seen;
+    if (rec && rec.opened > 0 && !(flags & 1) && !unrecorded && (seen || c)) {
       // Forever recordings, pulled toward the 1.12 rate while they're few. The 1.12 rate weighs as much as enough
       // corpses to expect 3 drops (at least PRIOR corpses): a common item's rate soon follows Forever's counts, while
       // a 0.01% world drop isn't written off because a few hundred corpses didn't have one. Items with no 1.12 rate
