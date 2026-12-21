@@ -92,15 +92,19 @@ for (const { kind, skills, pathSuffix, dir, label } of [
       const r = bestRoute({ zone: z, types: nodes.types, paths, shapes, valueOf, polishMs: 120, tries }, { kind, skill, speed, fall: f, gatherSecs: GATHER, remountSecs, dps: DPS, hops });
       if (!r || r.perHour <= 0) { combos.push(-1); return; }
       won.set(`${h}|${speed}|${f}|${k}`, r.order);
-      const sig = `${speed}|${r.order.join(',')}`;
+      // Settings that end on the same loop share it: the same lap, yields and lines (a loop's yields change with the
+      // skill and its times with the fall setting, so only an exact match is shared).
+      const laps = 3600 / r.lapSecs;
+      const top = Math.max(...r.order.flatMap((i) => z.sites[i]![2].map((id) => (nodes.types[id]?.[1] === kind ? nodes.types[id]![2] : 0))));
+      const summary: RouteSummary = [Math.round(r.lapSecs), Math.round(r.rideSecs), r.order.length, +r.plainPerLap.toFixed(2), top, r.items.map(([item, u, , fresh]): [number, number, number] => [item, +(u / laps).toFixed(3), +(fresh / laps).toFixed(3)]), Math.round(r.hpPerLap), +r.freshPerLap.toFixed(2)];
+      const drawn = r.legs.map((l): [number, number, number, number[]] => [l.site, +l.stop.toFixed(1), +l.secs.toFixed(1), l.line]);
+      const sig = crypto.createHash('sha1').update(JSON.stringify([summary, drawn])).digest('hex');
       let at = seen.get(sig);
       if (at === undefined) {
         at = loops.length;
         seen.set(sig, at);
-        const laps = 3600 / r.lapSecs;
-        const top = Math.max(...r.order.flatMap((i) => z.sites[i]![2].map((id) => (nodes.types[id]?.[1] === kind ? nodes.types[id]![2] : 0))));
-        loops.push([Math.round(r.lapSecs), Math.round(r.rideSecs), r.order.length, +r.plainPerLap.toFixed(2), top, r.items.map(([item, u, , fresh]): [number, number, number] => [item, +(u / laps).toFixed(3), +(fresh / laps).toFixed(3)]), Math.round(r.hpPerLap), +r.freshPerLap.toFixed(2)]);
-        lines.push(r.legs.map((l): [number, number, number, number[]] => [l.site, +l.stop.toFixed(1), +l.secs.toFixed(1), l.line]));
+        loops.push(summary);
+        lines.push(drawn);
       }
       combos.push(at);
     }))));
