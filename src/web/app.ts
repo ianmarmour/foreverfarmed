@@ -950,7 +950,11 @@ const H = {
   rows: [] as HerbRow[],
   run: 0,
   open: '',
-  play: { t: 0, total: 0, on: false, last: 0, frames: [] as [number, number, number, number, number, number][] },
+  play: { t: 0, total: 0, on: false, last: 0, frames: [] as [number, number, number, number, number, number][],
+    /** when each stop starts on the timeline, and its site; and the line's points with the time each is reached */
+    stops: [] as [number, number][], pts: [] as [number, number, number][] },
+  /** the herb (item) each spot on the open loop is shown with */
+  spotHerb: new Map<number, number>(),
   /** The route map's view: zoom, and the map point (% across, % down) at its top-left corner; fit: the loop's view. */
   view: { z: 1, x: 0, y: 0 },
   /** The open zone's continent and box, for placing its minimap tiles; the tiles already placed. */
@@ -983,7 +987,9 @@ function placeMinimap(): void {
       img.alt = '';
       img.draggable = false;
       img.onerror = (): void => img.remove();
-      Object.assign(img.style, { left: `${((maxY - ty) / w) * 100}%`, top: `${((maxX - tx) / h) * 100}%`, width: `${(TILE_YD / w) * 100}%`, height: `${(TILE_YD / h) * 100}%` });
+      // Each tile reaches a hair past its edges, so tiles overlap and no seam opens between them at any zoom.
+      const pad = 0.6; // yards
+      Object.assign(img.style, { left: `${((maxY - ty - pad) / w) * 100}%`, top: `${((maxX - tx - pad) / h) * 100}%`, width: `${((TILE_YD + 2 * pad) / w) * 100}%`, height: `${((TILE_YD + 2 * pad) / h) * 100}%` });
       layer.append(img);
     }
 }
@@ -994,6 +1000,7 @@ function setView(v: { z: number; x: number; y: number }): void {
   if (!el) return;
   el.style.transform = `scale(${z}) translate(${-H.view.x}%, ${-H.view.y}%)`;
   el.style.setProperty('--z', String(z));
+  document.getElementById('rmap')?.classList.toggle('close', z >= 3);
   placeMinimap();
   placeRider();
 }
@@ -1066,7 +1073,9 @@ async function openRoute(zone: string): Promise<void> {
   let lines = H.lines.get(zone);
   if (!lines) H.lines.set(zone, (lines = get<RouteLines>(`data/routes/${zone}.json`)));
   const [nodes, maps, all, ix] = await Promise.all([(H.nodes ??= get<NodesFile>('data/nodes.json')), (S.maps ??= get<Maps>('data/maps.json').catch((): Maps => ({}))), lines, H.index!]);
-  const legs = all[row.loop];
+  // Round the paths' corners (they come from a grid, so they turn in sharp 45° steps): the line, its arrows and the
+  // rider all follow the smoothed curve.
+  const legs = all[row.loop]?.map(([site, stop, secs, l]): [number, number, number, number[]] => [site, stop, secs, smooth(l)]);
   const map = maps[zone];
   const set = herbSettings(ix);
   if (H.open !== zone || !legs || !map || !set) return;
@@ -1074,8 +1083,32 @@ async function openRoute(zone: string): Promise<void> {
   const order = legs.map((l) => l[0]);
   const sites = nodes.zones[zone]!.sites;
   const on = new Set(order);
-  const dot = (i: number, cls: string): string => { const st = sites[i]!; return `<i class="${cls}" style="left:${st[0]}%;top:${st[1]}%"></i>`; };
-  const spots = sites.map((st, i) => (st[2].some((id) => nodes.types[id]?.[1] === 'h') ? dot(i, on.has(i) ? 'on' : 'off') : '')).join('');
+  // Each herb spot shows its herb's icon: the most valuable herb that can grow there. Skipped spots are faded.
+  const herbAt = (i: number): number => {
+    let best = 0, bestV = -1;
+    for (const id of sites[i]![2]) { const t = nodes.types[id]; const item = t?.[1] === 'h' ? t[3][0]?.[0] : undefined; if (item && unitValue(item) > bestV) { bestV = unitValue(item); best = item; } }
+    return best;
+  };
+  H.spotHerb = new Map();
+  const counts = new Map<number, number>();
+  const spots = sites.map((st, i) => {
+    if (!st[2].some((id) => nodes.types[id]?.[1] === 'h')) return '';
+    const item = herbAt(i);
+    if (on.has(i)) { H.spotHerb.set(i, item); counts.set(item, (counts.get(item) ?? 0) + 1); }
+    return `<span class="rspot ${on.has(i) ? 'on' : 'off'}" data-si="${i}" style="left:${st[0]}%;top:${st[1]}%" title="${esc(itemName(item))} can grow here">${icon(item, 16)}</span>`;
+  }).join('');
+  // Arrows along the line, evenly spaced (on screen the map is 1002 wide by 668 tall), pointing the way it's ridden.
+  const flat = legs.flatMap((l) => l[3]);
+  let total = 0;
+  for (let i = 2; i + 1 < flat.length; i += 2) total += Math.hypot((flat[i]! - flat[i - 2]!) * 1002, (flat[i + 1]! - flat[i - 1]!) * 668);
+  const every = total / 28, arrows: string[] = [];
+  for (let i = 2, run = every / 2; i + 1 < flat.length; i += 2) {
+    const dx = (flat[i]! - flat[i - 2]!) * 1002, dy = (flat[i + 1]! - flat[i - 1]!) * 668, seg = Math.hypot(dx, dy);
+    for (run += seg; run >= every && seg > 0; run -= every) {
+      const f = 1 - (run - every) / seg, x = flat[i - 2]! + (flat[i]! - flat[i - 2]!) * f, y = flat[i - 1]! + (flat[i + 1]! - flat[i - 1]!) * f;
+      arrows.push(`<span class="rarrow" style="left:${x / 100}%;top:${y / 100}%;--a:${(Math.atan2(dy, dx) * 180 / Math.PI).toFixed(0)}deg"></span>`);
+    }
+  }
   const line = legs.flatMap((l) => l[3]).join(' ').replace(/(\d+) (\d+)/g, '$1,$2');
   const lapMin = sum[0] / 60;
   $('#drawer').innerHTML = `
@@ -1087,26 +1120,30 @@ async function openRoute(zone: string): Promise<void> {
     </div>
     <h3 class="d-h">Route</h3>
     <div class="rmap" id="rmap"><div class="rview" id="rview"><img src="data/maps/${map[0]}-hd.webp" onerror="this.onerror=null;this.src='data/maps/${map[0]}.webp'" alt="Map of ${esc(map[1])}" draggable="false"><div class="rmini" id="rmini"></div>
-      <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" aria-hidden="true"><polyline class="rshade" points="${line}"/><polyline class="rline" points="${line}"/></svg>
-      ${spots}<span class="rider" id="rider"><svg viewBox="-10 -10 20 20"><path d="M9,0 L-6,7 L-3,0 L-6,-7 Z"/></svg></span></div>
+      <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" aria-hidden="true"><polyline class="rshade" points="${line}"/><polyline class="rline" points="${line}"/><polyline class="rdone" id="rdone" points=""/></svg>
+      ${arrows.join('')}${spots}<span class="rider" id="rider"><svg viewBox="-10 -10 20 20"><path d="M9,0 L-6,7 L-3,0 L-6,-7 Z"/></svg></span></div>
       <div class="rzoom"><button data-zoom="in" aria-label="Zoom in">+</button><button data-zoom="out" aria-label="Zoom out">−</button><button data-zoom="fit">Fit route</button><button data-zoom="zone">Whole zone</button></div></div>
     <div class="rplay">
       <button class="rbtn" id="rplay" aria-label="Play">${PLAY}</button>
       <input id="rscrub" type="range" min="0" max="1000" value="0" aria-label="Where on the lap">
+      <span class="rnext" id="rnext"></span>
       <span class="rtime" id="rtime"></span>
       <select id="rspeed" aria-label="Playback speed"><option value="30">×30</option><option value="60" selected>×60</option><option value="120">×120</option></select>
     </div>
+    <div class="rlegend">${[...counts].sort((a, b) => b[1] - a[1]).map(([item, n]) => `<span>${icon(item, 18)}${esc(itemName(item))} <b>×${n}</b></span>`).join('')}</div>
     <h3 class="d-h">Herbs</h3>
     <div class="loot"><div class="lh herbs"><span>Herb</span><span>Per Hour</span><span>Gold / Hour</span></div>
       ${items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
     <p class="d-note">${Math.round(sum[1] / 60)} min riding and ${Math.round((sum[0] - sum[1]) / 60)} min gathering a lap (${set.stopSecs} s a herb). Grey dots: herb spots this loop skips as not worth the ride.</p>`;
   const r = { legs: legs.map(([site, stop, secs, l]) => ({ site, stop, secs, line: l })) };
   // The timeline: at each stop the rider waits its gathering time, then rides the line to the next stop.
-  const frames: typeof H.play.frames = [];
+  const frames: typeof H.play.frames = [], stops: [number, number][] = [], linePts: [number, number, number][] = [];
   let t = 0;
   for (const l of r.legs) {
     const pts = l.line;
     if (pts.length < 2) continue;
+    stops.push([t, l.site]);
+    linePts.push([pts[0]!, pts[1]!, t + l.stop]);
     frames.push([t, t + l.stop, pts[0]!, pts[1]!, pts[0]!, pts[1]!]);
     t += l.stop;
     let len = 0;
@@ -1115,9 +1152,10 @@ async function openRoute(zone: string): Promise<void> {
       const seg = Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!), dt = len ? (seg / len) * l.secs : 0;
       frames.push([t, t + dt, pts[i - 2]!, pts[i - 1]!, pts[i]!, pts[i + 1]!]);
       t += dt;
+      linePts.push([pts[i]!, pts[i + 1]!, t]);
     }
   }
-  H.play = { t: 0, total: t, on: false, last: 0, frames };
+  H.play = { t: 0, total: t, on: false, last: 0, frames, stops, pts: linePts };
   H.mini = { map: nodes.zones[zone]!.map, box: nodes.zones[zone]!.box, placed: new Set() };
   // Open zoomed to the loop: its extent with a margin (in % of the map, the same scale both ways on screen).
   const xs: number[] = [], ys: number[] = [];
@@ -1133,6 +1171,21 @@ async function openRoute(zone: string): Promise<void> {
   showDrawer();
   $('#drawer').scrollTop = 0;
 }
+/** Chaikin's corner cutting, twice: each corner of a line (flat x, y pairs) becomes a gentle curve; the ends stay. */
+function smooth(line: number[]): number[] {
+  let pts = line;
+  for (let pass = 0; pass < 2 && pts.length >= 6; pass++) {
+    const out = [pts[0]!, pts[1]!];
+    for (let i = 0; i + 3 < pts.length; i += 2) {
+      const [x0, y0, x1, y1] = [pts[i]!, pts[i + 1]!, pts[i + 2]!, pts[i + 3]!];
+      out.push(Math.round(0.75 * x0 + 0.25 * x1), Math.round(0.75 * y0 + 0.25 * y1), Math.round(0.25 * x0 + 0.75 * x1), Math.round(0.25 * y0 + 0.75 * y1));
+    }
+    out.push(pts[pts.length - 2]!, pts[pts.length - 1]!);
+    pts = out;
+  }
+  return pts;
+}
+const LEAF = '<svg class="leaf" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 2.5C7 2.5 3 5.5 3 10c0 1.2.4 2.3 1 3.1L2.6 14.5l.9.9 1.4-1.4c.8.6 1.9 1 3.1 1 4.5 0 6.5-4.5 5.5-12.5z"/><path d="M4.5 13.5C6.5 10 9 7.5 11.5 5.5" fill="none" stroke="#0e1a10" stroke-width="1.1" stroke-linecap="round"/></svg>';
 const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>';
 const clock = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -1157,6 +1210,21 @@ function placeRider(): void {
   if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round((p.t / p.total) * 1000));
   const time = document.getElementById('rtime');
   if (time) time.textContent = `${clock(p.t)} / ${clock(p.total)}`;
+  // The lap so far fades; the next stop is ringed and named.
+  const done = document.getElementById('rdone');
+  if (done) {
+    let n = 0;
+    while (n < p.pts.length && p.pts[n]![2] <= p.t) n++;
+    done.setAttribute('points', [...p.pts.slice(0, n).map((q) => `${q[0]},${q[1]}`), `${Math.round(x)},${Math.round(y)}`].join(' '));
+  }
+  let s = p.stops.findIndex(([st]) => st > p.t);
+  if (s < 0) s = 0;
+  const site = p.stops[s]?.[1];
+  document.querySelector('.rspot.next')?.classList.remove('next');
+  if (site !== undefined) document.querySelector(`.rspot[data-si="${site}"]`)?.classList.add('next');
+  // Which spots of a pool are up is random, so the next stop is a spot to check, not a promised herb.
+  const nextEl = document.getElementById('rnext');
+  if (nextEl) nextEl.innerHTML = site !== undefined ? `${LEAF}Next spot <b>${s + 1} / ${p.stops.length}</b>` : '';
 }
 function tick(now: number): void {
   const p = H.play;
@@ -1183,8 +1251,16 @@ document.addEventListener('wheel', (e) => {
   if (!map) return;
   e.preventDefault();
   const b = map.getBoundingClientRect();
-  zoomAt(Math.exp(-e.deltaY * 0.0015), (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
+  // A wheel notch (100 px, or 3 lines in Firefox) zooms about 1.4×; a trackpad's small steps add up to the same.
+  const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+  zoomAt(Math.min(2, Math.max(0.5, Math.exp(-dy * 0.0037))), (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
 }, { passive: false });
+document.addEventListener('dblclick', (e) => {
+  const map = (e.target as Element | null)?.closest<HTMLElement>('#rmap');
+  if (!map || (e.target as Element).closest('.rzoom')) return;
+  const b = map.getBoundingClientRect();
+  zoomAt(2, (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
+});
 let drag: { id: number; x: number; y: number; vx: number; vy: number } | null = null;
 document.addEventListener('pointerdown', (e) => {
   const map = (e.target as Element | null)?.closest<HTMLElement>('#rmap');
@@ -1222,7 +1298,7 @@ document.addEventListener('click', (e) => {
   if (route) { void openRoute(route.dataset.route!); return; }
   if (target?.closest('#rplay')) { setPlaying(!H.play.on); return; }
   const zoom = target?.closest<HTMLElement>('[data-zoom]')?.dataset.zoom;
-  if (zoom) { if (zoom === 'in') zoomAt(1.6); else if (zoom === 'out') zoomAt(1 / 1.6); else setView(zoom === 'fit' ? H.fit : { z: 1, x: 0, y: 0 }); return; }
+  if (zoom) { if (zoom === 'in') zoomAt(2); else if (zoom === 'out') zoomAt(0.5); else setView(zoom === 'fit' ? H.fit : { z: 1, x: 0, y: 0 }); return; }
   const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootby],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
   // The Settings popover: its button toggles it; a click anywhere else closes it.
   const pop = $('#settings');

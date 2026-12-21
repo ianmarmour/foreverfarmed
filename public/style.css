@@ -89,20 +89,35 @@ html.beta .modes { display: flex !important; }
 .rmap { position: relative; margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; line-height: 0; aspect-ratio: 1002 / 668; background: var(--bg2); }
 .rmap { cursor: grab; touch-action: none; user-select: none; }
 .rmap.dragging { cursor: grabbing; }
-.rview { position: absolute; inset: 0; transform-origin: 0 0; --z: 1; }
+.rview { position: absolute; inset: 0; transform-origin: 0 0; --z: 1; will-change: transform; }
 .rmap img { width: 100%; height: 100%; display: block; }
 .rview > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.rmini { position: absolute; inset: 0; opacity: 0; transition: opacity .15s; }
-.rmini img { position: absolute; display: block; image-rendering: auto; }
+.rmini { position: absolute; inset: 0; opacity: 0; transition: opacity .15s; backface-visibility: hidden; }
+.rmini img { position: absolute; display: block; max-width: none; backface-visibility: hidden; }
 .rzoom { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; line-height: normal; }
 .rzoom button { height: 28px; min-width: 28px; padding: 0 9px; border-radius: 6px; border: 1px solid #0008; background: #151a1edd; color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
 .rzoom button:hover { background: #222a31; }
 .rshade, .rline { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .rshade { stroke: #0009; stroke-width: calc(5px / var(--z)); }
 .rline { stroke: #f2c14e; stroke-width: calc(2.2px / var(--z)); }
-.rmap i { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; transform: scale(calc(1 / var(--z))); }
-.rmap i.on { background: #f2c14e; border: 1px solid #1a1306; }
-.rmap i.off { background: #9aa3ad; opacity: .6; width: 4px; height: 4px; margin: -2px 0 0 -2px; }
+/* Herb spots: the loop's show their herb's icon; skipped ones are small grey dots until zoomed in */
+.rspot { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; line-height: 0; border-radius: 4px; border: 1px solid #1a1306; box-shadow: 0 0 0 1px #f2c14e, 0 1px 3px #000c; transform: scale(calc(min(1, var(--z) / 3) / var(--z))); background: #111; }
+.rspot .ic { width: 16px !important; height: 16px !important; border-radius: 3px; }
+.rspot.off { width: 6px; height: 6px; margin: -3px 0 0 -3px; border: 0; box-shadow: none; background: #9aa3ad; opacity: .55; border-radius: 50%; overflow: hidden; }
+.rspot.off .ic { display: none; }
+.rmap.close .rspot.off { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 3px; opacity: .45; }
+.rmap.close .rspot.off .ic { display: block; width: 14px !important; height: 14px !important; filter: grayscale(1); }
+.rspot.next { box-shadow: 0 0 0 2px #3ddc84, 0 0 10px 3px #3ddc84aa; z-index: 2; }
+/* Direction: small chevrons along the line */
+.rarrow { position: absolute; width: 0; height: 0; margin: -4px 0 0 -4px; border-left: 8px solid #fff; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transform: rotate(var(--a)) scale(calc(1 / var(--z))); transform-origin: 4px 4px; filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 0 1px #000); pointer-events: none; z-index: 1; }
+.rdone { fill: none; stroke: #0d1013; stroke-opacity: .55; stroke-width: calc(2.6px / var(--z)); vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.rnext { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--mute); white-space: nowrap; }
+.rnext b { color: var(--ink); font-weight: 600; }
+.rnext .leaf { width: 16px; height: 16px; fill: #3ddc84; flex: none; }
+.rlegend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 0 2px; font-size: 12.5px; color: var(--ink2); }
+.rlegend span { display: inline-flex; align-items: center; gap: 6px; }
+.rlegend .ic { border-radius: 3px; }
+.rlegend b { color: var(--mute); font-weight: 500; }
 .rider { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; line-height: 0; filter: drop-shadow(0 0 3px #000); transition: none; }
 .rider svg { width: 100%; height: 100%; }
 .rider path { fill: #3ddc84; stroke: #04210f; stroke-width: 1.5; }
