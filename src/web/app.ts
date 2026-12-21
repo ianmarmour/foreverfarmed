@@ -1170,6 +1170,8 @@ function atDps(sum: RouteSummary, refDps: number | undefined): RouteSummary {
   const lap = Math.max(sum[1], sum[0] + hp * (1 / S.dps - 1 / refDps));
   return [lap, sum[1], sum[2], sum[3], sum[4], sum[5], hp];
 }
+/** Forever's new nodes whose yields are estimates (nodes.ts): Marefoil, Heavy Thorium Vein. */
+const ESTIMATED_NODES = new Set([-4402, -4201]);
 /** Forever's Scarce materials (Wowhead marks them; Bountiful Harvest makes each rank 20% likelier): Stranglevine. */
 const SCARCE = new Set([249274]);
 /** Lotus Claw: Death Lotus from any herb gathered in Mount Hyjal; 7% of Demonsage gathers had one (Wowhead's looter). */
@@ -1247,8 +1249,8 @@ async function openRoute(zone: string): Promise<void> {
     if (!can.length) return '';
     return `<span class="rspot ${on.has(i) ? 'on' : 'off'}" data-si="${i}" style="left:${st[0]}%;top:${st[1]}%" title="${g.can}: ${esc(can.join(', '))}">${g.node === 'h' ? LEAF : PICK}</span>`;
   }).join('');
-  // Nodes new in Forever (made-up ids below zero) have estimated yields: the panel says so.
-  const estimated = [...new Set(order.flatMap((i) => sites[i]![2].filter((id) => id < 0 && nodes.types[id]?.[1] === g.node).map((id) => nodes.types[id]![0])))];
+  // Nodes new in Forever with estimated yields (Marefoil, Heavy Thorium Vein; Demonsage's were recorded): the panel says so.
+  const estimated = [...new Set(order.flatMap((i) => sites[i]![2].filter((id) => ESTIMATED_NODES.has(id) && nodes.types[id]?.[1] === g.node).map((id) => nodes.types[id]![0])))];
   const line = legs.flatMap((l) => l[3]).join(' ').replace(/(\d+) (\d+)/g, '$1,$2');
   const lapMin = sum[0] / 60;
   $('#drawer').innerHTML = `
