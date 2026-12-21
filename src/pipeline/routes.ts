@@ -1,5 +1,6 @@
-// Herb loops worked out ahead of time: public/data/routes/index.json (what the Herbing board shows) and
-// public/data/routes/<zone>.json (the loops' lines, loaded when one is opened). The same route finder the page used
+// Herb and mining loops worked out ahead of time: public/data/routes/index.json (what the Herbing board shows) and
+// public/data/routes/<zone>.json (the loops' lines, loaded when one is opened); the same for ore veins under
+// public/data/routes/ore/ (the Mining board). The same route finder the page used
 // (src/web/routes.ts) runs here for every zone and every combination of the page's settings: travel speed, fall
 // setting and a herbalism skill step. Loops are chosen at reference prices, the median over every auction house; the
 // page prices them at its own house from what a lap yields. Worked out again when the herb sites, the paths or the
@@ -14,11 +15,13 @@ import { OUT, ROOT, STATE, logger, readJson, writeJson } from './lib/util.ts';
 const SPEEDS = [7, 9.8, 11.2, 14]; // walking, travel form, mount, epic mount (yards a second)
 const FALLS = ['None', 'Half Health', '90% of Health']; // the paths files' fall settings, in order
 const SKILLS = [150, 200, 225, 250, 275, 300];
+// Mining's steps: where each ore opens up (Tin 65, Iron 125, Mithril 175, Truesilver 230, Small Thorium 245, Rich 275).
+const ORE_SKILLS = [65, 125, 175, 230, 245, 275, 300];
+const GATHER = 2; // seconds: Forever's Herb Gathering and Mining (one swing) casts
 const WEEK = 7 * 86400;
 const AH_CUT = 0.95;
 const log = logger('routes');
-const outDir = path.join(OUT, 'routes');
-fs.mkdirSync(outDir, { recursive: true });
+const baseDir = path.join(OUT, 'routes');
 
 const nodes = readJson<NodesFile | null>(path.join(OUT, 'nodes.json'), null);
 const maps = readJson<Maps>(path.join(OUT, 'maps.json'), {});
@@ -42,50 +45,63 @@ const valueOf = (id: number): number => {
 };
 
 const now = Math.floor(Date.now() / 1000);
-const indexFile = path.join(outDir, 'index.json');
-const old = readJson<RoutesIndex | null>(indexFile, null);
 const code = ['src/pipeline/lib/routes.ts', 'src/pipeline/routes.ts'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('');
 const doneFile = path.join(STATE, 'terrain', 'routes.json');
+const started = Date.now(), BUDGET = (Number(process.env.ROUTES_MINUTES) || 12) * 60_000;
+let left = 0;
 const done = readJson<Record<string, string>>(doneFile, {});
-const stale = !old || now - old.built > WEEK; // prices: once a week
-const index: RoutesIndex = { built: stale ? now : old!.built, speeds: SPEEDS, falls: FALLS, skills: SKILLS, zones: {} };
 
-let worked = 0;
-for (const [zone, z] of Object.entries(nodes.zones)) {
-  const pathsFile = path.join(OUT, 'paths', `${zone}.json`), shapesFile = path.join(OUT, 'paths', `${zone}.shapes.json`);
-  const name = maps[zone]?.[1];
-  if (!name || !fs.existsSync(pathsFile) || !fs.existsSync(shapesFile)) continue;
-  const key = crypto.createHash('sha1').update(code).update(JSON.stringify(z)).update(fs.readFileSync(pathsFile)).update(JSON.stringify(SKILLS)).digest('hex').slice(0, 16);
-  const file = path.join(outDir, `${zone}.json`);
-  if (!stale && done[zone] === key && old?.zones[zone] && fs.existsSync(file)) { index.zones[zone] = old.zones[zone]!; continue; }
-  const t0 = Date.now();
-  const paths = readJson<PathsFile>(pathsFile, { falls: [], legs: [] });
-  const shapes = readJson<ShapesFile>(shapesFile, []);
-  const combos: number[] = [], loops: RouteSummary[] = [], lines: RouteLines = [], seen = new Map<string, number>();
-  SPEEDS.forEach((speed, s) => FALLS.forEach((_, f) => SKILLS.forEach((skill) => {
-    // Each stop: 2 s to gather, then 3 s to summon a mount again, or a global cooldown back into travel form.
-    const stopSecs = 2 + (speed >= 11 ? 3 : speed > 7 ? 1.5 : 0);
-    const r = bestRoute({ zone: z, types: nodes.types, paths, shapes, valueOf, polishMs: 120 }, { skill, speed, fall: f, stopSecs });
-    if (!r || r.perHour <= 0) { combos.push(-1); return; }
-    const sig = `${speed}|${r.order.join(',')}`;
-    let at = seen.get(sig);
-    if (at === undefined) {
-      at = loops.length;
-      seen.set(sig, at);
-      const laps = 3600 / r.lapSecs;
-      const top = Math.max(...r.order.flatMap((i) => z.sites[i]![2].map((id) => (nodes.types[id]?.[1] === 'h' ? nodes.types[id]![2] : 0))));
-      loops.push([Math.round(r.lapSecs), Math.round(r.rideSecs), r.order.length, +r.nodesPerLap.toFixed(2), top, r.items.map(([item, u]): [number, number] => [item, +(u / laps).toFixed(3)])]);
-      lines.push(r.legs.map((l): [number, number, number, number[]] => [l.site, +l.stop.toFixed(1), +l.secs.toFixed(1), l.line]));
-    }
-    combos.push(at);
-    void s;
-  })));
-  index.zones[zone] = { name, combos, loops };
-  writeJson(file, lines);
-  done[zone] = key;
-  worked++;
-  log(`zone ${zone} ${name}: ${loops.length} different loops for ${combos.length} settings, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+for (const { kind, skills, pathSuffix, dir, label } of [
+  { kind: 'h' as const, skills: SKILLS, pathSuffix: '', dir: baseDir, label: '' },
+  { kind: 'o' as const, skills: ORE_SKILLS, pathSuffix: '.ore', dir: path.join(baseDir, 'ore'), label: 'ore ' },
+]) {
+  fs.mkdirSync(dir, { recursive: true });
+  const indexFile = path.join(dir, 'index.json');
+  const old = readJson<RoutesIndex | null>(indexFile, null);
+  const stale = !old || now - old.built > WEEK; // prices: once a week
+  const index: RoutesIndex = { built: stale ? now : old!.built, speeds: SPEEDS, falls: FALLS, skills, zones: {} };
+  let worked = 0;
+  for (const [zone, z] of Object.entries(nodes.zones)) {
+    const pathsFile = path.join(OUT, 'paths', `${zone}${pathSuffix}.json`), shapesFile = path.join(OUT, 'paths', `${zone}${pathSuffix}.shapes.json`);
+    const name = maps[zone]?.[1];
+    if (!name || !fs.existsSync(pathsFile) || !fs.existsSync(shapesFile)) continue;
+    const doneKey = `${label}${zone}`;
+    const key = crypto.createHash('sha1').update(code).update(JSON.stringify(z)).update(fs.readFileSync(pathsFile)).update(JSON.stringify(skills)).digest('hex').slice(0, 16);
+    const file = path.join(dir, `${zone}.json`);
+    if (!stale && done[doneKey] === key && old?.zones[zone] && fs.existsSync(file)) { index.zones[zone] = old.zones[zone]!; continue; }
+    // A run works zones out for at most BUDGET (the hourly job has a time limit): past it, a zone keeps its loops
+    // from before if it has any, and waits for the next run.
+    if (Date.now() - started > BUDGET) { left++; if (old?.zones[zone] && fs.existsSync(file)) index.zones[zone] = old.zones[zone]!; continue; }
+    const t0 = Date.now();
+    const paths = readJson<PathsFile>(pathsFile, { falls: [], legs: [] });
+    const shapes = readJson<ShapesFile>(shapesFile, []);
+    const combos: number[] = [], loops: RouteSummary[] = [], lines: RouteLines = [], seen = new Map<string, number>();
+    SPEEDS.forEach((speed) => FALLS.forEach((_, f) => skills.forEach((skill) => {
+      // Each stop: gathering (2 s, or 2 s a swing at a vein), then 3 s to summon a mount again, or a global cooldown back
+      // into travel form.
+      const remountSecs = speed >= 11 ? 3 : speed > 7 ? 1.5 : 0;
+      const r = bestRoute({ zone: z, types: nodes.types, paths, shapes, valueOf, polishMs: 120 }, { kind, skill, speed, fall: f, gatherSecs: GATHER, remountSecs });
+      if (!r || r.perHour <= 0) { combos.push(-1); return; }
+      const sig = `${speed}|${r.order.join(',')}`;
+      let at = seen.get(sig);
+      if (at === undefined) {
+        at = loops.length;
+        seen.set(sig, at);
+        const laps = 3600 / r.lapSecs;
+        const top = Math.max(...r.order.flatMap((i) => z.sites[i]![2].map((id) => (nodes.types[id]?.[1] === kind ? nodes.types[id]![2] : 0))));
+        loops.push([Math.round(r.lapSecs), Math.round(r.rideSecs), r.order.length, +r.nodesPerLap.toFixed(2), top, r.items.map(([item, u]): [number, number] => [item, +(u / laps).toFixed(3)])]);
+        lines.push(r.legs.map((l): [number, number, number, number[]] => [l.site, +l.stop.toFixed(1), +l.secs.toFixed(1), l.line]));
+      }
+      combos.push(at);
+    })));
+    index.zones[zone] = { name, combos, loops };
+    writeJson(file, lines);
+    done[doneKey] = key;
+    worked++;
+    log(`${label}zone ${zone} ${name}: ${loops.length} different loops for ${combos.length} settings, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  }
+  writeJson(indexFile, index);
+  log(`${label}${worked} zones worked out, ${Object.keys(index.zones).length} in all${stale ? ' (prices refreshed)' : ''}${left ? `, ${left} left for the next run (out of time)` : ''}`);
+  left = 0;
 }
-writeJson(indexFile, index);
 writeJson(doneFile, done);
-log(`${worked} zones worked out, ${Object.keys(index.zones).length} in all${stale ? ' (prices refreshed)' : ''}`);

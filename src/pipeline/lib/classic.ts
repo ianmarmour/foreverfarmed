@@ -34,6 +34,8 @@ export interface ClassicObject {
   loot: LootTable;
   lock: number;
   spawns: number;
+  /** times it can be looted before it despawns, [least, most] (absent: once) */
+  uses?: [number, number];
 }
 
 /** One spawn of a lootable object: [map, x, y, z (world yards), respawn seconds, pool (0: none)]. */

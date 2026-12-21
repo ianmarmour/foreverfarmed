@@ -15,6 +15,7 @@ import { Sources, parseCsv } from './lib/sources.ts';
 import { OUT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
 const SAME_SITE = 3; // yards: points this close are one spot
+const HEIGHT_MATCH = 10; // yards: a Forever spot and a 1.12 spawn this close are the same spawn
 const log = logger('nodes');
 
 const C = loadClassic();
@@ -47,7 +48,9 @@ for (const [id, o] of Object.entries(C.objects)) {
     .filter(([, [p]]) => p > 0)
     .map(([item, [p, n]]): [number, number, number] => [+item, round(p * 100, 2), round(n, 3)])
     .sort((a, b) => b[1] - a[1]);
-  out.types[id] = [Q.obj.get(+id)?.name || o.name, lock[0], lock[1], yields, median((C.nodes[id] ?? []).map((n) => n[4]))];
+  // Swings a node takes before it's gone (1.12: ore veins several, herbs one), on average.
+  const uses = o.uses ? round((o.uses[0] + o.uses[1]) / 2, 2) : 1;
+  out.types[id] = [Q.obj.get(+id)?.name || o.name, lock[0], lock[1], yields, median((C.nodes[id] ?? []).map((n) => n[4])), uses];
 }
 
 // The share of a set of 1.12 spawns that its pools keep up: a pool shows at most its limit of its members, and a pool
@@ -98,11 +101,17 @@ for (const id of Object.keys(out.types)) {
     const z = (out.zones[zone] ??= { map: where.map, box: where.box, sites: [], up: {} });
     const [minX, minY, maxX, maxY] = where.box;
     const yx = (maxY - minY) / 100, yy = (maxX - minX) / 100; // yards per % across and down
+    const spawns = (C.nodes[id] ?? []).filter((s) => s[0] === where.map);
     for (const [px = 0, py = 0] of list) {
       points++;
-      const site = z.sites.find((s) => Math.hypot((s[0] - px) * yx, (s[1] - py) * yy) <= SAME_SITE);
-      if (site) { if (!site[2].includes(+id)) site[2].push(+id); }
-      else z.sites.push([round(px, 2), round(py, 2), [+id]]);
+      // Its height: the 1.12 spawn of this node at the spot, if any (a vein in a cave sits far under the ground above).
+      const wx = maxX - py * yy, wy = maxY - px * yx;
+      let h: number | undefined, best = HEIGHT_MATCH;
+      for (const s of spawns) { const d = Math.hypot(s[1] - wx, s[2] - wy); if (d <= best) { best = d; h = round(s[3], 1); } }
+      // One site per spot and level: a cave vein right under a vein on the ground above is a site of its own.
+      const site = z.sites.find((s) => Math.hypot((s[0] - px) * yx, (s[1] - py) * yy) <= SAME_SITE && (h === undefined || s[3] === undefined || Math.abs(s[3] - h) < 6));
+      if (site) { if (!site[2].includes(+id)) site[2].push(+id); if (site[3] === undefined && h !== undefined) site[3] = h; }
+      else z.sites.push(h === undefined ? [round(px, 2), round(py, 2), [+id]] : [round(px, 2), round(py, 2), [+id], h]);
     }
     // 1.12's share up for this node, from its spawns inside the zone's map.
     const inZone = (C.nodes[id] ?? []).filter((s) => s[0] === where.map && s[1] >= minX && s[1] <= maxX && s[2] >= minY && s[2] <= maxY);

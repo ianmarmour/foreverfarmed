@@ -900,25 +900,27 @@ function closeItem(): void {
 /* ---------- state: the view in the URL path, the auction house in its hash, preferences in local storage ---------- */
 /** What a URL shows: /grinding, /grinding/mob/1837, /grinding/item/2589, /herbing, /herbing/felwood, /herbing/item/8846.
  *  An item link names its tab, so it opens where it was shared from (a bare /item/2589 opens on the last tab used). */
-interface View { mode?: 'grind' | 'herb'; mob?: number; item?: number; route?: string }
+interface View { mode?: 'grind' | Gather; mob?: number; item?: number; route?: string }
 const slug = (name: string): string => norm(name).replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 function readPath(path: string): View {
   const [a, b, c] = path.split('/').filter(Boolean).map(decodeURIComponent);
   if (a === 'item' && Number(b) > 0) return { item: Number(b) };
   if (a === 'grinding' && b === 'mob' && Number(c) > 0) return { mode: 'grind', mob: Number(c) };
-  if ((a === 'grinding' || a === 'herbing') && b === 'item' && Number(c) > 0) return { mode: a === 'herbing' ? 'herb' : 'grind', item: Number(c) };
+  const tab = a === 'herbing' ? 'herb' : a === 'mining' ? 'mine' : a === 'grinding' ? 'grind' : null;
+  if (tab && b === 'item' && Number(c) > 0) return { mode: tab, item: Number(c) };
   if (a === 'mob' && Number(b) > 0) return { mode: 'grind', mob: Number(b) }; // briefly the mob links' form
-  if (a === 'herbing') return { mode: 'herb', ...(b ? { route: b } : {}) };
+  if (tab === 'herb' || tab === 'mine') return { mode: tab, ...(b ? { route: b } : {}) };
   if (a === 'grinding') return { mode: 'grind' };
   return {};
 }
 const herbMode = (): boolean => !$('#herbs').hidden;
 function pathFor(): string {
-  if (S.item) return `${herbMode() ? '/herbing' : '/grinding'}/item/${S.item}`;
+  if (S.item) return `/${herbMode() ? GATHER[H.kind].url : 'grinding'}/item/${S.item}`;
   if (S.mob) return `/grinding/mob/${S.mob}`;
   if (!herbMode()) return '/grinding';
   const row = H.open ? H.rows.find((r) => r.zone === H.open) : undefined;
-  return row ? `/herbing/${slug(row.name)}` : H.want ? `/herbing/${H.want}` : '/herbing';
+  const u = GATHER[H.kind].url;
+  return row ? `/${u}/${slug(row.name)}` : H.want ? `/${u}/${H.want}` : `/${u}`;
 }
 /** An old link's hash (#us-110, #us-110-mob-1837, #us-110-item-2589): read once, then dropped from the URL. */
 function parseHash(h: string): { house: string; mob?: number; item?: number } | null {
@@ -983,17 +985,25 @@ function toggle(set: Set<string>, id: string): void {
   else set.add(id);
 }
 
-/* ---------- herb routes ---------- */
+/* ---------- gathering routes: herbs, and ore (beta) ---------- */
+/** The Herbing and Mining tabs share one board, panel and map; what differs: */
+type Gather = 'herb' | 'mine';
+const GATHER = {
+  herb: { node: 'h', url: 'herbing', data: 'data/routes', store: 'ff:herbs', skill: 'Herbalism', perHour: 'Herbs / Hour', top: 'Top Herbs',
+    list: 'Herbs', item: 'Herb', perLoop: 'herbs per loop', spots: 'herb spots', can: 'Can grow', search: 'Search zones or herbs…', thing: 'zone or herb' },
+  mine: { node: 'o', url: 'mining', data: 'data/routes/ore', store: 'ff:ores', skill: 'Mining', perHour: 'Veins / Hour', top: 'Top Ore',
+    list: 'Ore', item: 'Item', perLoop: 'veins per loop', spots: 'ore veins', can: 'Can be', search: 'Search zones or ore…', thing: 'zone or ore' },
+} as const;
 // The Herbing tab: every zone's best herbing loop for the settings, ranked by gold per hour at this house; a route's
 // panel draws the loop on the zone's map with a rider that plays it through.
 /** A loop priced at this house. */
-const HERB_COLS: Col[] = [
+const herbCols = (): Col[] => [
   { key: 'rk', label: '#', cls: 'col-rk', nosort: true },
   { key: 'name', label: 'Location', l: true },
   { key: 'perHour', label: 'Gold / Hour' },
-  { key: 'herbs', label: 'Herbs / Hour', cls: 'col-ah' },
+  { key: 'herbs', label: GATHER[H.kind].perHour, cls: 'col-ah' },
   { key: 'lap', label: 'Lap Duration', cls: 'col-lap' },
-  { key: 'top', label: 'Top Herbs', l: true, cls: 'col-drops', nosort: true },
+  { key: 'top', label: GATHER[H.kind].top, l: true, cls: 'col-drops', nosort: true },
   { key: 'skill', label: 'Skill', cls: 'col-pool' },
 ];
 const HERB_SORT: Sort = ['perHour', -1];
@@ -1003,8 +1013,13 @@ const HERB_ZONES = 38;
 const HERB_ASC = new Set(['name', 'lap', 'skill']);
 interface HerbRow { zone: string; name: string; loop: number; sum: RouteSummary; perHour: number; items: [number, number, number][] }
 const H = {
-  index: null as Promise<RoutesIndex> | null,
+  /** which tab the board shows */
+  kind: 'herb' as Gather,
+  /** a placeholder row, shown while a tab's loops load */
+  skeleton: '',
+  index: new Map<Gather, Promise<RoutesIndex>>(),
   nodes: null as Promise<NodesFile> | null,
+  /** a loop's lines, by kind and zone */
   lines: new Map<string, Promise<RouteLines>>(),
   rows: [] as HerbRow[],
   /** The herb board's sort, when not the default (gold per hour, most first). */
@@ -1088,7 +1103,21 @@ function zoomAt(factor: number, fx = 0.5, fy = 0.5): void {
   const px = x + (fx * 100) / z, py = y + (fy * 100) / z;
   setView({ z: nz, x: px - (fx * 100) / nz, y: py - (fy * 100) / nz });
 }
-const HERB_STORE = 'ff:herbs';
+/** The settings are kept per tab: a character's herbalism and mining skills differ. */
+function saveSettings(kind: Gather): void {
+  try { localStorage.setItem(GATHER[kind].store, JSON.stringify({ skill: +$<HTMLInputElement>('#hskill').value, speed: +$<HTMLSelectElement>('#hspeed').value, fall: +$<HTMLSelectElement>('#hfall').value })); } catch { /* not remembered */ }
+}
+function loadSettings(kind: Gather): void {
+  try {
+    const h = JSON.parse(localStorage.getItem(GATHER[kind].store) ?? '{}') as { skill?: number; speed?: number; fall?: number };
+    $<HTMLInputElement>('#hskill').value = String(h.skill ?? 300);
+    if (h.speed) $<HTMLSelectElement>('#hspeed').value = String(h.speed);
+    if (h.fall !== undefined) $<HTMLSelectElement>('#hfall').value = String(h.fall);
+  } catch { /* defaults */ }
+  $('#hskill-label').textContent = GATHER[kind].skill;
+  $<HTMLInputElement>('#hq').placeholder = GATHER[kind].search;
+}
+const routesIndex = (): Promise<RoutesIndex> => { let p = H.index.get(H.kind); if (!p) H.index.set(H.kind, (p = get<RoutesIndex>(`${GATHER[H.kind].data}/index.json`))); return p; };
 /** What one unit of an item earns at this house: what units really sold for after the AH cut, or the vendor price
  *  when that pays more (the loot tables' rule, per unit). */
 function unitValue(id: number): number {
@@ -1098,14 +1127,15 @@ function unitValue(id: number): number {
   return Math.max(sell, Math.min(r.price, r.gold / r.sold) * AH_CUT);
 }
 /** The settings, as the precomputed loops number them: travel, fall, and the highest skill step at or under the skill. */
-function herbSettings(ix: RoutesIndex): { skill: number; combo: number; stopSecs: number } | null {
+function herbSettings(ix: RoutesIndex): { skill: number; combo: number; stopSecs: number; remount: number } | null {
   const skill = Math.min(300, Math.max(1, Math.round(+$<HTMLInputElement>('#hskill').value || 300)));
   const speed = ix.speeds.indexOf(+$<HTMLSelectElement>('#hspeed').value), fall = +$<HTMLSelectElement>('#hfall').value || 0;
   let step = -1;
   ix.skills.forEach((v, i) => { if (v <= skill) step = i; });
   if (speed < 0 || step < 0) return null;
   const sp = ix.speeds[speed]!;
-  return { skill, combo: (speed * ix.falls.length + fall) * ix.skills.length + step, stopSecs: 2 + (sp >= 11 ? 3 : sp > 7 ? 1.5 : 0) };
+  const remount = sp >= 11 ? 3 : sp > 7 ? 1.5 : 0;
+  return { skill, combo: (speed * ix.falls.length + fall) * ix.skills.length + step, stopSecs: 2 + remount, remount };
 }
 /** A precomputed loop at this house's prices. */
 function priced(zone: string, name: string, loop: number, sum: RouteSummary): HerbRow {
@@ -1117,11 +1147,11 @@ function priced(zone: string, name: string, loop: number, sum: RouteSummary): He
 async function renderHerbs(): Promise<void> {
   if (!S.data) return;
   const run = ++H.run;
-  try { localStorage.setItem(HERB_STORE, JSON.stringify({ skill: +$<HTMLInputElement>('#hskill').value, speed: +$<HTMLSelectElement>('#hspeed').value, fall: +$<HTMLSelectElement>('#hfall').value })); } catch { /* not remembered */ }
-  const ix = await (H.index ??= get<RoutesIndex>('data/routes/index.json'));
+  saveSettings(H.kind);
+  const ix = await routesIndex();
   if (run !== H.run) return;
   const set = herbSettings(ix);
-  if (!set) { H.rows = []; renderHerbTable(`Loops start at herbalism ${ix.skills[0]}.`); return; }
+  if (!set) { H.rows = []; renderHerbTable(`Loops start at ${GATHER[H.kind].skill.toLowerCase()} ${ix.skills[0]}.`); return; }
   H.rows = Object.entries(ix.zones).flatMap(([zone, z]) => {
     const loop = z.combos[set.combo] ?? -1, sum = z.loops[loop];
     return sum ? [priced(zone, z.name, loop, sum)] : [];
@@ -1129,14 +1159,14 @@ async function renderHerbs(): Promise<void> {
   renderHerbTable();
   if (H.want) { const want = H.want; H.want = ''; openRouteNamed(want); }
 }
-function renderHerbTable(empty = 'No zone or herb matches. Try another search.'): void {
+function renderHerbTable(empty = `No ${GATHER[H.kind].thing} matches. Try another search.`): void {
   const [skey, sdir] = H.sort ?? HERB_SORT;
-  $('#hgrid thead').innerHTML = head(HERB_COLS, skey, sdir, 'hsort');
+  $('#hgrid thead').innerHTML = head(herbCols(), skey, sdir, 'hsort');
   const val = (r: HerbRow): number => skey === 'lap' ? r.sum[0] : skey === 'herbs' ? (r.sum[3] * 3600) / r.sum[0] : skey === 'skill' ? r.sum[4] : r.perHour;
   const q = norm(H.q);
   const rows = H.rows.filter((r) => !q || norm(r.name).includes(q) || r.items.some(([id]) => norm(itemName(id)).includes(q)))
     .sort((x, y) => (skey === 'name' ? sdir * x.name.localeCompare(y.name) : sdir * (val(x) - val(y))) || y.perHour - x.perHour);
-  $('#hgrid tbody').innerHTML = !rows.length ? `<tr><td class="empty" colspan="${HERB_COLS.length}">${esc(empty)}</td></tr>` : rows.map(({ zone, name, sum, perHour, items }, i) => `<tr data-route="${zone}">
+  $('#hgrid tbody').innerHTML = !rows.length ? `<tr><td class="empty" colspan="7">${esc(empty)}</td></tr>` : rows.map(({ zone, name, sum, perHour, items }, i) => `<tr data-route="${zone}">
       <td class="rk col-rk">${i + 1}</td>
       <td class="item mob"><b>${esc(name)}</b><small>${fmtInt(sum[2])} spawns</small></td>
       <td class="gold big">${money(perHour, true)}</td>
@@ -1153,9 +1183,10 @@ async function openRoute(zone: string): Promise<void> {
   const row = H.rows.find((r) => r.zone === zone);
   if (!row) return;
   sync();
-  let lines = H.lines.get(zone);
-  if (!lines) H.lines.set(zone, (lines = get<RouteLines>(`data/routes/${zone}.json`)));
-  const [nodes, maps, all, ix] = await Promise.all([(H.nodes ??= get<NodesFile>('data/nodes.json')), (S.maps ??= get<Maps>('data/maps.json').catch((): Maps => ({}))), lines, H.index!]);
+  const g = GATHER[H.kind], lk = `${H.kind}/${zone}`;
+  let lines = H.lines.get(lk);
+  if (!lines) H.lines.set(lk, (lines = get<RouteLines>(`${g.data}/${zone}.json`)));
+  const [nodes, maps, all, ix] = await Promise.all([(H.nodes ??= get<NodesFile>('data/nodes.json')), (S.maps ??= get<Maps>('data/maps.json').catch((): Maps => ({}))), lines, routesIndex()]);
   // Round the paths' corners (they come from a grid, so they turn in sharp 45° steps): the line and the
   // rider both follow the smoothed curve.
   // The paths step from square to square of a 4 yd grid. Detail under 1.5 squares is that staircase, not the way, so
@@ -1169,21 +1200,21 @@ async function openRoute(zone: string): Promise<void> {
   const order = legs.map((l) => l[0]);
   const sites = nodes.zones[zone]!.sites;
   const on = new Set(order);
-  // Every herb spot gets the same marker: whether a herb is up there, and so which, is down to the spawn pools. Its
-  // tooltip names the herbs that can grow there. Skipped spots are faded.
+  // Every spot gets the same marker: whether a node is up there, and so which, is down to the spawn pools. Its
+  // tooltip names what can be there (herbs by what they give, veins by name). Skipped spots are faded.
   const spots = sites.map((st, i) => {
-    const herbs = [...new Set(st[2].flatMap((id) => { const t = nodes.types[id]; const item = t?.[1] === 'h' ? t[3][0]?.[0] : undefined; return item ? [itemName(item)] : []; }))];
-    if (!herbs.length) return '';
-    return `<span class="rspot ${on.has(i) ? 'on' : 'off'}" data-si="${i}" style="left:${st[0]}%;top:${st[1]}%" title="Can grow: ${esc(herbs.join(', '))}">${LEAF}</span>`;
+    const can = [...new Set(st[2].flatMap((id) => { const t = nodes.types[id]; if (t?.[1] !== g.node) return []; const item = t[3][0]?.[0]; return [g.node === 'h' && item ? itemName(item) : t[0]]; }))];
+    if (!can.length) return '';
+    return `<span class="rspot ${on.has(i) ? 'on' : 'off'}" data-si="${i}" style="left:${st[0]}%;top:${st[1]}%" title="${g.can}: ${esc(can.join(', '))}">${g.node === 'h' ? LEAF : PICK}</span>`;
   }).join('');
   const line = legs.flatMap((l) => l[3]).join(' ').replace(/(\d+) (\d+)/g, '$1,$2');
   const lapMin = sum[0] / 60;
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
-    <div class="d-head"><div><div class="d-name">${esc(map[1])}</div><div class="d-sub">Herbalism ${set.skill} · ${houseLabel()}</div></div></div>
+    <div class="d-head"><div><div class="d-name">${esc(map[1])}</div><div class="d-sub">${g.skill} ${set.skill} · ${houseLabel()}</div></div></div>
     <div class="d-prices">
       <div class="d-price"><span>${money(perHour)}</span><span class="d-chg flat">gold per hour</span><span></span></div>
-      <div class="d-price"><span>${fmtInt(sum[3])}</span><span class="d-chg flat">herbs per loop</span><span></span></div>
+      <div class="d-price"><span>${fmtInt(sum[3])}</span><span class="d-chg flat">${g.perLoop}</span><span></span></div>
       <div class="d-price"><span>${lapMin < 10 ? lapMin.toFixed(1) : Math.round(lapMin)} min</span><span class="d-chg flat">per loop</span><span></span></div>
     </div>
     <h3 class="d-h">Route</h3>
@@ -1197,10 +1228,10 @@ async function openRoute(zone: string): Promise<void> {
       <span class="rtime" id="rtime"></span>
       <button class="rbtn" id="rreset" aria-label="Back to the start" title="Back to the start">${RESET}</button>
     </div>
-    <h3 class="d-h">Herbs</h3>
-    <div class="loot"><div class="lh herbs"><span>Herb</span><span>Per Hour</span><span>Gold / Hour</span></div>
+    <h3 class="d-h">${g.list}</h3>
+    <div class="loot"><div class="lh herbs"><span>${g.item}</span><span>Per Hour</span><span>Gold / Hour</span></div>
       ${items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
-    <p class="d-note">${Math.round(sum[1] / 60)} min riding and ${Math.round((sum[0] - sum[1]) / 60)} min gathering a lap (${set.stopSecs} s a herb). Grey dots are herb spots this loop skips as not worth the ride. Hover a spot to see what can grow there.</p>`;
+    <p class="d-note">${Math.round(sum[1] / 60)} min riding and ${Math.round((sum[0] - sum[1]) / 60)} min gathering a lap (${g.node === 'h' ? `${set.stopSecs} s a herb` : `2 s a swing, several swings a vein${set.remount ? `, ${set.remount} s to remount` : ''}`}). Grey dots are ${g.spots} this loop skips as not worth the ride.${g.node === 'o' ? ' Many veins are in caves and mines: the route rides into them.' : ''} ${g.node === 'h' ? 'Hover a spot to see what can grow there.' : 'Hover a spot to see which veins it can have.'}</p>`;
   const r = { legs: legs.map(([site, stop, secs, l]) => ({ site, stop, secs, line: l })) };
   // The timeline: the rider never stops. A spot's expected gathering time (only some spots have a herb up) is spread
   // over the ride after it, so a loop still takes its full time.
@@ -1269,6 +1300,7 @@ function smooth(line: number[]): number[] {
   }
   return pts;
 }
+const PICK = '<svg class="leaf" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.2C5 3 9.6 2.2 13.4 3.4 10.7 3.6 8.4 4.5 6.6 6L13 12.4 11.6 13.8 5.2 7.4C4.2 8.6 3.6 9.6 3.2 10.9 2.4 9.4 2.1 7.7 2.5 6.2z"/></svg>';
 const LEAF = '<svg class="leaf" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 2.5C7 2.5 3 5.5 3 10c0 1.2.4 2.3 1 3.1L2.6 14.5l.9.9 1.4-1.4c.8.6 1.9 1 3.1 1 4.5 0 6.5-4.5 5.5-12.5z"/><path d="M4.5 13.5C6.5 10 9 7.5 11.5 5.5" fill="none" stroke="#0e1a10" stroke-width="1.1" stroke-linecap="round"/></svg>';
 const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>';
 const RESET = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M2.2 2.2v4h4z"/></svg>';
@@ -1370,14 +1402,26 @@ document.addEventListener('pointermove', (e) => {
 const endDrag = (): void => { drag = null; document.getElementById('rmap')?.classList.remove('dragging'); };
 document.addEventListener('pointerup', endDrag);
 document.addEventListener('pointercancel', endDrag);
+/** Beta mode (?beta=1, remembered per browser): early features such as the Mining tab show. */
+const BETA = document.documentElement.classList.contains('beta');
 function setMode(mode: string): void {
-  const herb = mode === 'herb';
-  document.documentElement.classList.toggle('mode-herb', herb);
-  $('#board').hidden = herb;
-  $('#herbs').hidden = !herb;
-  for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === (herb ? 'herb' : 'grind')));
-  try { localStorage.setItem('ff:mode', herb ? 'herb' : 'grind'); } catch { /* not remembered */ }
-  if (herb && !H.rows.length) void renderHerbs();
+  const tab: 'grind' | Gather = mode === 'herb' ? 'herb' : mode === 'mine' && BETA ? 'mine' : 'grind';
+  const gather = tab !== 'grind';
+  document.documentElement.classList.toggle('mode-herb', gather);
+  $('#board').hidden = gather;
+  $('#herbs').hidden = !gather;
+  for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === tab));
+  try { localStorage.setItem('ff:mode', tab); } catch { /* not remembered */ }
+  if (gather && tab !== H.kind) {
+    // The other tab's loops: its own settings, data, sort and search.
+    H.kind = tab;
+    H.rows = []; H.sort = null; H.q = ''; H.run++;
+    $<HTMLInputElement>('#hq').value = '';
+    loadSettings(tab);
+    $('#hgrid thead').innerHTML = head(herbCols(), ...HERB_SORT, 'hsort');
+    $('#hgrid tbody').innerHTML = H.skeleton.repeat(HERB_ZONES);
+  }
+  if (gather && !H.rows.length) void renderHerbs();
   sync();
 }
 
@@ -1534,24 +1578,18 @@ window.addEventListener('hashchange', () => {
 
 /* ---------- boot ---------- */
 void (async function boot() {
-  try {
-    const h = JSON.parse(localStorage.getItem(HERB_STORE) ?? '{}') as { skill?: number; speed?: number; fall?: number };
-    if (h.skill) $<HTMLInputElement>('#hskill').value = String(h.skill);
-    if (h.speed) $<HTMLSelectElement>('#hspeed').value = String(h.speed);
-    if (h.fall !== undefined) $<HTMLSelectElement>('#hfall').value = String(h.fall);
-  } catch { /* defaults */ }
+  // The herb and mining board: a placeholder row for each zone with a loop (kept for switching tabs).
+  const hsk = document.querySelector('#hgrid tbody tr.sk');
+  if (hsk) { H.skeleton = hsk.outerHTML; $('#hgrid tbody').innerHTML = H.skeleton.repeat(HERB_ZONES); }
+  loadSettings('herb');
   try { setMode(localStorage.getItem('ff:mode') ?? 'grind'); } catch { /* default tab */ }
-  // Herbing was behind ?beta=1 for a while: drop the switch from old links, and its leftover setting.
+  // The beta switch (?beta=1 / ?beta=0) was read in the page's head; it doesn't stay in the URL.
   if (new URLSearchParams(location.search).has('beta')) history.replaceState(null, '', location.pathname + location.hash);
-  try { localStorage.removeItem('ff:beta'); } catch { /* nothing stored */ }
   // The real table header straight away, above the skeleton rows the page starts with.
   $('#grid thead').innerHTML = head(MOB_COLS, ...MOB_SORT);
   // A full first page of placeholder rows (the page itself starts with a few): the board always fills it.
   const sk = document.querySelector('#grid tbody tr.sk');
   if (sk) $('#grid tbody').innerHTML = sk.outerHTML.repeat(PAGE);
-  // The herb board likewise: a placeholder row for each zone with a loop.
-  const hsk = document.querySelector('#hgrid tbody tr.sk');
-  if (hsk) $('#hgrid tbody').innerHTML = hsk.outerHTML.repeat(HERB_ZONES);
   const saved = load();
   // The page the URL names (/herbing/felwood, /item/2589, ...); an old #us-110-mob-1837 link still opens its panel.
   const view = readPath(location.pathname);

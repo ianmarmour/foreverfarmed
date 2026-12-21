@@ -1,22 +1,26 @@
-// Herbing routes (beta): the best closed loop through a zone's herbs, for a character's skill, travel speed and
-// fall setting, valued at reference prices. Pure computation: npm run routes works out every zone's loops with it
+// Herbing and mining routes: the best closed loop through a zone's herb or ore nodes, for a character's skill, travel
+// speed and fall setting, valued at reference prices. Pure computation: npm run routes works out every zone's loops with it
 // ahead of time (src/pipeline/routes.ts).
 //
 // A loop is ridden over and over. Each lap: ride every leg (terrain paths from public/data/paths, ground and swim
-// yards), and stop at each site that has a herb up (gathering, then remounting). A site has a herb up with the share
+// yards), and stop at each site that has a node up (gathering, then remounting; an ore vein takes several swings, each
+// with its own loot). A site has a herb up with the share
 // of that herb's spots its pools keep up (public/data/nodes.json); a lap shorter than the respawn finds the spots it
 // picked last time not back yet.
 import type { NodesFile, PathsFile } from '../../shared/types.d.ts';
 
 export interface RouteSettings {
-  /** herbalism skill */
+  /** herb nodes or ore veins */
+  kind: 'h' | 'o';
+  /** herbalism or mining skill */
   skill: number;
   /** riding speed, yards a second (7 on foot, 9.8 travel form, 11.2 mount, 14 epic mount) */
   speed: number;
   /** which of the paths file's fall settings to use */
   fall: number;
-  /** seconds a stop costs: gathering, plus remounting when riding */
-  stopSecs: number;
+  /** seconds one gather (one swing at a vein) takes, and getting back on the mount after a stop (0 on foot) */
+  gatherSecs: number;
+  remountSecs: number;
 }
 
 export interface RouteInput {
@@ -50,7 +54,8 @@ export interface Route {
 const SWIM = 4.72; // yards a second
 const RESPAWN = 300; // seconds, the usual herb timer
 
-interface Site { i: number; chance: number; value: number; respawn: number; items: [number, number][] }
+/** A site: its chance of a node up, what a visit earns and yields, and the seconds a visit stops for (on average). */
+interface Site { i: number; chance: number; value: number; stop: number; respawn: number; items: [number, number][] }
 
 /** The best loop for these settings, or null when no herb in the zone is gatherable. */
 export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
@@ -60,21 +65,22 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   // What each site is worth a visit: each herb that can grow there, at its share up, split among the nodes it can be.
   const sites: Site[] = [];
   zone.sites.forEach(([, , ids], i) => {
-    let chance = 0, value = 0, respawn = 0;
+    let chance = 0, value = 0, stop = 0, respawn = 0;
     const items = new Map<number, number>();
     for (const id of ids) {
       const t = types[id];
-      if (!t || t[1] !== 'h' || t[2] > s.skill) continue;
-      const p = (zone.up[id] ?? 0) / ids.length;
+      if (!t || t[1] !== s.kind || t[2] > s.skill) continue;
+      const p = (zone.up[id] ?? 0) / ids.length, uses = t[5] || 1;
       chance += p;
+      stop += p * (s.remountSecs + s.gatherSecs * uses);
       respawn = Math.max(respawn, t[4] || RESPAWN);
       for (const [item, pct, n] of t[3]) {
-        const units = p * (pct / 100) * n;
+        const units = p * (pct / 100) * n * uses;
         items.set(item, (items.get(item) ?? 0) + units);
         value += units * valueOf(item);
       }
     }
-    if (chance > 0 && i in legs) sites.push({ i, chance, value, respawn, items: [...items] });
+    if (chance > 0 && i in legs) sites.push({ i, chance, value, stop, respawn, items: [...items] });
   });
   if (!sites.length) return null;
 
@@ -153,7 +159,7 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
       const pts = input.shapes?.[shapeOf.get(`${x}>${y}`) ?? -1] ?? [];
       line.push(...(line.length ? pts.slice(2) : pts)); // the joins are shared
     });
-    return { site: a, stop: sites[k]!.chance * s.stopSecs, line, secs: T[k]![tour[(at + 1) % tour.length]!]! };
+    return { site: a, stop: sites[k]!.stop, line, secs: T[k]![tour[(at + 1) % tour.length]!]! };
   });
   return {
     legs: drawn,
@@ -177,7 +183,7 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
         for (let len = 1; len <= Math.min(40, n - 3); len++) {
           const k = tour[(at + len - 1) % n]!;
           value += sites[k]!.value;
-          stops += sites[k]!.chance * s.stopSecs;
+          stops += sites[k]!.stop;
           if (len > 1) inside += sym(tour[(at + len - 2) % n]!, k);
           const after = tour[(at + len) % n]!;
           const saved = sym(before, tour[at]!) + inside + sym(k, after) - sym(before, after) + stops;
@@ -194,7 +200,7 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   }
 
   function lapTime(t: number[]): number {
-    return t.reduce((sum, k, at) => sum + sym(k, t[(at + 1) % t.length]!) + sites[k]!.chance * s.stopSecs, 0);
+    return t.reduce((sum, k, at) => sum + sym(k, t[(at + 1) % t.length]!) + sites[k]!.stop, 0);
   }
   // A site picked a lap ago is back only if the lap took longer than its respawn.
   function lapValue(t: number[]): number {

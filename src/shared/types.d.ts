@@ -137,11 +137,13 @@ export interface Icons {
 
 /** Herb and ore nodes for gathering routes (public/data/nodes.json). */
 export interface NodesFile {
-  /** node object -> [name, 'h' herb | 'o' ore, skill needed, yields [item, % of gathers it comes up in, units per gather], typical respawn s] */
-  types: Record<string, [string, 'h' | 'o', number, [number, number, number][], number]>;
+  /** node object -> [name, 'h' herb | 'o' ore, skill needed, yields [item, % of gathers it comes up in, units per gather], typical respawn s,
+   *  gathers a node gives before it's gone (on average; ore veins take several swings)] */
+  types: Record<string, [string, 'h' | 'o', number, [number, number, number][], number, number]>;
   /** zone (area id) -> its map in world yards (box [minX, minY, maxX, maxY]; x runs north, y west), every node site
-   *  [x %, y % on the zone map, the nodes that can grow there], and per node the share of its sites up at once */
-  zones: Record<string, { map: number; box: [number, number, number, number]; sites: [number, number, number[]][]; up: Record<string, number> }>;
+   *  [x %, y % on the zone map, the nodes that can grow there, height in world yards when known], and per node the share
+   *  of its sites up at once */
+  zones: Record<string, { map: number; box: [number, number, number, number]; sites: [number, number, number[], number?][]; up: Record<string, number> }>;
 }
 
 /** Travel between one zone's herb sites over its terrain (public/data/paths/<zone>.json). */

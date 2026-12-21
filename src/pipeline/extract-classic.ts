@@ -308,6 +308,8 @@ async function main(): Promise<void> {
     const loot = goLoot.get(num(r.data1));
     if (!loot) continue;
     const o: ClassicObject = { name: String(r.name ?? ''), loot, lock: num(r.data0), spawns: objSpawns.get(num(r.entry)) ?? 0 };
+    // How many times it can be looted before it's gone (a mining vein takes several swings): data4..data5.
+    if (num(r.data5) > 1) o.uses = [Math.max(1, num(r.data4)), num(r.data5)];
     objects[num(r.entry)] = o;
   }
 
