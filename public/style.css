@@ -183,7 +183,6 @@ html.beta .beta-tag { display: inline-flex !important; }
 .b-elite { color: var(--gold2); border-color: #d9a44166; }
 .b-rare { color: #c9d0d6; border-color: #c9d0d666; }
 .b-boss { color: #ff8a7a; border-color: #ef756366; }
-.b-new { color: var(--accent); border-color: #5cc8b866; }
 .b-quest { color: #f2cd7a; border-color: #f2cd7a55; }
 .b-dim { color: var(--mute); border-color: var(--line2); }
 .b-faction { color: #8db8ff; border-color: #8db8ff55; }

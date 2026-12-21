@@ -591,7 +591,7 @@ function renderFilters(): void {
   menu.innerHTML = MOB_MENU.map(([h, ids]) => `<div class="mg"><div class="mh">${h}</div>${ids.map(opt).join('')}</div>`).join('');
 }
 function mobLine(m: MobView): string {
-  return `Level ${lvlText(m.min, m.max, m.flags)}${rankBadge(m.rank)}${m.flags & 4 ? '<span class="badge b-new">New</span>' : ''}${m.flags & 1 ? '<span class="badge b-faction">Faction NPC</span>' : ''}${m.flags & 2 ? '<span class="badge b-dim">Event</span>' : ''}`;
+  return `Level ${lvlText(m.min, m.max, m.flags)}${rankBadge(m.rank)}${m.flags & 1 ? '<span class="badge b-faction">Faction NPC</span>' : ''}${m.flags & 2 ? '<span class="badge b-dim">Event</span>' : ''}`;
 }
 
 function head(cols: Col[], skey: string, sdir: number, attr = 'sort'): string {
