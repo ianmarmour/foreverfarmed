@@ -10,6 +10,8 @@
 //   - Forever Drop Tables (CC BY-SA 4.0): loot players recorded in Forever: kills, looted corpses, every item and its
 //     stack size, coin, skinning. This is what makes the rates Forever's own.
 //   - QuestieDB's Forever data: NPC levels, rank, spawns and faction, and which NPCs and objects drop each item.
+//   - NorgannonDB (QuestieDB plus its players' recordings): spawn points for NPCs QuestieDB has none for (every mob of
+//     Forever's new zones), and respawn timers where 1.12 has none.
 //   - AllTheThings' Forever database (lib/att.ts): Forever-only mobs, their drop lists and where they are, and the
 //     items that were never put in the game.
 //   - The Blizzard API: names of mobs and items so new that no other source has them.
@@ -42,6 +44,7 @@ const sig = (v: number, n = 3): number => (v === 0 ? 0 : +v.toPrecision(n));
 const src = new Sources(path.join(STATE, 'src'));
 const D = await src.dropTables();
 const Q = await src.questie();
+const N = await src.norgannon(); // fetched with the rest: the sources' fingerprint is taken after
 const W = await src.wago();
 const A = loadAtt(path.join(STATE, 'src'));
 src.hash.update(JSON.stringify({ att: A.commit }));
@@ -201,6 +204,19 @@ function zoneOf(id: number): Area | undefined {
   return a;
 }
 const countPoints = (spawns: Record<string, number[][]> | undefined): number => Object.values(spawns ?? {}).reduce((s, l) => s + l.length, 0);
+// NorgannonDB fills QuestieDB's gaps: an NPC QuestieDB has no spawn points for (every mob of Forever's new zones) takes
+// NorgannonDB's spawn points, zone, levels, rank and faction; its respawn timers fill in where 1.12 has none.
+const inQuestie = new Set(Q.npc.keys());
+const norgRespawn = new Map<number, number>();
+let filled = 0;
+for (const [id, x] of N) {
+  if (x.respawn > 0) norgRespawn.set(id, x.respawn);
+  const q = Q.npc.get(id);
+  if (countPoints(q?.spawns) || !countPoints(x.spawns)) continue;
+  Q.npc.set(id, { name: q?.name || x.name, minLevel: q?.minLevel || x.minLevel, maxLevel: q?.maxLevel || x.maxLevel, rank: q?.rank || x.rank, spawns: x.spawns, zone: q?.zone || x.zone, friendlyTo: q?.friendlyTo ?? x.friendlyTo, subName: q?.subName ?? '' });
+  filled++;
+}
+log(`NorgannonDB: spawn points for ${filled} NPCs QuestieDB has none for`);
 
 // Summoned by a script, so no source has a spawn for them. A fixed list: these are 1.12 content and don't move.
 const SCRIPTED: Record<string, number[]> = {
@@ -447,7 +463,7 @@ for (const [npc, list] of pools) {
   // both (yellow beasts and the like): anyone can kill those, so they are not faction NPCs.
   if (q?.friendlyTo === 'A' || q?.friendlyTo === 'H') flags |= 1;
   if (cl?.event) flags |= 2; // only spawns during a world event
-  if (!cl && !q) flags |= 4; // new in Forever
+  if (!cl && !inQuestie.has(npc)) flags |= 4; // new in Forever
   if (skins.get(npc)?.length) flags |= 8;
   let coin = cl ? (cl.gold[0] + cl.gold[1]) / 2 : 0;
   if (rec && rec.moneyDrops > 0 && rec.coinOpened >= 10) {
@@ -458,8 +474,8 @@ for (const [npc, list] of pools) {
   const maxL = dt?.maxLevel || q?.maxLevel || minL;
   if (maxL >= 63 || (q?.maxLevel ?? 0) >= 63) flags |= 32; // skull level
   const spawns = Math.max(cl?.spawns ?? 0, countPoints(q?.spawns));
-  // Respawn timers and pools come from 1.12. When Forever has more spawn points than 1.12, the extra ones count too.
-  const respawn = cl?.respawn ?? 0;
+  // Respawn timers and pools come from 1.12 (else NorgannonDB's timer). When Forever has more spawn points than 1.12, the extra ones count too.
+  const respawn = cl?.respawn ?? norgRespawn.get(npc) ?? 0;
   const rank = q?.rank ?? cl?.rank ?? 0;
   // Without 1.12 data every spawn point counts as up, except for a rare or boss: one at a time, wherever it appears.
   const live = cl?.live ? round(cl.live * (cl.spawns > 0 ? Math.max(1, spawns / cl.spawns) : 1), 2) : rank >= 2 ? 1 : spawns;

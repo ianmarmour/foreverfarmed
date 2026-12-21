@@ -384,7 +384,8 @@ function buildMobRows(): void {
       }
       top = t.sort((a, b) => b[0] - a[0]).slice(0, 3).map((x): [number, number] => [x[1], x[2]]);
     }
-    const cap = capOf(kind, place, live, respawn || assumedRespawn(rank));
+    // No known level (some of Forever's new mobs): no health to work out a kill from, so no pace and no gold per hour.
+    const cap = max > 0 ? capOf(kind, place, live, respawn || assumedRespawn(rank)) : 0;
     const hp = hp0 || typicalHp(rank, max);
     // With only some spawn points up at once (a pool), the nearest live one is further away: spacing grows with sqrt.
     const gap = spawns > 1 ? (gap0 || S.typical.gap) * Math.sqrt(Math.max(1, spawns / Math.max(live, 1))) : 0;

@@ -16,6 +16,7 @@ export const LANGS = Object.keys(LOCALES) as Lang[];
 const QUESTIE = 'https://raw.githubusercontent.com/Questie/QuestieDB/master/';
 const DROPTABLES = 'https://raw.githubusercontent.com/valcheffnet/DropTables/main/data/';
 const GATHERMATE = 'https://raw.githubusercontent.com/Nevcairiel/';
+const NORGANNON = 'https://raw.githubusercontent.com/zmarotrix/NorgannonDB/main/data/';
 const WAGO = 'https://wago.tools';
 const WAGO_TABLES = ['ItemSparse', 'Item', 'AreaTable', 'UiMap', 'Lock'] as const;
 type WagoTable = (typeof WAGO_TABLES)[number];
@@ -38,6 +39,23 @@ export interface QuestieNpc {
   zone: number;
   friendlyTo: string | null;
   subName: string;
+}
+/** NorgannonDB's Forever NPC record: QuestieDB's, plus what its players recorded where QuestieDB has nothing (the new
+ *  zones' NPCs), and respawn timers. */
+export interface NorgannonNpc {
+  name: string;
+  minLevel: number;
+  maxLevel: number;
+  rank: number;
+  /** area id -> [x %, y %] */
+  spawns: Record<string, number[][]>;
+  zone: number;
+  /** "A", "H" or "AH": the factions it's friendly to (null: neither) */
+  friendlyTo: string | null;
+  /** faction template, when known (0: not known) */
+  faction: number;
+  /** seconds (0: not known) */
+  respawn: number;
 }
 export interface QuestieItem {
   npcDrops: number[];
@@ -199,6 +217,25 @@ export class Sources {
       ores: await g('GatherMate2_Data/master/forever/MiningData.lua', 'MiningData.lua'),
       names: await g('GatherMate2/master/Constants.lua', 'Constants.lua'),
     };
+  }
+
+  /** NorgannonDB's Forever NPCs (GPL-3.0): packed records `R(id, "name", [[key=value,...]])` in data/npcs.lua. */
+  async norgannon(): Promise<Map<number, NorgannonNpc>> {
+    const text = (await this.get(NORGANNON + 'npcs.lua', 'norgannon/npcs.lua'))!;
+    const out = new Map<number, NorgannonNpc>();
+    const head = /R\((\d+),"((?:[^"\\]|\\.)*)",\[\[/g;
+    for (let m = head.exec(text); m; m = head.exec(text)) {
+      const end = text.indexOf(']])', head.lastIndex);
+      if (end < 0) break;
+      const f = new LuaParser(`{${text.slice(head.lastIndex, end)}}`, 0).value() as Record<string, Lua>;
+      head.lastIndex = end;
+      const reaction = typeof f.reaction === 'string' && f.reaction ? f.reaction : null;
+      out.set(+m[1]!, {
+        name: m[2]!.replace(/\\(.)/g, '$1'), minLevel: n(f.minLevel), maxLevel: n(f.maxLevel), rank: n(f.rank), spawns: spawns(f.spawns),
+        zone: n(f.zone), friendlyTo: reaction, faction: n(f.factionTemplate), respawn: n(f.respawn),
+      });
+    }
+    return out;
   }
 
   async questie(): Promise<Questie> {
