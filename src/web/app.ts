@@ -992,7 +992,7 @@ const HERB_COLS: Col[] = [
   { key: 'name', label: 'Location', l: true },
   { key: 'perHour', label: 'Gold / Hour' },
   { key: 'herbs', label: 'Herbs / Hour', cls: 'col-ah' },
-  { key: 'lap', label: 'Lap Duration' },
+  { key: 'lap', label: 'Lap Duration', cls: 'col-lap' },
   { key: 'top', label: 'Top Herbs', l: true, cls: 'col-drops', nosort: true },
   { key: 'skill', label: 'Skill', cls: 'col-pool' },
 ];
@@ -1141,7 +1141,7 @@ function renderHerbTable(empty = 'No zone or herb matches. Try another search.')
       <td class="item mob"><b>${esc(name)}</b><small>${fmtInt(sum[2])} spawns</small></td>
       <td class="gold big">${money(perHour, true)}</td>
       <td class="col-ah">${fmtInt((sum[3] * 3600) / sum[0])}</td>
-      <td>${sum[0] < 59.5 ? `${Math.round(sum[0])} s` : `${Math.round(sum[0] / 60)} min`}</td>
+      <td class="col-lap">${sum[0] < 59.5 ? `${Math.round(sum[0])} s` : `${Math.round(sum[0] / 60)} min`}</td>
       <td class="col-drops l"><div class="chips-ic">${items.slice(0, 3).map(([id]) => `<span class="ic-q q-${itemRef(id).q}" title="${esc(itemName(id))}">${icon(id, 28)}</span>`).join('')}</div></td>
       <td class="col-pool">${sum[4]}</td></tr>`).join('');
 }

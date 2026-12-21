@@ -154,6 +154,12 @@ html.mode-herb #herbs { display: block; }
 .rk { color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums; }
 /* Wide enough for three digits whatever the board shows, so searching never nudges the Mob column */
 .grid .col-rk { width: 60px; }
+/* Every column but the name has a set width, and the name column takes the rest: the columns sit in the same
+   place with the placeholder rows and with the real ones, so the headers don't jump when the data arrives. */
+#grid th:nth-child(3) { width: 140px; } #grid th:nth-child(4) { width: 104px; } #grid th:nth-child(5) { width: 200px; }
+#grid th:nth-child(6) { width: 160px; } #grid th:nth-child(7) { width: 120px; } #grid th:nth-child(8) { width: 92px; } #grid th:nth-child(9) { width: 116px; }
+#hgrid th:nth-child(3) { width: 150px; } #hgrid th:nth-child(4) { width: 150px; } #hgrid th:nth-child(5) { width: 150px; }
+#hgrid th:nth-child(6) { width: 180px; } #hgrid th:nth-child(7) { width: 110px; }
 /* The same 24px inset at both ends of a row: before the rank, after the last column */
 .grid th:first-child, .grid td:first-child { padding-left: 24px; text-align: left; }
 .grid th:last-child, .grid td:last-child { padding-right: 24px; }
@@ -327,6 +333,10 @@ html.locked { overflow: hidden; }
   .item b, .item small { max-width: calc(100vw - 232px); } /* what the rank and gold columns and the page margins leave */
   /* Only #, Mob and Gold / hour show: the same 16px inset at both ends, and the table fits without scrolling */
   .grid .col-rk { width: 51px; }
+  /* Phones: rank, name and gold only, at set widths (the name takes the rest), so nothing moves as the data arrives. */
+  .grid { table-layout: fixed; }
+  #grid th:nth-child(3), #hgrid th:nth-child(3) { width: 127px; }
+  .col-lap { display: none; }
   .grid th:first-child, .grid td:first-child { padding-left: 16px; }
   .grid th:nth-child(3), .grid td:nth-child(3) { padding-right: 16px; }
   .grid tbody tr[data-mob], .grid tbody tr[data-route], .grid tbody tr.sk { height: 58px; }
