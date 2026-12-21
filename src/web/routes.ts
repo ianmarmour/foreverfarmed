@@ -107,6 +107,8 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
     const rate = lapValue(t) / lapTime(t);
     if (rate > bestRate) { bestRate = rate; tour = t; }
   }
+  // Polish the winner: local moves until none helps, then shake it up and retry a while, keeping any shorter loop.
+  tour = polish(improve(tour, sym), sym, 250);
 
   // Ride it whichever way round is quicker (drops make some legs one way).
   const ride = (t: number[]): number => t.reduce((sum, k, at) => sum + T[k]![t[(at + 1) % t.length]!]!, 0);
@@ -131,21 +133,31 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
     items: [...items].map(([item, u]): [number, number, number] => [item, u * laps, u * laps * valueOf(item)]).sort((a, b) => b[2] - a[2]),
   };
 
-  // Drop detours: a site whose detour earns less a second than the loop as a whole is better skipped. Repeat until
-  // every site pays its way, re-tidying the loop as it shrinks.
+  // Drop what doesn't pay: a run of consecutive spots (one spot, or a whole side valley ridden in and back out) whose
+  // ride and stops earn less a second than the loop as a whole is better skipped. Repeat until every run pays its
+  // way, re-tidying the loop as it shrinks.
   function trim(start: number[]): number[] {
     let tour = start;
-    for (let round = 0; round < 60 && tour.length > 3; round++) {
-      const rate = lapValue(tour) / lapTime(tour);
-      let worst = -1, worstScore = Infinity;
-      tour.forEach((k, at) => {
-        const a = tour[(at - 1 + tour.length) % tour.length]!, b = tour[(at + 1) % tour.length]!;
-        const saved = sym(a, k) + sym(k, b) - sym(a, b) + sites[k]!.chance * s.stopSecs;
-        const score = sites[k]!.value / Math.max(saved, 0.1);
-        if (score < worstScore) { worstScore = score; worst = at; }
-      });
-      if (worstScore >= rate) break;
-      tour.splice(worst, 1);
+    for (let round = 0; round < 200 && tour.length > 3; round++) {
+      const n = tour.length, rate = lapValue(tour) / lapTime(tour);
+      let worst: [number, number] | null = null, worstScore = Infinity;
+      for (let at = 0; at < n; at++) {
+        const before = tour[(at - 1 + n) % n]!;
+        let value = 0, inside = 0, stops = 0;
+        for (let len = 1; len <= Math.min(40, n - 3); len++) {
+          const k = tour[(at + len - 1) % n]!;
+          value += sites[k]!.value;
+          stops += sites[k]!.chance * s.stopSecs;
+          if (len > 1) inside += sym(tour[(at + len - 2) % n]!, k);
+          const after = tour[(at + len) % n]!;
+          const saved = sym(before, tour[at]!) + inside + sym(k, after) - sym(before, after) + stops;
+          const score = value / Math.max(saved, 0.1);
+          if (score < worstScore) { worstScore = score; worst = [at, len]; }
+        }
+      }
+      if (!worst || worstScore >= rate) break;
+      const [at, len] = worst;
+      tour = tour.filter((_, i) => (i - at + n) % n >= len);
       if (round % 5 === 4) tour = twoOpt(tour, sym);
     }
     return twoOpt(tour, sym);
@@ -221,6 +233,72 @@ function twoOpt(tour: number[], d: (a: number, b: number) => number): number[] {
   }
   return t;
 }
+
+/** Move short runs of 1-3 spots to wherever in the loop they fit best (or-opt), until nothing improves. */
+function orOpt(tour: number[], d: (a: number, b: number) => number): number[] {
+  const t = [...tour], n = t.length;
+  for (let improved = true, passes = 0; improved && passes < 50; passes++) {
+    improved = false;
+    for (let len = 1; len <= 3 && n > len + 2; len++)
+      for (let i = 0; i < n; i++) {
+        const prev = t[(i - 1 + n) % n]!, first = t[i]!, last = t[(i + len - 1) % n]!, next = t[(i + len) % n]!;
+        const gain = d(prev, first) + d(last, next) - d(prev, next);
+        let best = 0, bestJ = -1, flip = false;
+        for (let j = 0; j < n; j++) {
+          // the gap between t[j] and t[j+1], outside the run
+          const off = (j - i + n) % n;
+          if (off < len || off === n - 1) continue;
+          const a = t[j]!, b = t[(j + 1) % n]!;
+          const add = d(a, first) + d(last, b) - d(a, b), addFlip = d(a, last) + d(first, b) - d(a, b);
+          if (gain - add > best + 1e-6) { best = gain - add; bestJ = j; flip = false; }
+          if (gain - addFlip > best + 1e-6) { best = gain - addFlip; bestJ = j; flip = true; }
+        }
+        if (bestJ < 0) continue;
+        const run: number[] = [];
+        for (let k = 0; k < len; k++) run.push(t[(i + k) % n]!);
+        if (flip) run.reverse();
+        const after = t[bestJ]!;
+        const rest = t.filter((_, k) => (k - i + n) % n >= len);
+        rest.splice(rest.indexOf(after) + 1, 0, ...run);
+        t.splice(0, n, ...rest);
+        improved = true;
+      }
+  }
+  return t;
+}
+
+/** 2-opt and or-opt in turn until neither finds anything. */
+function improve(tour: number[], d: (a: number, b: number) => number): number[] {
+  let t = tour, len = loopLength(t, d);
+  for (let i = 0; i < 20; i++) {
+    t = orOpt(twoOpt(t, d), d);
+    const l = loopLength(t, d);
+    if (l >= len - 1e-6) break;
+    len = l;
+  }
+  return t;
+}
+
+/** Shake and retry: cut the loop in four places and rejoin it the other way (double bridge), tidy it, and keep it if
+ *  it's shorter; repeat for a time budget. Seeded, so the same data gives the same loop. */
+function polish(tour: number[], d: (a: number, b: number) => number, ms: number): number[] {
+  const n = tour.length;
+  if (n < 8) return tour;
+  let best = tour, bestLen = loopLength(tour, d), seed = n * 7919 + 1;
+  const rand = (m: number): number => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % m; };
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const cuts = [rand(n), rand(n), rand(n)].sort((a, b) => a - b);
+    const [p, q, r] = cuts as [number, number, number];
+    if (p + 1 >= q || q + 1 >= r) continue;
+    const t = [...best.slice(0, p + 1), ...best.slice(q + 1, r + 1), ...best.slice(p + 1, q + 1), ...best.slice(r + 1)];
+    const tidy = improve(t, d), len = loopLength(tidy, d);
+    if (len < bestLen - 1e-6) { best = tidy; bestLen = len; }
+  }
+  return best;
+}
+
+const loopLength = (t: number[], d: (a: number, b: number) => number): number => t.reduce((s, k, i) => s + d(k, t[(i + 1) % t.length]!), 0);
 
 function push(h: [number, number][], v: [number, number]): void {
   h.push(v);
