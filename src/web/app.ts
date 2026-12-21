@@ -1112,7 +1112,7 @@ async function openRoute(zone: string): Promise<void> {
   const lapMin = sum[0] / 60;
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
-    <div class="d-head"><div><div class="d-name">${esc(map[1])}</div><div class="d-sub">Loop of ${fmtInt(sum[2])} herb spots · herbalism ${set.skill} · ${houseLabel()}</div></div></div>
+    <div class="d-head"><div><div class="d-name">${esc(map[1])}</div><div class="d-sub">Herbalism ${set.skill} · ${houseLabel()}</div></div></div>
     <div class="d-prices">
       <div class="d-price"><span>${money(perHour)}</span><span class="d-chg flat">gold per hour</span><span></span></div>
       <div class="d-price"><span>${fmtInt(sum[3])}</span><span class="d-chg flat">herbs per loop on average</span><span></span></div>
