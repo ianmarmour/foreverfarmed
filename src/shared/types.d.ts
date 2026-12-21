@@ -148,6 +148,11 @@ export interface NodesFile {
 export interface PathsFile {
   /** the fall settings: the share of health a cliff drop may cost */
   falls: number[];
-  /** per fall setting: site (its index in nodes.json's zone sites) -> its nearest sites by travel [site, yards ridden, yards swum] */
-  legs: Record<string, [number, number, number][]>[];
+  /** per fall setting: site (its index in nodes.json's zone sites) -> its nearest sites by travel
+   *  [site, yards ridden, yards swum, the leg's shape (an index into the zone's shapes file)] */
+  legs: Record<string, [number, number, number, number][]>[];
 }
+
+/** The lines of one zone's legs (public/data/paths/<zone>.shapes.json, loaded only to draw a route): the line ridden
+ *  from one site to the next, as x, y pairs in hundredths of a percent of the zone map. */
+export type ShapesFile = number[][];

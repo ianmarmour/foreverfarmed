@@ -6,13 +6,13 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { NodesFile, PathsFile } from '../shared/types.d.ts';
+import type { NodesFile, PathsFile, ShapesFile } from '../shared/types.d.ts';
 import { classify, safeFall, standAt, traveller } from './lib/paths.ts';
 import { TILE, readAdt, readWdt, zoneGrid, type TerrainChunk } from './lib/terrain.ts';
 import { OUT, STATE, fetchRetry, logger, readJson, writeJson } from './lib/util.ts';
 
 const WAGO = 'https://wago.tools';
-const VERSION = 2; // bump when the path rules change, to work every zone out again
+const VERSION = 3; // bump when the path rules change, to work every zone out again
 const FALLS = [0, 0.5, 0.9]; // share of health a drop may cost: none (14.6 yd), half (42 yd), 90% (64 yd)
 const RADIUS = 600; // yards of riding searched around each site
 const NEAREST = 16; // neighbours kept per site
@@ -55,7 +55,7 @@ let worked = 0;
 for (const [zone, z] of Object.entries(nodes.zones)) {
   const herb = z.sites.map((s, i) => [s, i] as const).filter(([s]) => s[2].some((id) => nodes.types[id]?.[1] === 'h'));
   const out = path.join(outDir, `${zone}.json`);
-  if (!herb.length || !(z.map in WDT)) { fs.rmSync(out, { force: true }); delete zonesDone[zone]; continue; }
+  if (!herb.length || !(z.map in WDT)) { fs.rmSync(out, { force: true }); fs.rmSync(path.join(outDir, `${zone}.shapes.json`), { force: true }); delete zonesDone[zone]; continue; }
   if (!tilesOf.has(z.map)) tilesOf.set(z.map, readWdt(await file(WDT[z.map]!, `wdt-${z.map}.bin`)));
   const [minX, minY, maxX, maxY] = z.box;
   const tiles = tilesOf.get(z.map)!.filter(([col, row]) => {
@@ -63,7 +63,7 @@ for (const [zone, z] of Object.entries(nodes.zones)) {
     return xMax > minX && xMax - TILE < maxX && yMax > minY && yMax - TILE < maxY;
   });
   const key = crypto.createHash('sha1').update(JSON.stringify([VERSION, build, tiles, z.box, herb.map(([s]) => s)])).digest('hex').slice(0, 16);
-  if (zonesDone[zone] === key && fs.existsSync(out)) continue;
+  if (zonesDone[zone] === key && fs.existsSync(out) && fs.existsSync(path.join(outDir, `${zone}.shapes.json`))) continue;
 
   const t0 = Date.now();
   const chunks: TerrainChunk[] = [];
@@ -77,22 +77,58 @@ for (const [zone, z] of Object.entries(nodes.zones)) {
   const targets = new Set(siteAt.keys());
   const go = traveller(g, kind);
   const legs: PathsFile['legs'] = FALLS.map(() => ({}));
+  const shapes: number[][] = [], shapeId = new Map<string, number>();
+  // A square's centre in hundredths of a percent of the zone map.
+  const at = (i: number): [number, number] => { const r = (i / g.cols) | 0, k = i - r * g.cols; return [Math.round(((k + 0.5) / g.cols) * 10000), Math.round(((r + 0.5) / g.rows) * 10000)]; };
   FALLS.forEach((share, f) => {
     stand.forEach((s, i) => {
       if (s === null) return;
-      const found = [...go(s, targets, RADIUS, safeFall(share)).legs]
-        .flatMap(([t, l]) => (siteAt.get(t) ?? []).map((j): [number, number, number] => [j, Math.round(l.ground), Math.round(l.swim)]))
-        .concat((siteAt.get(s) ?? []).filter((j) => j !== herb[i]![1]).map((j): [number, number, number] => [j, 0, 0])) // sharing the square
+      const { legs: found, prev } = go(s, targets, RADIUS, safeFall(share));
+      // The line to each target, cut down to its corners (within a square of the real path), shared when identical.
+      const shapeTo = (t: number): number => {
+        const pts: [number, number][] = [];
+        for (let c = t; c !== -1; c = prev[c]!) { pts.push(at(c)); if (c === s) break; }
+        const flat = simplify(pts.reverse(), 4).flat();
+        const key = flat.join(',');
+        let id = shapeId.get(key);
+        if (id === undefined) { id = shapes.length; shapes.push(flat); shapeId.set(key, id); }
+        return id;
+      };
+      const list = [...found]
+        .flatMap(([t, l]) => (siteAt.get(t) ?? []).map((j) => [j, Math.round(l.ground), Math.round(l.swim), t] as const))
+        .concat((siteAt.get(s) ?? []).filter((j) => j !== herb[i]![1]).map((j) => [j, 0, 0, s] as const)) // sharing the square
         .sort((a, b) => a[1] + a[2] * 2.4 - (b[1] + b[2] * 2.4)) // swimming is about 2.4 times slower than a mount
         .slice(0, NEAREST);
-      legs[f]![herb[i]![1]] = found;
+      legs[f]![herb[i]![1]] = list.map(([j, gy, sy, t]): [number, number, number, number] => [j, gy, sy, shapeTo(t)]);
     });
   });
   const data: PathsFile = { falls: FALLS, legs };
   writeJson(out, data);
+  writeJson(path.join(outDir, `${zone}.shapes.json`), shapes satisfies ShapesFile);
   zonesDone[zone] = key;
   worked++;
   log(`zone ${zone}: ${herb.length} herb sites, ${tiles.length} tiles, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
 writeJson(path.join(dir, 'done.json'), { build, zones: zonesDone });
+
+/** Douglas-Peucker: keep only the points the line bends at, within tol (same units as the points). */
+function simplify(pts: [number, number][], tol: number): [number, number][] {
+  if (pts.length < 3) return pts;
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack: [number, number][] = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop()!;
+    const [ax, ay] = pts[a]!, [bx, by] = pts[b]!;
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    let far = -1, farD = tol;
+    for (let i = a + 1; i < b; i++) {
+      const [px, py] = pts[i]!;
+      const d = Math.abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / len;
+      if (d > farD) { farD = d; far = i; }
+    }
+    if (far > 0) { keep[far] = 1; stack.push([a, far], [far, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
 log(`${worked} zones worked out, ${Object.keys(zonesDone).length} up to date`);

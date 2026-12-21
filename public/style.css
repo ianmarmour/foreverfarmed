@@ -77,9 +77,35 @@ html.beta .modes { display: flex !important; }
 .modes button { display: flex; align-items: center; background: none; border: 0; border-bottom: 2px solid transparent; padding: 0 12px; color: var(--mute); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .modes button:hover { color: var(--ink2); }
 .modes button[aria-pressed='true'] { color: var(--ink); border-bottom-color: var(--gold); }
-.soon { padding: 40px 0 60px; text-align: center; color: var(--mute); }
-.soon h2 { margin: 0 0 8px; color: var(--ink); font-size: 18px; }
-.soon p { margin: 0 auto; max-width: 520px; }
+/* Herbing tab (beta) */
+.herb-head { align-items: center; }
+.hsets { display: flex; gap: 10px; flex-wrap: wrap; }
+.hset { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.hset input, .hset select { height: var(--field); box-sizing: border-box; background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: var(--r); padding: 0 10px; font: inherit; font-size: 13px; font-weight: 400; }
+.hset input { width: 72px; }
+.hnote { margin: 0; color: var(--mute); font-size: 12.5px; }
+#hgrid tbody tr { cursor: pointer; }
+#hgrid tbody tr.sel td { background: #f2b33d14; }
+.rmap { position: relative; margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; line-height: 0; aspect-ratio: 1002 / 668; background: var(--bg2); }
+.rmap img { width: 100%; height: 100%; display: block; }
+.rmap > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rshade, .rline { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.rshade { stroke: #0009; stroke-width: 5; }
+.rline { stroke: #f2c14e; stroke-width: 2.2; }
+.rmap i { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; }
+.rmap i.on { background: #f2c14e; border: 1px solid #1a1306; }
+.rmap i.off { background: #9aa3ad; opacity: .6; width: 4px; height: 4px; margin: -2px 0 0 -2px; }
+.rider { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; line-height: 0; filter: drop-shadow(0 0 3px #000); transition: none; }
+.rider svg { width: 100%; height: 100%; }
+.rider path { fill: #3ddc84; stroke: #04210f; stroke-width: 1.5; }
+.rplay { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; }
+.rbtn { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 1px solid var(--line2); background: var(--panel2); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.rbtn:hover { border-color: var(--mute); }
+.rbtn svg { width: 14px; height: 14px; fill: currentColor; }
+#rscrub { flex: 1; accent-color: #f2c14e; }
+.rtime { font-size: 12.5px; color: var(--mute); font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; }
+#rspeed { height: 30px; background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: var(--r); font: inherit; font-size: 12.5px; }
+.lh.herbs, .lr.herbs { grid-template-columns: minmax(0, 1fr) 80px 96px; }
 .board-head { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
 .filters { position: relative; flex: 1; min-width: 280px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -303,7 +329,8 @@ html.locked { overflow: hidden; }
   .d-stats { grid-template-columns: repeat(2, 1fr); grid-template-rows: none; grid-auto-flow: row; }
   .drawer { padding: 18px 14px 32px; }
   .lh, .lr { grid-template-columns: minmax(0, 1fr) 90px 76px; gap: 8px; }
-  .lh:not(.src) span:nth-child(3), .lr:not(.src) > span:nth-child(3) { display: none; }
+  .lh:not(.src):not(.herbs) span:nth-child(3), .lr:not(.src):not(.herbs) > span:nth-child(3) { display: none; }
+  .lh.herbs, .lr.herbs { grid-template-columns: minmax(0, 1fr) 64px 90px; }
   .lr .li b { white-space: normal; overflow: visible; flex: 1 1 0; min-width: 0; } /* long names wrap beside the icon */
   .lr .li { flex-wrap: wrap; }
   .tools { margin-left: 0; }

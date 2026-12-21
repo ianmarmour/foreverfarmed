@@ -34,9 +34,21 @@
   <div class="status" id="status"><span class="pulse"></span><span>Loading the market…</span></div>
 
   <main>
-    <section class="board soon" id="herbs" hidden>
-      <h2>Herb routes</h2>
-      <p>The best herbing loops in each zone, ranked by gold per hour on your auction house. Coming soon.</p>
+    <section class="board" id="herbs" hidden>
+      <div class="board-head herb-head">
+        <div class="hsets">
+          <label class="hset">Herbalism <input id="hskill" type="number" min="1" max="300" step="5" value="300" inputmode="numeric"></label>
+          <label class="hset">Travel <select id="hspeed"><option value="7">Walking</option><option value="9.8">Travel Form (+40%)</option><option value="11.2" selected>Mount (+60%)</option><option value="14">Epic Mount (+100%)</option></select></label>
+          <label class="hset">Max Fall Damage <select id="hfall"><option value="0">None</option><option value="1" selected>Half Health</option><option value="2">90% of Health</option></select></label>
+        </div>
+        <p class="hnote" id="hstatus"></p>
+      </div>
+      <div class="table-wrap">
+        <table class="grid" id="hgrid">
+          <thead><tr><th class="col-rk nosort">#</th><th class="l nosort">Route</th><th class="nosort">Gold / Hour</th><th class="nosort">Lap</th><th class="col-ah nosort">Herbs / Hour</th><th class="col-pool nosort">Skill</th><th class="l col-drops nosort">Top Herbs</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
     </section>
     <section class="board" id="board">
       <div class="board-head">

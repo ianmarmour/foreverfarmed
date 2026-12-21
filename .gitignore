@@ -2,6 +2,7 @@
 state/
 public/data/
 public/app.js
+public/routes.js
 .branches/
 node_modules/
 .env

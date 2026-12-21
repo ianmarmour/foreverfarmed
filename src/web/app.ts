@@ -2,8 +2,9 @@
 // data/h/<region>-<house>.json (one auction house, refreshed hourly). Compiled to public/app.js by `npm run web`.
 // Views live in the URL hash as plain names: #us-110, #us-110-items, #us-110-mob-1837, #us-110-item-2589.
 import type {
-  Category, HouseFile, Icons, ItemRow, Items, Kind, Maps, Meta, MobRow, MobSource, Names, PoolChunk, PoolEntry, Source, SourceKind, Version,
+  Category, HouseFile, Icons, ItemRow, Items, Kind, Maps, Meta, MobRow, MobSource, Names, NodesFile, PathsFile, PoolChunk, PoolEntry, ShapesFile, Source, SourceKind, Version,
 } from '../shared/types.d.ts';
+import { bestRoute, type Route, type RouteSettings } from './routes.js';
 
 /* ---------- helpers ---------- */
 function $<T extends HTMLElement = HTMLElement>(s: string): T {
@@ -482,6 +483,7 @@ async function loadHouse(key: string): Promise<void> {
   save();
   renderAll();
   if (S.cut > 0 && !S.allPools) void loadAllPools().then(() => { buildMobRows(); renderAll(); }, () => undefined);
+  if (BETA && !$('#herbs').hidden) void renderHerbs(); // a new house's prices: rank the herb loops again
 }
 
 async function loadLang(lang: Lang): Promise<void> {
@@ -937,6 +939,180 @@ function toggle(set: Set<string>, id: string): void {
   else set.add(id);
 }
 
+/* ---------- herb routes (beta) ---------- */
+// The Herbing tab: every zone's best herbing loop for the settings, ranked by gold per hour at this house; a route's
+// panel draws the loop on the zone's map with a rider that plays it through.
+const H = {
+  nodes: null as Promise<NodesFile> | null,
+  paths: new Map<string, Promise<PathsFile | null>>(),
+  shapes: new Map<string, Promise<ShapesFile>>(),
+  rows: [] as { zone: string; name: string; r: Route }[],
+  run: 0,
+  open: '',
+  play: { t: 0, total: 0, on: false, last: 0, frames: [] as [number, number, number, number, number, number][] },
+};
+const HERB_STORE = 'ff:herbs';
+/** What one unit of an item earns at this house: what units really sold for after the AH cut, or the vendor price
+ *  when that pays more (the loot tables' rule, per unit). */
+function unitValue(id: number): number {
+  const sell = S.items[id]?.[4] ?? 0;
+  const r = S.byId.get(id);
+  if (!r?.price || r.sold < 5 || S.items[id]?.[5] === 'v') return sell;
+  return Math.max(sell, Math.min(r.price, r.gold / r.sold) * AH_CUT);
+}
+function herbSettings(): RouteSettings {
+  const skill = Math.min(300, Math.max(1, Math.round(+$<HTMLInputElement>('#hskill').value || 300)));
+  const speed = +$<HTMLSelectElement>('#hspeed').value || 11.2;
+  // Each stop: 2 s to gather, then 3 s to summon a mount again, or a global cooldown back into travel form.
+  const stop = 2 + (speed >= 11 ? 3 : speed > 7 ? 1.5 : 0);
+  return { skill, speed, fall: +$<HTMLSelectElement>('#hfall').value || 0, stopSecs: stop };
+}
+const zonePaths = (zone: string): Promise<PathsFile | null> => {
+  let p = H.paths.get(zone);
+  if (!p) H.paths.set(zone, (p = get<PathsFile>(`data/paths/${zone}.json`).catch(() => null)));
+  return p;
+};
+/** Work out every zone's loop, a zone at a time so the board fills in as it goes; a newer run stops an older one. */
+async function renderHerbs(): Promise<void> {
+  if (!S.data) return;
+  const run = ++H.run;
+  const set = herbSettings();
+  try { localStorage.setItem(HERB_STORE, JSON.stringify(set)); } catch { /* not remembered */ }
+  const [nodes, maps] = await Promise.all([(H.nodes ??= get<NodesFile>('data/nodes.json')), (S.maps ??= get<Maps>('data/maps.json').catch((): Maps => ({})))]);
+  const zones = Object.keys(nodes.zones).filter((z) => maps[z]);
+  H.rows = [];
+  for (const [i, zone] of zones.entries()) {
+    if (run !== H.run) return;
+    $('#hstatus').textContent = `Working out the best loop in each zone… ${i + 1} of ${zones.length}`;
+    const paths = await zonePaths(zone);
+    if (run !== H.run) return;
+    const r = paths ? bestRoute({ zone: nodes.zones[zone]!, types: nodes.types, paths, valueOf: unitValue }, set) : null;
+    if (r && r.perHour > 0) H.rows.push({ zone, name: maps[zone]![1], r });
+    renderHerbTable(nodes);
+    await new Promise((ok) => setTimeout(ok, 0));
+  }
+  $('#hstatus').textContent = `${H.rows.length} zones · loops for herbalism ${set.skill}, ranked by gold per hour on the ${houseLabel()} auction house`;
+}
+function renderHerbTable(nodes: NodesFile): void {
+  const rows = [...H.rows].sort((a, b) => b.r.perHour - a.r.perHour);
+  $('#hgrid tbody').innerHTML = rows.map(({ zone, name, r }, i) => {
+    const skill = Math.max(...r.order.flatMap((s) => (nodes.zones[zone]?.sites[s]?.[2] ?? []).map((id) => (nodes.types[id]?.[1] === 'h' ? nodes.types[id]![2] : 0))));
+    return `<tr data-route="${zone}"${zone === H.open ? ' class="sel"' : ''}>
+      <td class="rk col-rk">${i + 1}</td>
+      <td class="item mob"><b>${esc(name)}</b><small>${fmtInt(r.order.length)} herb spots</small></td>
+      <td class="gold big">${money(r.perHour, true)}</td>
+      <td>${Math.round(r.lapSecs / 60)} min</td>
+      <td class="col-ah">${fmtInt((r.nodesPerLap * 3600) / r.lapSecs)}</td>
+      <td class="col-pool">${skill}</td>
+      <td class="col-drops l"><div class="chips-ic">${r.items.slice(0, 3).map(([id]) => `<span class="ic-q q-${itemRef(id).q}" title="${esc(itemName(id))}">${icon(id, 28)}</span>`).join('')}</div></td></tr>`;
+  }).join('');
+}
+/** A route's panel: the loop on the zone's map with a rider, and what it earns. */
+async function openRoute(zone: string): Promise<void> {
+  S.mob = 0; S.item = 0; S.back = null;
+  H.open = zone;
+  H.play.on = false;
+  const [nodes, maps, paths] = await Promise.all([H.nodes!, S.maps!, zonePaths(zone)]);
+  let shapes = H.shapes.get(zone);
+  if (!shapes) H.shapes.set(zone, (shapes = get<ShapesFile>(`data/paths/${zone}.shapes.json`).catch((): ShapesFile => [])));
+  const lines = await shapes;
+  if (H.open !== zone || !paths) return;
+  const set = herbSettings();
+  const r = bestRoute({ zone: nodes.zones[zone]!, types: nodes.types, paths, shapes: lines, valueOf: unitValue, polishMs: 300 }, set);
+  const map = maps[zone];
+  if (!r || !map) return;
+  const sites = nodes.zones[zone]!.sites;
+  const on = new Set(r.order);
+  const dot = (i: number, cls: string): string => { const s = sites[i]!; return `<i class="${cls}" style="left:${s[0]}%;top:${s[1]}%"></i>`; };
+  const spots = sites.map((s, i) => (s[2].some((id) => nodes.types[id]?.[1] === 'h') ? dot(i, on.has(i) ? 'on' : 'off') : '')).join('');
+  const line = r.legs.flatMap((l) => l.line).join(' ').replace(/(\d+) (\d+)/g, '$1,$2');
+  const lapMin = r.lapSecs / 60;
+  $('#drawer').innerHTML = `
+    <button class="close" id="close" aria-label="Close">✕</button>
+    <div class="d-head"><div><div class="d-name">${esc(map[1])}</div><div class="d-sub">Loop of ${fmtInt(r.order.length)} herb spots · herbalism ${set.skill} · ${houseLabel()}</div></div></div>
+    <div class="d-prices">
+      <div class="d-price"><span>${money(r.perHour)}</span><span class="d-chg flat">gold per hour</span><span></span></div>
+      <div class="d-price"><span>${lapMin < 10 ? lapMin.toFixed(1) : Math.round(lapMin)} min</span><span class="d-chg flat">a lap · ${fmtInt(r.nodesPerLap)} herbs</span><span></span></div>
+    </div>
+    <h3 class="d-h">Route</h3>
+    <div class="rmap" id="rmap"><img src="data/maps/${map[0]}.webp" alt="Map of ${esc(map[1])}">
+      <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" aria-hidden="true"><polyline class="rshade" points="${line}"/><polyline class="rline" points="${line}"/></svg>
+      ${spots}<span class="rider" id="rider"><svg viewBox="-10 -10 20 20"><path d="M9,0 L-6,7 L-3,0 L-6,-7 Z"/></svg></span></div>
+    <div class="rplay">
+      <button class="rbtn" id="rplay" aria-label="Play">${PLAY}</button>
+      <input id="rscrub" type="range" min="0" max="1000" value="0" aria-label="Where on the lap">
+      <span class="rtime" id="rtime"></span>
+      <select id="rspeed" aria-label="Playback speed"><option value="30">×30</option><option value="60" selected>×60</option><option value="120">×120</option></select>
+    </div>
+    <h3 class="d-h">Herbs</h3>
+    <div class="loot"><div class="lh herbs"><span>Herb</span><span>Per Hour</span><span>Gold / Hour</span></div>
+      ${r.items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
+    <p class="d-note">${Math.round(r.rideSecs / 60)} min riding and ${Math.round((r.lapSecs - r.rideSecs) / 60)} min gathering a lap (${set.stopSecs} s a herb). Grey dots: herb spots this loop skips as not worth the ride.</p>`;
+  // The timeline: at each stop the rider waits its gathering time, then rides the line to the next stop.
+  const frames: typeof H.play.frames = [];
+  let t = 0;
+  for (const l of r.legs) {
+    const pts = l.line;
+    if (pts.length < 2) continue;
+    frames.push([t, t + l.stop, pts[0]!, pts[1]!, pts[0]!, pts[1]!]);
+    t += l.stop;
+    let len = 0;
+    for (let i = 2; i + 1 < pts.length; i += 2) len += Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!);
+    for (let i = 2; i + 1 < pts.length; i += 2) {
+      const seg = Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!), dt = len ? (seg / len) * l.secs : 0;
+      frames.push([t, t + dt, pts[i - 2]!, pts[i - 1]!, pts[i]!, pts[i + 1]!]);
+      t += dt;
+    }
+  }
+  H.play = { t: 0, total: t, on: false, last: 0, frames };
+  placeRider();
+  renderHerbTable(nodes);
+  showDrawer();
+  $('#drawer').scrollTop = 0;
+}
+const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>';
+const clock = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+/** Put the rider where it is at the timeline's time, facing the way it rides. */
+function placeRider(): void {
+  const p = H.play, rider = document.getElementById('rider'), map = document.getElementById('rmap');
+  if (!rider || !map || !p.frames.length) return;
+  let lo = 0, hi = p.frames.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (p.frames[m]![1] < p.t) lo = m + 1; else hi = m; }
+  const [t0, t1, x0, y0, x1, y1] = p.frames[lo]!;
+  const f = t1 > t0 ? Math.min(1, Math.max(0, (p.t - t0) / (t1 - t0))) : 0;
+  const x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f;
+  // Facing: the next leg with any length (a stop has none).
+  let k = lo;
+  while (k < p.frames.length - 1 && p.frames[k]![2] === p.frames[k]![4] && p.frames[k]![3] === p.frames[k]![5]) k++;
+  const fr = p.frames[k]!;
+  const angle = Math.atan2(((fr[5] - fr[3]) * map.clientHeight), ((fr[4] - fr[2]) * map.clientWidth)) * 180 / Math.PI;
+  rider.style.left = `${x / 100}%`;
+  rider.style.top = `${y / 100}%`;
+  rider.style.transform = `rotate(${angle.toFixed(0)}deg)`;
+  const scrub = document.getElementById('rscrub') as HTMLInputElement | null;
+  if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round((p.t / p.total) * 1000));
+  const time = document.getElementById('rtime');
+  if (time) time.textContent = `${clock(p.t)} / ${clock(p.total)}`;
+}
+function tick(now: number): void {
+  const p = H.play;
+  if (!p.on || !document.getElementById('rider')) { p.on = false; return; }
+  const speed = +((document.getElementById('rspeed') as HTMLSelectElement | null)?.value ?? 60);
+  if (p.last) p.t = (p.t + ((now - p.last) / 1000) * speed) % p.total;
+  p.last = now;
+  placeRider();
+  requestAnimationFrame(tick);
+}
+function setPlaying(on: boolean): void {
+  const p = H.play;
+  p.on = on && p.total > 0;
+  p.last = 0;
+  const b = document.getElementById('rplay');
+  if (b) { b.innerHTML = p.on ? PAUSE : PLAY; b.setAttribute('aria-label', p.on ? 'Pause' : 'Play'); }
+  if (p.on) requestAnimationFrame(tick);
+}
+
 /* ---------- events ---------- */
 /** Beta mode (?beta=1, remembered per browser): early features such as the Grinding / Herbing tabs show. */
 const BETA = document.documentElement.classList.contains('beta');
@@ -946,12 +1122,16 @@ function setMode(mode: string): void {
   $('#herbs').hidden = !herb;
   for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === (herb ? 'herb' : 'grind')));
   try { localStorage.setItem('ff:mode', herb ? 'herb' : 'grind'); } catch { /* not remembered */ }
+  if (herb && !H.rows.length) void renderHerbs();
 }
 
 document.addEventListener('click', (e) => {
   const target = e.target as Element | null;
   const mode = target?.closest<HTMLElement>('[data-mode]');
   if (mode) { setMode(mode.dataset.mode ?? 'grind'); return; }
+  const route = target?.closest<HTMLElement>('[data-route]');
+  if (route) { void openRoute(route.dataset.route!); return; }
+  if (target?.closest('#rplay')) { setPlaying(!H.play.on); return; }
   const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootby],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
   // The Settings popover: its button toggles it; a click anywhere else closes it.
   const pop = $('#settings');
@@ -963,7 +1143,7 @@ document.addEventListener('click', (e) => {
   }
   if (!t) return;
   const d = t.dataset;
-  if (t.id === 'close' || t.id === 'scrim') return closeItem();
+  if (t.id === 'close' || t.id === 'scrim') { H.open = ''; H.play.on = false; return closeItem(); }
   if (t.id === 'back' && S.back) {
     const { mob, scroll } = S.back;
     S.back = null;
@@ -997,6 +1177,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('change', (e) => {
   const t = e.target as HTMLSelectElement;
+  if (t.id === 'hspeed' || t.id === 'hfall' || t.id === 'hskill') { void renderHerbs(); if (H.open) void openRoute(H.open); return; }
   if (t.id === 'ruleset') switchHouse({ ruleset: t.value });
   if (t.id === 'hops' && LAYER_HOPS.includes(+t.value)) {
     S.hops = +t.value;
@@ -1030,6 +1211,7 @@ function setCut(c: number): void {
 }
 document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
+  if (t.id === 'rscrub') { H.play.t = (+t.value / 1000) * H.play.total; placeRider(); return; }
   if (t.id === 'loot-q') {
     clearTimeout(lootTyping);
     lootTyping = setTimeout(() => { S.loot.q = t.value.trim(); void refreshLoot(); }, 120);
@@ -1087,7 +1269,15 @@ window.addEventListener('hashchange', () => {
 
 /* ---------- boot ---------- */
 void (async function boot() {
-  if (BETA) { try { setMode(localStorage.getItem('ff:mode') ?? 'grind'); } catch { /* default tab */ } }
+  if (BETA) {
+    try {
+      const h = JSON.parse(localStorage.getItem(HERB_STORE) ?? '{}') as Partial<RouteSettings>;
+      if (h.skill) $<HTMLInputElement>('#hskill').value = String(h.skill);
+      if (h.speed) $<HTMLSelectElement>('#hspeed').value = String(h.speed);
+      if (h.fall !== undefined) $<HTMLSelectElement>('#hfall').value = String(h.fall);
+    } catch { /* defaults */ }
+    try { setMode(localStorage.getItem('ff:mode') ?? 'grind'); } catch { /* default tab */ }
+  }
   if (new URLSearchParams(location.search).has('beta')) history.replaceState(null, '', location.pathname + location.hash);
   // The real table header straight away, above the skeleton rows the page starts with.
   $('#grid thead').innerHTML = head(MOB_COLS, ...MOB_SORT);

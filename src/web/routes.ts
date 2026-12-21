@@ -23,6 +23,10 @@ export interface RouteInput {
   zone: NodesFile['zones'][string];
   types: NodesFile['types'];
   paths: PathsFile;
+  /** the zone's leg lines, to draw the route (without them the route's lines are empty) */
+  shapes?: number[][];
+  /** seconds to spend polishing the winning loop (0 for a quick answer, as when ranking every zone) */
+  polishMs?: number;
   /** what one unit of an item earns, in copper (0: nothing) */
   valueOf: (item: number) => number;
 }
@@ -37,6 +41,10 @@ export interface Route {
   perHour: number;
   /** per herb item: [item, units an hour, copper an hour] */
   items: [number, number, number][];
+  /** the loop to draw and animate, stop by stop in riding order: the site, the seconds spent there on average
+   *  (gathering and remounting when a herb is up), then the line ridden to the next stop (x, y pairs in hundredths of a
+   *  percent of the zone map) and the seconds that ride takes */
+  legs: { site: number; stop: number; line: number[]; secs: number }[];
 }
 
 const SWIM = 4.72; // yards a second
@@ -73,7 +81,11 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   // Travel time between every pair of these sites: shortest paths over the legs (a leg may pass other herb spots).
   const time = (g: number, w: number): number => g / s.speed + w / SWIM;
   const adj = new Map<number, [number, number][]>();
-  for (const [from, list] of Object.entries(legs)) adj.set(+from, list.map(([to, g, w]) => [to, time(g, w)]));
+  const shapeOf = new Map<string, number>();
+  for (const [from, list] of Object.entries(legs)) {
+    adj.set(+from, list.map(([to, g, w]) => [to, time(g, w)]));
+    for (const [to, , , shape] of list) shapeOf.set(`${from}>${to}`, shape);
+  }
   const idx = new Map(sites.map((x, k) => [x.i, k]));
   const n = sites.length;
   const T = sites.map((x) => fromOne(x.i, adj, idx, n));
@@ -108,7 +120,7 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
     if (rate > bestRate) { bestRate = rate; tour = t; }
   }
   // Polish the winner: local moves until none helps, then shake it up and retry a while, keeping any shorter loop.
-  tour = polish(improve(tour, sym), sym, 250);
+  tour = input.polishMs ? polish(improve(tour, sym), sym, input.polishMs) : improve(tour, sym);
 
   // Ride it whichever way round is quicker (drops make some legs one way).
   const ride = (t: number[]): number => t.reduce((sum, k, at) => sum + T[k]![t[(at + 1) % t.length]!]!, 0);
@@ -126,7 +138,19 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
     for (const [item, u] of x.items) items.set(item, (items.get(item) ?? 0) + u * f);
   }
   const laps = 3600 / lapSecs;
+  // The line of each ride: the legs from one stop to the next (a ride may pass other herb spots on the way).
+  const drawn = tour.map((k, at) => {
+    const a = sites[k]!.i, b = sites[tour[(at + 1) % tour.length]!]!.i;
+    const line: number[] = [];
+    const hops = chain(a, b, adj);
+    hops.forEach(([x, y]) => {
+      const pts = input.shapes?.[shapeOf.get(`${x}>${y}`) ?? -1] ?? [];
+      line.push(...(line.length ? pts.slice(2) : pts)); // the joins are shared
+    });
+    return { site: a, stop: sites[k]!.chance * s.stopSecs, line, secs: T[k]![tour[(at + 1) % tour.length]!]! };
+  });
   return {
+    legs: drawn,
     order: tour.map((k) => sites[k]!.i),
     lapSecs, rideSecs, nodesPerLap: nodes,
     perHour: lapValue(tour) * laps,
@@ -189,6 +213,24 @@ function fromOne(start: number, adj: Map<number, [number, number][]>, idx: Map<n
     }
   }
   return out;
+}
+
+/** The hops of the quickest way from site a to site b over the legs: [from, to] pairs. */
+function chain(a: number, b: number, adj: Map<number, [number, number][]>): [number, number][] {
+  const best = new Map<number, number>([[a, 0]]), prev = new Map<number, number>();
+  const heap: [number, number][] = [[0, a]];
+  while (heap.length) {
+    const [t, v] = pop(heap);
+    if (v === b) break;
+    if (t > (best.get(v) ?? Infinity)) continue;
+    for (const [w, dt] of adj.get(v) ?? []) {
+      const nt = t + dt;
+      if (nt < (best.get(w) ?? Infinity)) { best.set(w, nt); prev.set(w, v); push(heap, [nt, w]); }
+    }
+  }
+  const hops: [number, number][] = [];
+  for (let v = b; v !== a && prev.has(v); v = prev.get(v)!) hops.unshift([prev.get(v)!, v]);
+  return hops;
 }
 
 /** Groups of sites that can all reach each other (strongly connected), from the travel-time table. */
