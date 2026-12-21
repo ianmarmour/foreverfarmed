@@ -957,7 +957,7 @@ const H = {
   /** The route map's view: zoom, and the map point (% across, % down) at its top-left corner; fit: the loop's view. */
   view: { z: 1, x: 0, y: 0 },
   /** The open zone's continent and box, for placing its minimap tiles; the tiles already placed. */
-  mini: { map: 0, box: [0, 0, 0, 0] as [number, number, number, number], placed: new Set<string>() },
+  mini: { map: 0, box: [0, 0, 0, 0] as [number, number, number, number], tiles: new Map<string, HTMLImageElement | null>() },
   fit: { z: 1, x: 0, y: 0 },
 };
 /** Show the route map at a zoom and position (kept inside the map). Dots, line and rider keep their size. */
@@ -966,30 +966,42 @@ const TILE_YD = 1600 / 3;
 /** The game's minimap pictures under the view, blended in as the map zooms past 2.5× (fully at 5×). Tiles load only
  *  once they come into view; a tile missing (open sea) just stays hidden. */
 function placeMinimap(): void {
-  const layer = document.getElementById('rmini');
-  if (!layer) return;
-  const { z, x, y } = H.view, { map, box, placed } = H.mini;
-  layer.style.opacity = String(Math.min(0.92, Math.max(0, (z - 2.5) / 2.5)));
+  const canvas = document.getElementById('rmini') as HTMLCanvasElement | null, frame = document.getElementById('rmap');
+  const ctx = canvas?.getContext('2d');
+  if (!canvas || !frame || !ctx) return;
+  const { z, x, y } = H.view, { map, box, tiles } = H.mini;
+  canvas.style.opacity = String(Math.min(0.92, Math.max(0, (z - 2.5) / 2.5)));
   if (z < 2.5) return;
-  const [minX, minY, maxX, maxY] = box, w = maxY - minY, h = maxX - minX, span = 100 / z;
-  // The world yards the view covers, with a tile of margin.
-  const yHi = maxY - ((x - 5) / 100) * w, yLo = maxY - ((x + span + 5) / 100) * w;
-  const xHi = maxX - ((y - 5) / 100) * h, xLo = maxX - ((y + span + 5) / 100) * h;
+  // The minimap is drawn into one canvas that covers just the view, at screen resolution. Separate tile images
+  // would each be rasterized on their own while zooming, and their seams would flicker.
+  const span = 100 / z, dpr = window.devicePixelRatio || 1;
+  const cw = Math.round(frame.clientWidth * dpr), ch = Math.round(frame.clientHeight * dpr);
+  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+  Object.assign(canvas.style, { left: `${x}%`, top: `${y}%`, width: `${span}%`, height: `${span}%` });
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.imageSmoothingQuality = 'high';
+  const [minX, minY, maxX, maxY] = box, w = maxY - minY, h = maxX - minX;
+  const toX = (pct: number): number => ((pct - x) / span) * cw, toY = (pct: number): number => ((pct - y) / span) * ch;
+  // The world yards the view covers, with a little margin.
+  const yHi = maxY - ((x - 1) / 100) * w, yLo = maxY - ((x + span + 1) / 100) * w;
+  const xHi = maxX - ((y - 1) / 100) * h, xLo = maxX - ((y + span + 1) / 100) * h;
   for (let col = Math.floor(32 - yHi / TILE_YD); col <= Math.floor(32 - yLo / TILE_YD); col++)
     for (let row = Math.floor(32 - xHi / TILE_YD); row <= Math.floor(32 - xLo / TILE_YD); row++) {
       const key = `${col}_${row}`;
-      if (placed.has(key)) continue;
-      placed.add(key);
+      let img = tiles.get(key);
+      if (img === undefined) {
+        const im = new Image();
+        im.src = `data/minimap/${map}/${key}.webp`;
+        im.onload = (): void => { if (H.mini.tiles === tiles) requestAnimationFrame(placeMinimap); };
+        im.onerror = (): void => { tiles.set(key, null); };
+        tiles.set(key, (img = im));
+      }
+      if (!img?.complete || !img.naturalWidth) continue;
       const tx = (32 - row) * TILE_YD, ty = (32 - col) * TILE_YD; // the tile's north-west corner
-      const img = document.createElement('img');
-      img.src = `data/minimap/${map}/${key}.webp`;
-      img.alt = '';
-      img.draggable = false;
-      img.onerror = (): void => img.remove();
-      // Each tile reaches a hair past its edges, so tiles overlap and no seam opens between them at any zoom.
-      const pad = 0.6; // yards
-      Object.assign(img.style, { left: `${((maxY - ty - pad) / w) * 100}%`, top: `${((maxX - tx - pad) / h) * 100}%`, width: `${((TILE_YD + 2 * pad) / w) * 100}%`, height: `${((TILE_YD + 2 * pad) / h) * 100}%` });
-      layer.append(img);
+      // Edges rounded outward to whole pixels: neighbours meet or overlap by a pixel, never leave a gap.
+      const l = Math.floor(toX(((maxY - ty) / w) * 100)), t = Math.floor(toY(((maxX - tx) / h) * 100));
+      const r = Math.ceil(toX(((maxY - ty + TILE_YD) / w) * 100)), b = Math.ceil(toY(((maxX - tx + TILE_YD) / h) * 100));
+      ctx.drawImage(img, l, t, r - l, b - t);
     }
 }
 function setView(v: { z: number; x: number; y: number }): void {
@@ -1074,7 +1086,10 @@ async function openRoute(zone: string): Promise<void> {
   const [nodes, maps, all, ix] = await Promise.all([(H.nodes ??= get<NodesFile>('data/nodes.json')), (S.maps ??= get<Maps>('data/maps.json').catch((): Maps => ({}))), lines, H.index!]);
   // Round the paths' corners (they come from a grid, so they turn in sharp 45° steps): the line, its arrows and the
   // rider all follow the smoothed curve.
-  const legs = all[row.loop]?.map(([site, stop, secs, l]): [number, number, number, number[]] => [site, stop, secs, smooth(l)]);
+  // The paths step from square to square of a 4 yd grid. Detail under 1.5 squares is that staircase, not the way, so
+  // it goes before the corners are rounded. Line units are 0.01% of the map, whose box is in yards.
+  const zb = nodes.zones[zone]!.box, ydPerUnit = Math.max(zb[3] - zb[1], zb[2] - zb[0]) / 10000;
+  const legs = all[row.loop]?.map(([site, stop, secs, l]): [number, number, number, number[]] => [site, stop, secs, smooth(simplify(l, 6.25 / ydPerUnit))]);
   const map = maps[zone];
   const set = herbSettings(ix);
   if (H.open !== zone || !legs || !map || !set) return;
@@ -1111,9 +1126,9 @@ async function openRoute(zone: string): Promise<void> {
       <div class="d-price"><span>${lapMin < 10 ? lapMin.toFixed(1) : Math.round(lapMin)} min</span><span class="d-chg flat">a lap · ${fmtInt(sum[3])} herbs</span><span></span></div>
     </div>
     <h3 class="d-h">Route</h3>
-    <div class="rmap" id="rmap"><div class="rview" id="rview"><img src="data/maps/${map[0]}-hd.webp" onerror="this.onerror=null;this.src='data/maps/${map[0]}.webp'" alt="Map of ${esc(map[1])}" draggable="false"><div class="rmini" id="rmini"></div>
+    <div class="rmap" id="rmap"><div class="rview" id="rview"><img src="data/maps/${map[0]}-hd.webp" onerror="this.onerror=null;this.src='data/maps/${map[0]}.webp'" alt="Map of ${esc(map[1])}" draggable="false"><canvas class="rmini" id="rmini"></canvas>
       <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" aria-hidden="true"><polyline class="rshade" points="${line}"/><polyline class="rline" points="${line}"/><polyline class="rdone" id="rdone" points=""/></svg>
-      ${arrows.join('')}${spots}<span class="rider" id="rider"><svg viewBox="-10 -10 20 20"><path d="M9.5,0 L1.5,-6.3 A6.5,6.5 0 1 0 1.5,6.3 Z"/><circle cx="-1" cy="0" r="2.2"/></svg></span></div>
+      ${arrows.join('')}${spots}<span class="rider" id="rider"><svg viewBox="-10 -10 20 20"><path d="M9,0 L-7,5 L-7,-5 Z"/></svg></span></div>
       <div class="rzoom"><button data-zoom="in" aria-label="Zoom in">+</button><button data-zoom="out" aria-label="Zoom out">−</button><button data-zoom="fit">Fit route</button><button data-zoom="zone">Whole zone</button></div></div>
     <div class="rplay">
       <button class="rbtn" id="rplay" aria-label="Play">${PLAY}</button>
@@ -1148,7 +1163,7 @@ async function openRoute(zone: string): Promise<void> {
     }
   }
   H.play = { t: 0, total: t, on: false, last: 0, frames, stops, pts: linePts };
-  H.mini = { map: nodes.zones[zone]!.map, box: nodes.zones[zone]!.box, placed: new Set() };
+  H.mini = { map: nodes.zones[zone]!.map, box: nodes.zones[zone]!.box, tiles: new Map() };
   // Open zoomed to the loop: its extent with a margin (in % of the map, the same scale both ways on screen).
   const xs: number[] = [], ys: number[] = [];
   for (const l of r.legs) for (let i = 0; i + 1 < l.line.length; i += 2) { xs.push(l.line[i]! / 100); ys.push(l.line[i + 1]! / 100); }
@@ -1163,10 +1178,29 @@ async function openRoute(zone: string): Promise<void> {
   showDrawer();
   $('#drawer').scrollTop = 0;
 }
-/** Chaikin's corner cutting, twice: each corner of a line (flat x, y pairs) becomes a gentle curve; the ends stay. */
+/** Chaikin's corner cutting, three times: each corner of a line (flat x, y pairs) becomes a gentle curve; the ends stay. */
+/** Douglas-Peucker: the fewest points of a line (flat x, y pairs) that stay within tol of it. */
+function simplify(line: number[], tol: number): number[] {
+  const n = line.length / 2;
+  if (n < 3) return line;
+  const keep = new Uint8Array(n);
+  keep[0] = keep[n - 1] = 1;
+  const stack: [number, number][] = [[0, n - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop()!;
+    const ax = line[2 * a]!, ay = line[2 * a + 1]!, dx = line[2 * b]! - ax, dy = line[2 * b + 1]! - ay, len = Math.hypot(dx, dy) || 1;
+    let far = -1, farD = tol;
+    for (let i = a + 1; i < b; i++) {
+      const d = Math.abs((line[2 * i]! - ax) * dy - (line[2 * i + 1]! - ay) * dx) / len;
+      if (d > farD) { farD = d; far = i; }
+    }
+    if (far > 0) { keep[far] = 1; stack.push([a, far], [far, b]); }
+  }
+  return line.filter((_, i) => keep[i >> 1]);
+}
 function smooth(line: number[]): number[] {
   let pts = line;
-  for (let pass = 0; pass < 2 && pts.length >= 6; pass++) {
+  for (let pass = 0; pass < 3 && pts.length >= 6; pass++) {
     const out = [pts[0]!, pts[1]!];
     for (let i = 0; i + 3 < pts.length; i += 2) {
       const [x0, y0, x1, y1] = [pts[i]!, pts[i + 1]!, pts[i + 2]!, pts[i + 3]!];
