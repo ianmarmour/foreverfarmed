@@ -1,4 +1,4 @@
-// Travel between herb sites over the real terrain, for gathering routes (beta): public/data/paths/<zone>.json.
+// Travel between herb sites over the real terrain, for gathering routes: public/data/paths/<zone>.json.
 // The terrain comes from WoW Forever's own client files on wago.tools (lib/terrain.ts); paths follow the rules in
 // lib/paths.ts. For each herb site: its nearest other sites by travel time, with the yards ridden and swum, at each
 // fall setting (how much health a cliff drop may cost). A zone is worked out again only when the client build, its

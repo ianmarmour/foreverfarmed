@@ -67,17 +67,15 @@ img { display: block; }
 
 /* ---------- board ---------- */
 main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
-/* Beta mode (?beta=1): early features, hidden from everyone else */
-.beta-only { display: none !important; }
-html.beta .beta-tag { display: inline-flex !important; }
-html.beta .modes { display: flex !important; }
-.beta-tag { align-items: center; height: 22px; padding: 0 9px; border-radius: 99px; border: 1px solid #f2b33d66; color: #f2b33d; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 /* In the top bar, after the logo: what to farm */
-.modes { gap: 4px; align-self: stretch; align-items: stretch; margin: -16px 0 -16px 8px; }
+/* The board before the script runs: the tab the page opened on (set in the page's head). */
+html.mode-herb #board { display: none; }
+html.mode-herb #herbs { display: block; }
+.modes { display: flex; gap: 4px; align-self: stretch; align-items: stretch; margin: -16px 0 -16px 8px; }
 .modes button { display: flex; align-items: center; background: none; border: 0; border-bottom: 2px solid transparent; padding: 0 12px; color: var(--mute); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .modes button:hover { color: var(--ink2); }
 .modes button[aria-pressed='true'] { color: var(--ink); border-bottom-color: var(--gold); }
-/* Herbing tab (beta) */
+/* Herbing tab */
 .set-pop.herb-pop { width: 360px; }
 .herb-pop .set-row select { width: 180px; }
 #hgrid tbody tr { cursor: pointer; }

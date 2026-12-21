@@ -1,4 +1,4 @@
-// Herb loops worked out ahead of time (beta): public/data/routes/index.json (what the Herbing board shows) and
+// Herb loops worked out ahead of time: public/data/routes/index.json (what the Herbing board shows) and
 // public/data/routes/<zone>.json (the loops' lines, loaded when one is opened). The same route finder the page used
 // (src/web/routes.ts) runs here for every zone and every combination of the page's settings: travel speed, fall
 // setting and a herbalism skill step. Loops are chosen at reference prices, the median over every auction house; the

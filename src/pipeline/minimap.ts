@@ -1,4 +1,4 @@
-// The game's minimap pictures, for zooming deep into a herb route (beta): public/data/minimap/<map>/<col>_<row>.webp,
+// The game's minimap pictures, for zooming deep into a herb route: public/data/minimap/<map>/<col>_<row>.webp,
 // one per 533⅓-yard terrain tile under a zone with herbs. They come from WoW Forever's own client files on wago.tools
 // (each tile's minimap texture, listed in the continent's WDT; BLP, decoded by lib/blp.ts) at 512 × 512, about a yard
 // a pixel. A tile is converted again only when its file changes.

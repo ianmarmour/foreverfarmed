@@ -485,7 +485,7 @@ async function loadHouse(key: string): Promise<void> {
   save();
   renderAll();
   if (S.cut > 0 && !S.allPools) void loadAllPools().then(() => { buildMobRows(); renderAll(); }, () => undefined);
-  if (BETA && !$('#herbs').hidden) void renderHerbs(); // a new house's prices: rank the herb loops again
+  if (!$('#herbs').hidden) void renderHerbs(); // a new house's prices: rank the herb loops again
 }
 
 async function loadLang(lang: Lang): Promise<void> {
@@ -912,7 +912,7 @@ function readPath(path: string): View {
   if (a === 'grinding') return { mode: 'grind' };
   return {};
 }
-const herbMode = (): boolean => BETA && !$('#herbs').hidden;
+const herbMode = (): boolean => !$('#herbs').hidden;
 function pathFor(): string {
   if (S.item) return `${herbMode() ? '/herbing' : '/grinding'}/item/${S.item}`;
   if (S.mob) return `/grinding/mob/${S.mob}`;
@@ -983,7 +983,7 @@ function toggle(set: Set<string>, id: string): void {
   else set.add(id);
 }
 
-/* ---------- herb routes (beta) ---------- */
+/* ---------- herb routes ---------- */
 // The Herbing tab: every zone's best herbing loop for the settings, ranked by gold per hour at this house; a route's
 // panel draws the loop on the zone's map with a rider that plays it through.
 /** A loop priced at this house. */
@@ -1368,10 +1368,9 @@ document.addEventListener('pointermove', (e) => {
 const endDrag = (): void => { drag = null; document.getElementById('rmap')?.classList.remove('dragging'); };
 document.addEventListener('pointerup', endDrag);
 document.addEventListener('pointercancel', endDrag);
-/** Beta mode (?beta=1, remembered per browser): early features such as the Grinding / Herbing tabs show. */
-const BETA = document.documentElement.classList.contains('beta');
 function setMode(mode: string): void {
-  const herb = BETA && mode === 'herb';
+  const herb = mode === 'herb';
+  document.documentElement.classList.toggle('mode-herb', herb);
   $('#board').hidden = herb;
   $('#herbs').hidden = !herb;
   for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === (herb ? 'herb' : 'grind')));
@@ -1533,16 +1532,16 @@ window.addEventListener('hashchange', () => {
 
 /* ---------- boot ---------- */
 void (async function boot() {
-  if (BETA) {
-    try {
-      const h = JSON.parse(localStorage.getItem(HERB_STORE) ?? '{}') as { skill?: number; speed?: number; fall?: number };
-      if (h.skill) $<HTMLInputElement>('#hskill').value = String(h.skill);
-      if (h.speed) $<HTMLSelectElement>('#hspeed').value = String(h.speed);
-      if (h.fall !== undefined) $<HTMLSelectElement>('#hfall').value = String(h.fall);
-    } catch { /* defaults */ }
-    try { setMode(localStorage.getItem('ff:mode') ?? 'grind'); } catch { /* default tab */ }
-  }
+  try {
+    const h = JSON.parse(localStorage.getItem(HERB_STORE) ?? '{}') as { skill?: number; speed?: number; fall?: number };
+    if (h.skill) $<HTMLInputElement>('#hskill').value = String(h.skill);
+    if (h.speed) $<HTMLSelectElement>('#hspeed').value = String(h.speed);
+    if (h.fall !== undefined) $<HTMLSelectElement>('#hfall').value = String(h.fall);
+  } catch { /* defaults */ }
+  try { setMode(localStorage.getItem('ff:mode') ?? 'grind'); } catch { /* default tab */ }
+  // Herbing was behind ?beta=1 for a while: drop the switch from old links, and its leftover setting.
   if (new URLSearchParams(location.search).has('beta')) history.replaceState(null, '', location.pathname + location.hash);
+  try { localStorage.removeItem('ff:beta'); } catch { /* nothing stored */ }
   // The real table header straight away, above the skeleton rows the page starts with.
   $('#grid thead').innerHTML = head(MOB_COLS, ...MOB_SORT);
   // A full first page of placeholder rows (the page itself starts with a few): the board always fills it.
