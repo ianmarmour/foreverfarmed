@@ -1130,7 +1130,7 @@ async function openRoute(zone: string): Promise<void> {
       <button class="rbtn" id="rplay" aria-label="Play">${PLAY}</button>
       <input id="rscrub" type="range" min="0" max="1000" value="0" aria-label="Where on the lap">
       <span class="rtime" id="rtime"></span>
-      <select id="rspeed" aria-label="Playback speed"><option value="10" selected>×10</option><option value="30">×30</option><option value="60">×60</option><option value="120">×120</option></select>
+      <button class="rbtn" id="rreset" aria-label="Back to the start" title="Back to the start">${RESET}</button>
     </div>
     <h3 class="d-h">Herbs</h3>
     <div class="loot"><div class="lh herbs"><span>Herb</span><span>Per Hour</span><span>Gold / Hour</span></div>
@@ -1206,6 +1206,9 @@ function smooth(line: number[]): number[] {
 }
 const LEAF = '<svg class="leaf" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 2.5C7 2.5 3 5.5 3 10c0 1.2.4 2.3 1 3.1L2.6 14.5l.9.9 1.4-1.4c.8.6 1.9 1 3.1 1 4.5 0 6.5-4.5 5.5-12.5z"/><path d="M4.5 13.5C6.5 10 9 7.5 11.5 5.5" fill="none" stroke="#0e1a10" stroke-width="1.1" stroke-linecap="round"/></svg>';
 const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>';
+const RESET = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M2.2 2.2v4h4z"/></svg>';
+/** The lap plays at ten times real speed. */
+const PLAYBACK = 10;
 const PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>';
 const clock = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 /** Put the rider where it is at the timeline's time, facing the way it rides. */
@@ -1250,8 +1253,7 @@ function placeRider(): void {
 function tick(now: number): void {
   const p = H.play;
   if (!p.on || !document.getElementById('rider')) { p.on = false; return; }
-  const speed = +((document.getElementById('rspeed') as HTMLSelectElement | null)?.value ?? 10);
-  if (p.last) p.t = (p.t + ((now - p.last) / 1000) * speed) % p.total;
+  if (p.last) p.t = (p.t + ((now - p.last) / 1000) * PLAYBACK) % p.total;
   p.last = now;
   placeRider();
   requestAnimationFrame(tick);
@@ -1318,6 +1320,7 @@ document.addEventListener('click', (e) => {
   const route = target?.closest<HTMLElement>('[data-route]');
   if (route) { void openRoute(route.dataset.route!); return; }
   if (target?.closest('#rplay')) { setPlaying(!H.play.on); return; }
+  if (target?.closest('#rreset')) { setPlaying(false); H.play.t = 0; placeRider(); return; }
   const zoom = target?.closest<HTMLElement>('[data-zoom]')?.dataset.zoom;
   if (zoom) { zoomAt(zoom === 'in' ? 2 : 0.5); return; }
   const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootby],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
