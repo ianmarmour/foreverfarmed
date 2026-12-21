@@ -1038,33 +1038,52 @@ const H = {
   view: { z: 1, x: 0, y: 0 },
   /** The open zone's continent and box, for placing its minimap tiles; the tiles already placed. */
   mini: { map: 0, box: [0, 0, 0, 0] as [number, number, number, number], tiles: new Map<string, HTMLImageElement | null>() },
+  /** The area the minimap canvas holds (map %), the zoom it was drawn at, and whether a tile has arrived since. */
+  miniDrawn: null as { x: number; y: number; span: number; z: number; stale: boolean } | null,
+  miniFrame: 0,
   fit: { z: 1, x: 0, y: 0 },
 };
 /** Show the route map at a zoom and position (kept inside the map). Dots, line and rider keep their size. */
 const MAX_ZOOM = 40;
 const TILE_YD = 1600 / 3;
 /** The game's minimap pictures under the view, blended in as the map zooms past 2.5× (fully at 5×). Tiles load only
- *  once they come into view; a tile missing (open sea) just stays hidden. */
+ *  once they come into view; a tile missing (open sea) just stays hidden.
+ *  They're drawn into one canvas (separate tile images would each be rasterized on their own while zooming, and their
+ *  seams would flicker) that covers the view and a view's width and height around it, at the zoom it was drawn for. It
+ *  moves with the map, so panning needs no drawing: the canvas is drawn again only when the view nears its edge or the
+ *  zoom has changed enough to blur it, and at most once a frame. */
 function placeMinimap(): void {
+  const canvas = document.getElementById('rmini') as HTMLCanvasElement | null;
+  if (!canvas) return;
+  const { z, x, y } = H.view, span = 100 / z, d = H.miniDrawn;
+  canvas.style.opacity = String(Math.min(0.92, Math.max(0, (z - 2.5) / 2.5)));
+  if (z < 2.5) return;
+  const inside = d && x >= d.x - 0.01 && y >= d.y - 0.01 && x + span <= d.x + d.span + 0.01 && y + span <= d.y + d.span + 0.01;
+  if (inside && z / d.z < 1.4 && d.z / z < 1.4 && !d.stale) return;
+  if (!H.miniFrame) H.miniFrame = requestAnimationFrame(drawMinimap);
+}
+function drawMinimap(): void {
+  H.miniFrame = 0;
   const canvas = document.getElementById('rmini') as HTMLCanvasElement | null, frame = document.getElementById('rmap');
   const ctx = canvas?.getContext('2d');
   if (!canvas || !frame || !ctx) return;
   const { z, x, y } = H.view, { map, box, tiles } = H.mini;
-  canvas.style.opacity = String(Math.min(0.92, Math.max(0, (z - 2.5) / 2.5)));
-  if (z < 2.5) return;
-  // The minimap is drawn into one canvas that covers just the view, at screen resolution. Separate tile images
-  // would each be rasterized on their own while zooming, and their seams would flicker.
-  const span = 100 / z, dpr = window.devicePixelRatio || 1;
-  const cw = Math.round(frame.clientWidth * dpr), ch = Math.round(frame.clientHeight * dpr);
+  const span = 100 / z;
+  // The area drawn: the view and a view's span around it, kept on the map.
+  const dSpan = Math.min(100, span * 3), dx = Math.min(100 - dSpan, Math.max(0, x - span)), dy = Math.min(100 - dSpan, Math.max(0, y - span));
+  // Its pixels: as sharp as the screen at this zoom, within what a canvas can hold.
+  const dpr = window.devicePixelRatio || 1, scale = Math.min(1, 4096 / ((dSpan / span) * Math.max(frame.clientWidth, frame.clientHeight) * dpr));
+  const cw = Math.round((dSpan / span) * frame.clientWidth * dpr * scale), ch = Math.round((dSpan / span) * frame.clientHeight * dpr * scale);
   if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
-  Object.assign(canvas.style, { left: `${x}%`, top: `${y}%`, width: `${span}%`, height: `${span}%` });
+  Object.assign(canvas.style, { left: `${dx}%`, top: `${dy}%`, width: `${dSpan}%`, height: `${dSpan}%` });
   ctx.clearRect(0, 0, cw, ch);
   ctx.imageSmoothingQuality = 'high';
+  H.miniDrawn = { x: dx, y: dy, span: dSpan, z, stale: false };
   const [minX, minY, maxX, maxY] = box, w = maxY - minY, h = maxX - minX;
-  const toX = (pct: number): number => ((pct - x) / span) * cw, toY = (pct: number): number => ((pct - y) / span) * ch;
-  // The world yards the view covers, with a little margin.
-  const yHi = maxY - ((x - 1) / 100) * w, yLo = maxY - ((x + span + 1) / 100) * w;
-  const xHi = maxX - ((y - 1) / 100) * h, xLo = maxX - ((y + span + 1) / 100) * h;
+  const toX = (pct: number): number => ((pct - dx) / dSpan) * cw, toY = (pct: number): number => ((pct - dy) / dSpan) * ch;
+  // The world yards the drawn area covers, with a little margin.
+  const yHi = maxY - ((dx - 1) / 100) * w, yLo = maxY - ((dx + dSpan + 1) / 100) * w;
+  const xHi = maxX - ((dy - 1) / 100) * h, xLo = maxX - ((dy + dSpan + 1) / 100) * h;
   for (let col = Math.floor(32 - yHi / TILE_YD); col <= Math.floor(32 - yLo / TILE_YD); col++)
     for (let row = Math.floor(32 - xHi / TILE_YD); row <= Math.floor(32 - xLo / TILE_YD); row++) {
       const key = `${col}_${row}`;
@@ -1072,7 +1091,8 @@ function placeMinimap(): void {
       if (img === undefined) {
         const im = new Image();
         im.src = `data/minimap/${map}/${key}.webp`;
-        im.onload = (): void => { if (H.mini.tiles === tiles) requestAnimationFrame(placeMinimap); };
+        // A tile arriving later: draw again (once a frame however many arrive).
+        im.onload = (): void => { if (H.mini.tiles !== tiles) return; if (H.miniDrawn) H.miniDrawn.stale = true; placeMinimap(); };
         im.onerror = (): void => { tiles.set(key, null); };
         tiles.set(key, (img = im));
       }
@@ -1253,6 +1273,7 @@ async function openRoute(zone: string): Promise<void> {
   }
   H.play = { t: 0, total: t, on: false, last: 0, frames, stops, pts: linePts };
   H.mini = { map: nodes.zones[zone]!.map, box: nodes.zones[zone]!.box, tiles: new Map() };
+  H.miniDrawn = null;
   // Open zoomed to the loop: its extent with a margin (in % of the map, the same scale both ways on screen).
   const xs: number[] = [], ys: number[] = [];
   for (const l of r.legs) for (let i = 0; i + 1 < l.line.length; i += 2) { xs.push(l.line[i]! / 100); ys.push(l.line[i + 1]! / 100); }
