@@ -1072,7 +1072,7 @@ function renderHerbTable(empty = 'No zone or herb matches. Try another search.')
   const q = norm(H.q);
   const rows = [...H.rows].sort((a, b) => b.perHour - a.perHour).map((r, i) => ({ ...r, rank: i + 1 }))
     .filter((r) => !q || norm(r.name).includes(q) || r.items.some(([id]) => norm(itemName(id)).includes(q)));
-  $('#hgrid tbody').innerHTML = !rows.length ? `<tr><td class="empty" colspan="7">${esc(empty)}</td></tr>` : rows.map(({ zone, name, sum, perHour, items, rank }) => `<tr data-route="${zone}"${zone === H.open ? ' class="sel"' : ''}>
+  $('#hgrid tbody').innerHTML = !rows.length ? `<tr><td class="empty" colspan="7">${esc(empty)}</td></tr>` : rows.map(({ zone, name, sum, perHour, items, rank }) => `<tr data-route="${zone}">
       <td class="rk col-rk">${rank}</td>
       <td class="item mob"><b>${esc(name)}</b><small>${fmtInt(sum[2])} spawns</small></td>
       <td class="gold big">${money(perHour, true)}</td>
