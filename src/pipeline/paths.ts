@@ -9,6 +9,7 @@ import path from 'node:path';
 import type { NodesFile, PathsFile, ShapesFile } from '../shared/types.d.ts';
 import { classify, safeFall, standAt, traveller } from './lib/paths.ts';
 import { TILE, readAdt, readWdt, zoneGrid, type TerrainChunk } from './lib/terrain.ts';
+import { parseCsv } from './lib/sources.ts';
 import { OUT, STATE, fetchRetry, logger, readJson, writeJson } from './lib/util.ts';
 
 const WAGO = 'https://wago.tools';
@@ -16,6 +17,8 @@ const VERSION = 3; // bump when the path rules change, to work every zone out ag
 const FALLS = [0, 0.5, 0.9]; // share of health a drop may cost: none (14.6 yd), half (42 yd), 90% (64 yd)
 const RADIUS = 600; // yards of riding searched around each site
 const NEAREST = 16; // neighbours kept per site
+// Each map's WDT (its tile index): the continents' are known; any other map (Forever's own, such as Zephras Isle) is
+// looked up in the client's Map table.
 const WDT: Record<number, number> = { 0: 775971, 1: 782779 }; // Eastern Kingdoms, Kalimdor
 const log = logger('paths');
 const dir = path.join(STATE, 'terrain');
@@ -35,6 +38,23 @@ try {
   log(`builds: ${e instanceof Error ? e.message : e}`);
 }
 
+/** A map's WDT file id: a continent's is known, any other comes from the client's Map table (0 if it has none). */
+let mapTable: Map<number, number> | null = null;
+async function wdtOf(map: number): Promise<number> {
+  if (WDT[map]) return WDT[map]!;
+  if (!mapTable) {
+    mapTable = new Map();
+    try {
+      const res = await fetchRetry(`${WAGO}/db2/Map/csv${build ? `?build=${build}` : ''}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      for (const r of parseCsv(await res.text())) if (Number(r.WdtFileDataID) > 0) mapTable.set(Number(r.ID), Number(r.WdtFileDataID));
+    } catch (e) {
+      log(`Map table: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  return mapTable.get(map) ?? 0;
+}
+
 async function file(id: number, name = `${id}.bin`): Promise<Buffer> {
   const f = path.join(rawDir, name);
   if (fs.existsSync(f)) return fs.readFileSync(f);
@@ -48,15 +68,16 @@ async function file(id: number, name = `${id}.bin`): Promise<Buffer> {
 // Each continent's tiles; the index is read again when the build changes.
 const tilesOf = new Map<number, [number, number, number][]>();
 const done = readJson<{ build?: string; zones?: Record<string, string> }>(path.join(dir, 'done.json'), {});
-if (done.build !== build) for (const m of Object.keys(WDT)) fs.rmSync(path.join(rawDir, `wdt-${m}.bin`), { force: true });
+if (done.build !== build) for (const f of fs.readdirSync(rawDir)) if (/^wdt-\d+\.bin$/.test(f)) fs.rmSync(path.join(rawDir, f), { force: true });
 const zonesDone: Record<string, string> = done.zones ?? {};
 
 let worked = 0;
 for (const [zone, z] of Object.entries(nodes.zones)) {
   const herb = z.sites.map((s, i) => [s, i] as const).filter(([s]) => s[2].some((id) => nodes.types[id]?.[1] === 'h'));
   const out = path.join(outDir, `${zone}.json`);
-  if (!herb.length || !(z.map in WDT)) { fs.rmSync(out, { force: true }); fs.rmSync(path.join(outDir, `${zone}.shapes.json`), { force: true }); delete zonesDone[zone]; continue; }
-  if (!tilesOf.has(z.map)) tilesOf.set(z.map, readWdt(await file(WDT[z.map]!, `wdt-${z.map}.bin`)));
+  const wdt = herb.length ? await wdtOf(z.map) : 0;
+  if (!wdt) { fs.rmSync(out, { force: true }); fs.rmSync(path.join(outDir, `${zone}.shapes.json`), { force: true }); delete zonesDone[zone]; continue; }
+  if (!tilesOf.has(z.map)) tilesOf.set(z.map, readWdt(await file(wdt, `wdt-${z.map}.bin`)));
   const [minX, minY, maxX, maxY] = z.box;
   const tiles = tilesOf.get(z.map)!.filter(([col, row]) => {
     const xMax = (32 - row) * TILE, yMax = (32 - col) * TILE;
