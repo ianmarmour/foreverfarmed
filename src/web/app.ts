@@ -954,7 +954,6 @@ const H = {
     /** when each stop starts on the timeline, and its site; and the line's points with the time each is reached */
     stops: [] as [number, number][], pts: [] as [number, number, number][] },
   /** the herb (item) each spot on the open loop is shown with */
-  spotHerb: new Map<number, number>(),
   /** The route map's view: zoom, and the map point (% across, % down) at its top-left corner; fit: the loop's view. */
   view: { z: 1, x: 0, y: 0 },
   /** The open zone's continent and box, for placing its minimap tiles; the tiles already placed. */
@@ -1000,7 +999,7 @@ function setView(v: { z: number; x: number; y: number }): void {
   if (!el) return;
   el.style.transform = `scale(${z}) translate(${-H.view.x}%, ${-H.view.y}%)`;
   el.style.setProperty('--z', String(z));
-  document.getElementById('rmap')?.classList.toggle('close', z >= 3);
+  document.getElementById('rmap')?.classList.toggle('near', z >= 3);
   placeMinimap();
   placeRider();
 }
@@ -1083,19 +1082,12 @@ async function openRoute(zone: string): Promise<void> {
   const order = legs.map((l) => l[0]);
   const sites = nodes.zones[zone]!.sites;
   const on = new Set(order);
-  // Each herb spot shows its herb's icon: the most valuable herb that can grow there. Skipped spots are faded.
-  const herbAt = (i: number): number => {
-    let best = 0, bestV = -1;
-    for (const id of sites[i]![2]) { const t = nodes.types[id]; const item = t?.[1] === 'h' ? t[3][0]?.[0] : undefined; if (item && unitValue(item) > bestV) { bestV = unitValue(item); best = item; } }
-    return best;
-  };
-  H.spotHerb = new Map();
-  const counts = new Map<number, number>();
+  // Every herb spot gets the same marker: whether a herb is up there, and so which, is down to the spawn pools. Its
+  // tooltip names the herbs that can grow there. Skipped spots are faded.
   const spots = sites.map((st, i) => {
-    if (!st[2].some((id) => nodes.types[id]?.[1] === 'h')) return '';
-    const item = herbAt(i);
-    if (on.has(i)) { H.spotHerb.set(i, item); counts.set(item, (counts.get(item) ?? 0) + 1); }
-    return `<span class="rspot ${on.has(i) ? 'on' : 'off'}" data-si="${i}" style="left:${st[0]}%;top:${st[1]}%" title="${esc(itemName(item))} can grow here">${icon(item, 16)}</span>`;
+    const herbs = [...new Set(st[2].flatMap((id) => { const t = nodes.types[id]; const item = t?.[1] === 'h' ? t[3][0]?.[0] : undefined; return item ? [itemName(item)] : []; }))];
+    if (!herbs.length) return '';
+    return `<span class="rspot ${on.has(i) ? 'on' : 'off'}" data-si="${i}" style="left:${st[0]}%;top:${st[1]}%" title="Can grow: ${esc(herbs.join(', '))}">${LEAF}</span>`;
   }).join('');
   // Arrows along the line, evenly spaced (on screen the map is 1002 wide by 668 tall), pointing the way it's ridden.
   const flat = legs.flatMap((l) => l[3]);
@@ -1130,11 +1122,11 @@ async function openRoute(zone: string): Promise<void> {
       <span class="rtime" id="rtime"></span>
       <select id="rspeed" aria-label="Playback speed"><option value="30">×30</option><option value="60" selected>×60</option><option value="120">×120</option></select>
     </div>
-    <div class="rlegend">${[...counts].sort((a, b) => b[1] - a[1]).map(([item, n]) => `<span>${icon(item, 18)}${esc(itemName(item))} <b>×${n}</b></span>`).join('')}</div>
+    <div class="rlegend"><span><i class="rkey on">${LEAF}</i>Herb spot on the loop</span><span><i class="rkey next">${LEAF}</i>Next spot</span><span><i class="rkey off"></i>Spot the loop skips</span><span><i class="rkey arrow"></i>Way to ride</span></div>
     <h3 class="d-h">Herbs</h3>
     <div class="loot"><div class="lh herbs"><span>Herb</span><span>Per Hour</span><span>Gold / Hour</span></div>
       ${items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
-    <p class="d-note">${Math.round(sum[1] / 60)} min riding and ${Math.round((sum[0] - sum[1]) / 60)} min gathering a lap (${set.stopSecs} s a herb). Grey dots: herb spots this loop skips as not worth the ride.</p>`;
+    <p class="d-note">${Math.round(sum[1] / 60)} min riding and ${Math.round((sum[0] - sum[1]) / 60)} min gathering a lap (${set.stopSecs} s a herb). Grey dots are herb spots this loop skips as not worth the ride. Hover a spot to see what can grow there.</p>`;
   const r = { legs: legs.map(([site, stop, secs, l]) => ({ site, stop, secs, line: l })) };
   // The timeline: at each stop the rider waits its gathering time, then rides the line to the next stop.
   const frames: typeof H.play.frames = [], stops: [number, number][] = [], linePts: [number, number, number][] = [];
