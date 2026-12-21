@@ -1125,14 +1125,18 @@ function zoomAt(factor: number, fx = 0.5, fy = 0.5): void {
 }
 /** The settings are kept per tab: a character's herbalism and mining skills differ. */
 function saveSettings(kind: Gather): void {
-  try { localStorage.setItem(GATHER[kind].store, JSON.stringify({ skill: +$<HTMLInputElement>('#hskill').value, speed: +$<HTMLSelectElement>('#hspeed').value, fall: +$<HTMLSelectElement>('#hfall').value })); } catch { /* not remembered */ }
+  try { localStorage.setItem(GATHER[kind].store, JSON.stringify({ skill: +$<HTMLInputElement>('#hskill').value, speed: +$<HTMLSelectElement>('#hspeed').value, fall: +$<HTMLSelectElement>('#hfall').value, glove: $<HTMLSelectElement>('#hglove').value, bounty: +$<HTMLSelectElement>('#hbounty').value })); } catch { /* not remembered */ }
 }
 function loadSettings(kind: Gather): void {
   try {
-    const h = JSON.parse(localStorage.getItem(GATHER[kind].store) ?? '{}') as { skill?: number; speed?: number; fall?: number };
+    const h = JSON.parse(localStorage.getItem(GATHER[kind].store) ?? '{}') as { skill?: number; speed?: number; fall?: number; glove?: string; bounty?: number };
     $<HTMLInputElement>('#hskill').value = String(h.skill ?? 300);
     if (h.speed) $<HTMLSelectElement>('#hspeed').value = String(h.speed);
     if (h.fall !== undefined) $<HTMLSelectElement>('#hfall').value = String(h.fall);
+    // Lotus Claw is an herbalism enchant: mining's gloves have only the skill ones.
+    $('#hglove').querySelector<HTMLOptionElement>('option[value="lotus"]')!.hidden = kind !== 'herb';
+    $<HTMLSelectElement>('#hglove').value = h.glove === 'lotus' && kind !== 'herb' ? '0' : (h.glove ?? '0');
+    $<HTMLSelectElement>('#hbounty').value = String(h.bounty ?? 0);
   } catch { /* defaults */ }
   $('#hskill-label').textContent = GATHER[kind].skill;
   $<HTMLInputElement>('#hq').placeholder = GATHER[kind].search;
@@ -1148,7 +1152,8 @@ function unitValue(id: number): number {
 }
 /** The settings, as the precomputed loops number them: travel, fall, and the highest skill step at or under the skill. */
 function herbSettings(ix: RoutesIndex): { skill: number; combo: number; stopSecs: number; remount: number } | null {
-  const skill = Math.min(300, Math.max(1, Math.round(+$<HTMLInputElement>('#hskill').value || 300)));
+  const glove = +$<HTMLSelectElement>('#hglove').value || 0; // +2 or +5 skill (Lotus Claw: none)
+  const skill = Math.min(300, Math.max(1, Math.round(+$<HTMLInputElement>('#hskill').value || 300))) + glove;
   const speed = ix.speeds.indexOf(+$<HTMLSelectElement>('#hspeed').value), fall = +$<HTMLSelectElement>('#hfall').value || 0;
   let step = -1;
   ix.skills.forEach((v, i) => { if (v <= skill) step = i; });
@@ -1158,9 +1163,16 @@ function herbSettings(ix: RoutesIndex): { skill: number; combo: number; stopSecs
   return { skill, combo: (speed * ix.falls.length + fall) * ix.skills.length + step, stopSecs: 2 + remount, remount };
 }
 /** A precomputed loop at this house's prices. */
+/** Forever's Scarce materials (Wowhead marks them; Bountiful Harvest makes each rank 20% likelier): Stranglevine. */
+const SCARCE = new Set([249274]);
+/** Lotus Claw: Death Lotus from any herb gathered in Mount Hyjal; 7% of Demonsage gathers had one (Wowhead's looter). */
+const LOTUS = { item: 248822, chance: 0.07, zone: '616' };
 function priced(zone: string, name: string, loop: number, sum: RouteSummary): HerbRow {
   const laps = 3600 / sum[0];
-  const items = sum[5].map(([id, u]): [number, number, number] => [id, u * laps, u * laps * unitValue(id)]).sort((x, y) => y[2] - x[2]);
+  const bounty = 1 + 0.2 * (+$<HTMLSelectElement>('#hbounty').value || 0);
+  const per = sum[5].map(([id, u]): [number, number] => [id, SCARCE.has(id) ? u * bounty : u]);
+  if (H.kind === 'herb' && zone === LOTUS.zone && $<HTMLSelectElement>('#hglove').value === 'lotus') per.push([LOTUS.item, sum[3] * LOTUS.chance]);
+  const items = per.map(([id, u]): [number, number, number] => [id, u * laps, u * laps * unitValue(id)]).sort((x, y) => y[2] - x[2]);
   return { zone, name, loop, sum, perHour: items.reduce((v, x) => v + x[2], 0), items };
 }
 /** The board: every zone's precomputed loop for the settings, priced at this house. Nothing is worked out here. */
@@ -1511,7 +1523,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('change', (e) => {
   const t = e.target as HTMLSelectElement;
-  if (t.id === 'hspeed' || t.id === 'hfall' || t.id === 'hskill') { void renderHerbs().then(() => { if (H.open) void openRoute(H.open); }); return; }
+  if (t.id === 'hspeed' || t.id === 'hfall' || t.id === 'hskill' || t.id === 'hglove' || t.id === 'hbounty') { void renderHerbs().then(() => { if (H.open) void openRoute(H.open); }); return; }
   if (t.id === 'ruleset') switchHouse({ ruleset: t.value });
   if (t.id === 'hops' && LAYER_HOPS.includes(+t.value)) {
     S.hops = +t.value;

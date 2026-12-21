@@ -66,7 +66,8 @@ for (const { kind, skills, pathSuffix, dir, label } of [
     const name = maps[zone]?.[1];
     if (!name || !fs.existsSync(pathsFile) || !fs.existsSync(shapesFile)) continue;
     const doneKey = `${label}${zone}`;
-    const key = crypto.createHash('sha1').update(code).update(JSON.stringify(z)).update(fs.readFileSync(pathsFile)).update(JSON.stringify(skills)).digest('hex').slice(0, 16);
+    const ids = [...new Set(z.sites.flatMap((s) => s[2]))].sort((a, b) => a - b);
+    const key = crypto.createHash('sha1').update(code).update(JSON.stringify(z)).update(JSON.stringify(ids.map((id) => nodes.types[id]))).update(fs.readFileSync(pathsFile)).update(JSON.stringify(skills)).digest('hex').slice(0, 16);
     const file = path.join(dir, `${zone}.json`);
     if (!stale && done[doneKey] === key && old?.zones[zone] && fs.existsSync(file)) { index.zones[zone] = old.zones[zone]!; continue; }
     // A run works zones out for at most BUDGET (the hourly job has a time limit): past it, a zone keeps its loops

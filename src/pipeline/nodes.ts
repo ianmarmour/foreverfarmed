@@ -4,8 +4,8 @@
 //     one time and Mithril the next) is listed once per node there; those become one site with a list of nodes.
 //     Zones QuestieDB has no spots for yet (Forever's new zones: Mount Hyjal, Riverglades, Shen'dralas, Zephras Isle)
 //     take theirs from GatherMate2_Data (its Forever node positions, taken from Wowhead's map pins), matched to the
-//     nodes by name. Its Forever-only nodes (Demonsage, Marefoil, Heavy Thorium Vein) have no 1.12 data: their skill,
-//     yields and swings are estimates from the nearest 1.12 nodes until a source records them.
+//     nodes by name. Its Forever-only nodes have no 1.12 data: Demonsage's yields are Wowhead's recorded ones; Marefoil's
+//     and Heavy Thorium Vein's skill, yields and swings are estimates from the nearest 1.12 nodes until one is recorded.
 //   up at once and respawn: CMaNGOS 1.12 (source/classic.json.gz). Its pools keep only some of a zone's spawns of a node
 //     up; that share, from the 1.12 spawns inside the zone, applies to Forever's sites. A node 1.12 doesn't have in the
 //     zone takes its share across every zone; one 1.12 doesn't have at all counts as always up.
@@ -162,7 +162,10 @@ const topHerbs = Object.values(out.types).filter((t) => t[1] === 'h' && t[2] >= 
 const herbUnits = round(median(topHerbs.map((t) => t[3][0]?.[2] ?? 1)), 2);
 const rich = ofName('Rich Thorium Vein')?.[1];
 const ESTIMATED: Record<string, NodesFile['types'][string]> = {
-  '-4401': ['Demonsage', 'h', 300, [[248821, 100, herbUnits]], 300, 1],
+  // Demonsage: what 1,616 gathers gave, recorded by Wowhead's WoW Forever looter (each 1-3, so 2 a time): Mountain
+  // Silversage 94%, Demonsage 88%, Stranglevine (a Scarce material) 12%. Death Lotus (7%) comes with the Lotus Claw glove
+  // enchant, so the page adds it when that's chosen.
+  '-4401': ['Demonsage', 'h', 300, [[13465, 94, 1.88], [248821, 88, 1.76], [249274, 12, 0.12]], 300, 1],
   '-4402': ['Marefoil', 'h', 300, [[248823, 100, herbUnits]], 300, 1],
   ...(rich ? { '-4201': ['Heavy Thorium Vein', 'o', 300, rich[3].map(([item, p, n]): [number, number, number] => [item === 10620 ? 248815 : item, p, n]), rich[4], rich[5]] as NodesFile['types'][string] } : {}),
 };
