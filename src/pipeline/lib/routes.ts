@@ -43,6 +43,9 @@ export interface RouteInput {
   polishMs?: number;
   /** what one unit of an item earns, in copper (0: nothing) */
   valueOf: (item: number) => number;
+  /** loops to start from as well (site indices, as Route.order): ones found for nearby settings, so a setting that can
+   *  ride them never ends up with a worse loop */
+  tries?: number[][];
 }
 
 export interface Route {
@@ -148,6 +151,15 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   let tour: number[] = [], bestRate = -1;
   for (const set of starts) {
     const t = trim(twoOpt(nearestTour(set, sym), sym, closest));
+    const rate = lapValue(t) / lapTime(t);
+    if (rate > bestRate) { bestRate = rate; tour = t; }
+  }
+  // The loops given to try, in their own riding order (less any site this setting can't use).
+  const kept = new Set(keep);
+  for (const order of input.tries ?? []) {
+    const own = order.map((i) => idx.get(i)).filter((k): k is number => k !== undefined && kept.has(k));
+    if (own.length < 3) continue;
+    const t = trim(twoOpt(own, sym, closest));
     const rate = lapValue(t) / lapTime(t);
     if (rate > bestRate) { bestRate = rate; tour = t; }
   }

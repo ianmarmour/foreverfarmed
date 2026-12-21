@@ -82,12 +82,16 @@ for (const { kind, skills, pathSuffix, dir, label } of [
     const paths = readJson<PathsFile>(pathsFile, { falls: [], legs: [] });
     const shapes = readJson<ShapesFile>(shapesFile, []);
     const combos: number[] = [], loops: RouteSummary[] = [], lines: RouteLines = [], seen = new Map<string, number>();
-    HOPS.forEach((hops) => SPEEDS.forEach((speed) => FALLS.forEach((_, f) => skills.forEach((skill) => {
+    // Each setting's winner seeds the search for the settings that can ride it too (layering on, a higher skill).
+    const won = new Map<string, number[]>();
+    HOPS.forEach((hops, h) => SPEEDS.forEach((speed) => FALLS.forEach((_, f) => skills.forEach((skill, k) => {
+      const tries = [won.get(`0|${speed}|${f}|${k}`), won.get(`${h}|${speed}|${f}|${k - 1}`)].filter((t): t is number[] => !!t);
       // Each stop: gathering (2 s, or 2 s a swing at a vein), then 3 s to summon a mount again, or a global cooldown back
       // into travel form.
       const remountSecs = speed >= 11 ? 3 : speed > 7 ? 1.5 : 0;
-      const r = bestRoute({ zone: z, types: nodes.types, paths, shapes, valueOf, polishMs: 120 }, { kind, skill, speed, fall: f, gatherSecs: GATHER, remountSecs, dps: DPS, hops });
+      const r = bestRoute({ zone: z, types: nodes.types, paths, shapes, valueOf, polishMs: 120, tries }, { kind, skill, speed, fall: f, gatherSecs: GATHER, remountSecs, dps: DPS, hops });
       if (!r || r.perHour <= 0) { combos.push(-1); return; }
+      won.set(`${h}|${speed}|${f}|${k}`, r.order);
       const sig = `${speed}|${r.order.join(',')}`;
       let at = seen.get(sig);
       if (at === undefined) {
