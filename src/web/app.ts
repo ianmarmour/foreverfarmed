@@ -1005,6 +1005,8 @@ function placeMinimap(): void {
     }
 }
 function setView(v: { z: number; x: number; y: number }): void {
+  // Zoomed all the way out is the loop's own view: the rest of the zone has nothing to show.
+  if (v.z <= H.fit.z * 1.0001) v = H.fit;
   const z = Math.min(MAX_ZOOM, Math.max(1, v.z)), span = 100 / z;
   H.view = { z, x: Math.min(100 - span, Math.max(0, v.x)), y: Math.min(100 - span, Math.max(0, v.y)) };
   const el = document.getElementById('rview');
@@ -1117,7 +1119,7 @@ async function openRoute(zone: string): Promise<void> {
     <div class="rmap" id="rmap"><div class="rview" id="rview"><img src="data/maps/${map[0]}-hd.webp" onerror="this.onerror=null;this.src='data/maps/${map[0]}.webp'" alt="Map of ${esc(map[1])}" draggable="false"><canvas class="rmini" id="rmini"></canvas>
       <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" aria-hidden="true"><polyline class="rshade" points="${line}"/><polyline class="rline" points="${line}"/><polyline class="rdone" id="rdone" points=""/></svg>
       ${spots}<span class="rider" id="rider"><svg viewBox="-10 -10 20 20"><path d="M9,0 L-7,5 L-7,-5 Z"/></svg></span></div>
-      <div class="rzoom"><button data-zoom="in" aria-label="Zoom in">+</button><button data-zoom="out" aria-label="Zoom out">−</button><button data-zoom="fit">Fit route</button><button data-zoom="zone">Whole zone</button></div></div>
+      <div class="rzoom"><button data-zoom="in" aria-label="Zoom in">+</button><button data-zoom="out" aria-label="Zoom out">−</button></div></div>
     <div class="rplay">
       <button class="rbtn" id="rplay" aria-label="Play">${PLAY}</button>
       <input id="rscrub" type="range" min="0" max="1000" value="0" aria-label="Where on the lap">
@@ -1317,7 +1319,7 @@ document.addEventListener('click', (e) => {
   if (route) { void openRoute(route.dataset.route!); return; }
   if (target?.closest('#rplay')) { setPlaying(!H.play.on); return; }
   const zoom = target?.closest<HTMLElement>('[data-zoom]')?.dataset.zoom;
-  if (zoom) { if (zoom === 'in') zoomAt(2); else if (zoom === 'out') zoomAt(0.5); else setView(zoom === 'fit' ? H.fit : { z: 1, x: 0, y: 0 }); return; }
+  if (zoom) { zoomAt(zoom === 'in' ? 2 : 0.5); return; }
   const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootby],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
   // The Settings popover: its button toggles it; a click anywhere else closes it.
   const pop = $('#settings');
