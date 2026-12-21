@@ -109,12 +109,9 @@ html.beta .modes { display: flex !important; }
 .rspot.next { box-shadow: 0 0 0 2px #3ddc84, 0 0 10px 3px #3ddc84aa; z-index: 2; }
 /* Direction: small chevrons along the line */
 .rdone { fill: none; stroke: #0d1013; stroke-opacity: .55; stroke-width: calc(2.6px / var(--z)); vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
-.rnext { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--mute); white-space: nowrap; }
-.rnext b { color: var(--ink); font-weight: 600; }
-.rnext .leaf { width: 16px; height: 16px; fill: #3ddc84; flex: none; }
 .rider { position: absolute; z-index: 3; width: 22px; height: 22px; margin: -11px 0 0 -11px; line-height: 0; filter: drop-shadow(0 0 3px #000); transition: none; }
 .rider svg { width: 100%; height: 100%; }
-.rider path { fill: #3ddc84; stroke: #04210f; stroke-width: 1.4; stroke-linejoin: round; }
+.rider path { fill: #fff; stroke: #111; stroke-width: 1.6; stroke-linejoin: round; }
 .rplay { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; }
 .rbtn { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 1px solid var(--line2); background: var(--panel2); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
 .rbtn:hover { border-color: var(--mute); }

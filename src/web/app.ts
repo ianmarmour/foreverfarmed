@@ -1118,14 +1118,13 @@ async function openRoute(zone: string): Promise<void> {
     <h3 class="d-h">Route</h3>
     <div class="rmap" id="rmap"><div class="rview" id="rview"><img src="data/maps/${map[0]}-hd.webp" onerror="this.onerror=null;this.src='data/maps/${map[0]}.webp'" alt="Map of ${esc(map[1])}" draggable="false"><canvas class="rmini" id="rmini"></canvas>
       <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" aria-hidden="true"><polyline class="rshade" points="${line}"/><polyline class="rline" points="${line}"/><polyline class="rdone" id="rdone" points=""/></svg>
-      ${spots}<span class="rider" id="rider"><svg viewBox="-10 -10 20 20"><path d="M9,0 L-7,5 L-7,-5 Z"/></svg></span></div>
+      ${spots}<span class="rider" id="rider"><svg viewBox="-12 -12 24 24"><path d="M10,0 L-7,7.5 L-3.5,0 L-7,-7.5 Z"/></svg></span></div>
       <div class="rzoom"><button data-zoom="in" aria-label="Zoom in">+</button><button data-zoom="out" aria-label="Zoom out">−</button></div></div>
     <div class="rplay">
       <button class="rbtn" id="rplay" aria-label="Play">${PLAY}</button>
       <input id="rscrub" type="range" min="0" max="1000" value="0" aria-label="Where on the lap">
-      <span class="rnext" id="rnext"></span>
       <span class="rtime" id="rtime"></span>
-      <select id="rspeed" aria-label="Playback speed"><option value="30">×30</option><option value="60" selected>×60</option><option value="120">×120</option></select>
+      <select id="rspeed" aria-label="Playback speed"><option value="10" selected>×10</option><option value="30">×30</option><option value="60">×60</option><option value="120">×120</option></select>
     </div>
     <h3 class="d-h">Herbs</h3>
     <div class="loot"><div class="lh herbs"><span>Herb</span><span>Per Hour</span><span>Gold / Hour</span></div>
@@ -1230,7 +1229,7 @@ function placeRider(): void {
   if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round((p.t / p.total) * 1000));
   const time = document.getElementById('rtime');
   if (time) time.textContent = `${clock(p.t)} / ${clock(p.total)}`;
-  // The lap so far fades; the next stop is ringed and named.
+  // The lap so far fades; the next stop is ringed.
   const done = document.getElementById('rdone');
   if (done) {
     let n = 0;
@@ -1242,14 +1241,11 @@ function placeRider(): void {
   const site = p.stops[s]?.[1];
   document.querySelector('.rspot.next')?.classList.remove('next');
   if (site !== undefined) document.querySelector(`.rspot[data-si="${site}"]`)?.classList.add('next');
-  // Which spots of a pool are up is random, so the next stop is a spot to check, not a promised herb.
-  const nextEl = document.getElementById('rnext');
-  if (nextEl) nextEl.innerHTML = site !== undefined ? `${LEAF}Next spot <b>${s + 1} / ${p.stops.length}</b>` : '';
 }
 function tick(now: number): void {
   const p = H.play;
   if (!p.on || !document.getElementById('rider')) { p.on = false; return; }
-  const speed = +((document.getElementById('rspeed') as HTMLSelectElement | null)?.value ?? 60);
+  const speed = +((document.getElementById('rspeed') as HTMLSelectElement | null)?.value ?? 10);
   if (p.last) p.t = (p.t + ((now - p.last) / 1000) * speed) % p.total;
   p.last = now;
   placeRider();
