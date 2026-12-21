@@ -593,8 +593,8 @@ function mobLine(m: MobView): string {
   return `Level ${lvlText(m.min, m.max, m.flags)}${rankBadge(m.rank)}${m.flags & 4 ? '<span class="badge b-new">New</span>' : ''}${m.flags & 1 ? '<span class="badge b-faction">Faction NPC</span>' : ''}${m.flags & 2 ? '<span class="badge b-dim">Event</span>' : ''}`;
 }
 
-function head(cols: Col[], skey: string, sdir: number): string {
-  return `<tr>${cols.map((c) => `<th class="${c.l ? 'l ' : ''}${c.cls ?? ''}${c.nosort ? ' nosort' : ''}" ${c.nosort ? '' : `data-sort="${c.key}"`} ${skey === c.key ? `aria-sort="${sdir > 0 ? 'ascending' : 'descending'}"` : ''}>${c.label}</th>`).join('')}</tr>`;
+function head(cols: Col[], skey: string, sdir: number, attr = 'sort'): string {
+  return `<tr>${cols.map((c) => `<th class="${c.l ? 'l ' : ''}${c.cls ?? ''}${c.nosort ? ' nosort' : ''}" ${c.nosort ? '' : `data-${attr}="${c.key}"`} ${skey === c.key ? `aria-sort="${sdir > 0 ? 'ascending' : 'descending'}"` : ''}>${c.label}</th>`).join('')}</tr>`;
 }
 
 function renderMore(total: number): void {
@@ -985,12 +985,26 @@ function toggle(set: Set<string>, id: string): void {
 // The Herbing tab: every zone's best herbing loop for the settings, ranked by gold per hour at this house; a route's
 // panel draws the loop on the zone's map with a rider that plays it through.
 /** A loop priced at this house. */
+const HERB_COLS: Col[] = [
+  { key: 'rk', label: '#', cls: 'col-rk', nosort: true },
+  { key: 'name', label: 'Location', l: true },
+  { key: 'perHour', label: 'Gold / Hour' },
+  { key: 'lap', label: 'Lap' },
+  { key: 'herbs', label: 'Herbs / Hour', cls: 'col-ah' },
+  { key: 'skill', label: 'Skill', cls: 'col-pool' },
+  { key: 'top', label: 'Top Herbs', l: true, cls: 'col-drops', nosort: true },
+];
+const HERB_SORT: Sort = ['perHour', -1];
+/** Columns that sort smallest first on the first click (the rest: biggest first). */
+const HERB_ASC = new Set(['name', 'lap', 'skill']);
 interface HerbRow { zone: string; name: string; loop: number; sum: RouteSummary; perHour: number; items: [number, number, number][] }
 const H = {
   index: null as Promise<RoutesIndex> | null,
   nodes: null as Promise<NodesFile> | null,
   lines: new Map<string, Promise<RouteLines>>(),
   rows: [] as HerbRow[],
+  /** The herb board's sort, when not the default (gold per hour, most first). */
+  sort: null as Sort | null,
   /** A loop the URL asked for before the loops were ranked (its URL name). */
   want: '',
   /** The herb board's search. */
@@ -1112,15 +1126,17 @@ async function renderHerbs(): Promise<void> {
   if (H.want) { const want = H.want; H.want = ''; openRouteNamed(want); }
 }
 function renderHerbTable(empty = 'No zone or herb matches. Try another search.'): void {
-  // Ranked on every loop; a search only hides rows, so the ranks stay put.
+  const [skey, sdir] = H.sort ?? HERB_SORT;
+  $('#hgrid thead').innerHTML = head(HERB_COLS, skey, sdir, 'hsort');
+  const val = (r: HerbRow): number => skey === 'lap' ? r.sum[0] : skey === 'herbs' ? (r.sum[3] * 3600) / r.sum[0] : skey === 'skill' ? r.sum[4] : r.perHour;
   const q = norm(H.q);
-  const rows = [...H.rows].sort((a, b) => b.perHour - a.perHour).map((r, i) => ({ ...r, rank: i + 1 }))
-    .filter((r) => !q || norm(r.name).includes(q) || r.items.some(([id]) => norm(itemName(id)).includes(q)));
-  $('#hgrid tbody').innerHTML = !rows.length ? `<tr><td class="empty" colspan="7">${esc(empty)}</td></tr>` : rows.map(({ zone, name, sum, perHour, items, rank }) => `<tr data-route="${zone}">
-      <td class="rk col-rk">${rank}</td>
+  const rows = H.rows.filter((r) => !q || norm(r.name).includes(q) || r.items.some(([id]) => norm(itemName(id)).includes(q)))
+    .sort((x, y) => (skey === 'name' ? sdir * x.name.localeCompare(y.name) : sdir * (val(x) - val(y))) || y.perHour - x.perHour);
+  $('#hgrid tbody').innerHTML = !rows.length ? `<tr><td class="empty" colspan="${HERB_COLS.length}">${esc(empty)}</td></tr>` : rows.map(({ zone, name, sum, perHour, items }, i) => `<tr data-route="${zone}">
+      <td class="rk col-rk">${i + 1}</td>
       <td class="item mob"><b>${esc(name)}</b><small>${fmtInt(sum[2])} spawns</small></td>
       <td class="gold big">${money(perHour, true)}</td>
-      <td>${Math.round(sum[0] / 60)} min</td>
+      <td>${sum[0] < 59.5 ? `${Math.round(sum[0])} s` : `${Math.round(sum[0] / 60)} min`}</td>
       <td class="col-ah">${fmtInt((sum[3] * 3600) / sum[0])}</td>
       <td class="col-pool">${sum[4]}</td>
       <td class="col-drops l"><div class="chips-ic">${items.slice(0, 3).map(([id]) => `<span class="ic-q q-${itemRef(id).q}" title="${esc(itemName(id))}">${icon(id, 28)}</span>`).join('')}</div></td></tr>`).join('');
@@ -1372,7 +1388,7 @@ document.addEventListener('click', (e) => {
   if (target?.closest('#rreset')) { setPlaying(false); H.play.t = 0; placeRider(); return; }
   const zoom = target?.closest<HTMLElement>('[data-zoom]')?.dataset.zoom;
   if (zoom) { zoomAt(zoom === 'in' ? 2 : 0.5); return; }
-  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootby],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
+  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-hsort],[data-region],[data-faction],[data-lootby],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
   // The Settings popover: its button toggles it; a click anywhere else closes it.
   for (const id of ['settings', 'hsettings']) {
     const pop = $(`#${id}`);
@@ -1411,6 +1427,11 @@ document.addEventListener('click', (e) => {
   }
   if (d.region) return switchHouse({ region: d.region });
   if (d.faction) return switchHouse({ faction: d.faction as Meta['houses'][number]['faction'] });
+  if (d.hsort) {
+    const k = d.hsort, cur = H.sort ?? HERB_SORT;
+    H.sort = cur[0] === k ? [k, -cur[1]] : [k, HERB_ASC.has(k) ? 1 : -1];
+    return renderHerbTable();
+  }
   if (d.sort) {
     const k = d.sort;
     const cur = S.msort ?? MOB_SORT;
