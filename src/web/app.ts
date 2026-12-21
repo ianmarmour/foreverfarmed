@@ -898,13 +898,15 @@ function closeItem(): void {
 }
 
 /* ---------- state: the view in the URL path, the auction house in its hash, preferences in local storage ---------- */
-/** What a URL shows: /grinding, /grinding/mob/1837, /herbing, /herbing/felwood, /item/2589 (and the house as #us-110). */
+/** What a URL shows: /grinding, /grinding/mob/1837, /grinding/item/2589, /herbing, /herbing/felwood, /herbing/item/8846.
+ *  An item link names its tab, so it opens where it was shared from (a bare /item/2589 opens on the last tab used). */
 interface View { mode?: 'grind' | 'herb'; mob?: number; item?: number; route?: string }
 const slug = (name: string): string => norm(name).replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 function readPath(path: string): View {
   const [a, b, c] = path.split('/').filter(Boolean).map(decodeURIComponent);
   if (a === 'item' && Number(b) > 0) return { item: Number(b) };
   if (a === 'grinding' && b === 'mob' && Number(c) > 0) return { mode: 'grind', mob: Number(c) };
+  if ((a === 'grinding' || a === 'herbing') && b === 'item' && Number(c) > 0) return { mode: a === 'herbing' ? 'herb' : 'grind', item: Number(c) };
   if (a === 'mob' && Number(b) > 0) return { mode: 'grind', mob: Number(b) }; // briefly the mob links' form
   if (a === 'herbing') return { mode: 'herb', ...(b ? { route: b } : {}) };
   if (a === 'grinding') return { mode: 'grind' };
@@ -912,7 +914,7 @@ function readPath(path: string): View {
 }
 const herbMode = (): boolean => BETA && !$('#herbs').hidden;
 function pathFor(): string {
-  if (S.item) return `/item/${S.item}`;
+  if (S.item) return `${herbMode() ? '/herbing' : '/grinding'}/item/${S.item}`;
   if (S.mob) return `/grinding/mob/${S.mob}`;
   if (!herbMode()) return '/grinding';
   const row = H.open ? H.rows.find((r) => r.zone === H.open) : undefined;
