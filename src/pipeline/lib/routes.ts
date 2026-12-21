@@ -9,6 +9,10 @@
 // picked last time not back yet. Mobs cost time: riding past them (the seconds the paths file gives each leg: fights
 // worked out at its reference damage a second), and fighting the ones in reach of a site when stopping there (their
 // health at the character's damage a second; an elite a fixed half minute, slipped away from or fought).
+//
+// Layering: every layer has its own copy of the nodes. A lap ridden right after a layer swap finds every spot as if
+// unpicked (at its full share up), not only the ones respawned since the last lap; a swap is free (you ride on while
+// it goes through), and up to one a lap counts.
 import type { NodesFile, PathsFile } from '../../shared/types.d.ts';
 
 export interface RouteSettings {
@@ -25,6 +29,8 @@ export interface RouteSettings {
   remountSecs: number;
   /** damage a second, for the mobs fought at a stop */
   dps: number;
+  /** layer swaps an hour (0: no layering) */
+  hops: number;
 }
 
 export interface RouteInput {
@@ -44,13 +50,16 @@ export interface Route {
   order: number[];
   lapSecs: number;
   rideSecs: number;
-  /** expected herbs gathered a lap and gold (copper) an hour */
+  /** expected herbs gathered a lap (layer swaps included) and gold (copper) an hour */
   nodesPerLap: number;
+  /** herbs a lap without layer swaps, and on a lap with every spot up (just after a swap) */
+  plainPerLap: number;
+  freshPerLap: number;
   perHour: number;
   /** health of the mobs fought a lap, on average, at stops and on the way (part of lapSecs: at the settings' dps at stops,
    *  at the paths file's reference dps on the way, which the settings' dps should match) */
   hpPerLap: number;
-  /** per herb item: [item, units an hour, copper an hour] */
+  /** per herb item, without layer swaps (as plainPerLap): [item, units an hour, copper an hour] */
   items: [number, number, number][];
   /** the loop to draw and animate, stop by stop in riding order: the site, the seconds spent there on average
    *  (gathering and remounting when a herb is up), then the line ridden to the next stop (x, y pairs in hundredths of a
@@ -154,10 +163,12 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   const rideSecs = ride(tour);
   const lapSecs = lapTime(tour);
   const items = new Map<number, number>();
-  let nodes = 0, hp = 0;
+  let nodes = 0, plain = 0, fresh = 0, hp = 0;
   for (const k of tour) {
-    const x = sites[k]!, f = Math.min(1, lapSecs / x.respawn);
-    nodes += x.chance * f;
+    const x = sites[k]!, f = Math.min(1, lapSecs / x.respawn), g = upShare(f, lapSecs);
+    nodes += x.chance * g;
+    plain += x.chance * f;
+    fresh += x.chance;
     hp += x.hp;
     for (const [item, u] of x.items) items.set(item, (items.get(item) ?? 0) + u * f);
   }
@@ -177,7 +188,7 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   return {
     legs: drawn,
     order: tour.map((k) => sites[k]!.i),
-    lapSecs, rideSecs, nodesPerLap: nodes, hpPerLap: hp,
+    lapSecs, rideSecs, nodesPerLap: nodes, plainPerLap: plain, freshPerLap: fresh, hpPerLap: hp,
     perHour: lapValue(tour) * laps,
     items: [...items].map(([item, u]): [number, number, number] => [item, u * laps, u * laps * valueOf(item)]).sort((a, b) => b[2] - a[2]),
   };
@@ -215,10 +226,15 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   function lapTime(t: number[]): number {
     return t.reduce((sum, k, at) => sum + sym(k, t[(at + 1) % t.length]!) + sites[k]!.stop, 0);
   }
-  // A site picked a lap ago is back only if the lap took longer than its respawn.
+  // A site picked a lap ago is back only if the lap took longer than its respawn, or a layer swap came between.
   function lapValue(t: number[]): number {
     const lap = lapTime(t);
-    return t.reduce((v, k) => v + sites[k]!.value * Math.min(1, lap / sites[k]!.respawn), 0);
+    return t.reduce((v, k) => v + sites[k]!.value * upShare(Math.min(1, lap / sites[k]!.respawn), lap), 0);
+  }
+  /** The share of a spot's chance a lap finds, on average: back since last lap (f), or all of it on a lap after a swap. */
+  function upShare(f: number, lap: number): number {
+    const swapped = Math.min(1, (s.hops * lap) / 3600);
+    return f + swapped * (1 - f);
   }
 }
 

@@ -1161,7 +1161,9 @@ function herbSettings(ix: RoutesIndex): { skill: number; combo: number; stopSecs
   if (speed < 0 || step < 0) return null;
   const sp = ix.speeds[speed]!;
   const remount = sp >= 11 ? 3 : sp > 7 ? 1.5 : 0;
-  return { skill, combo: (speed * ix.falls.length + fall) * ix.skills.length + step, stopSecs: 2 + remount, remount };
+  // Layering on picks the loops worked out for the most swaps (withSwaps rescales them to the setting); old indexes have none.
+  const hop = S.hops > 0 && ix.hops ? ix.hops.length - 1 : 0;
+  return { skill, combo: ((hop * ix.speeds.length + speed) * ix.falls.length + fall) * ix.skills.length + step, stopSecs: 2 + remount, remount };
 }
 /** A loop's summary with its fights (worked out at the index's DPS) taking as long as they take at yours. */
 function atDps(sum: RouteSummary, refDps: number | undefined): RouteSummary {
@@ -1169,6 +1171,14 @@ function atDps(sum: RouteSummary, refDps: number | undefined): RouteSummary {
   if (!hp || !refDps) return sum;
   const lap = Math.max(sum[1], sum[0] + hp * (1 / S.dps - 1 / refDps));
   return [lap, sum[1], sum[2], sum[3], sum[4], sum[5], hp];
+}
+/** A loop's summary with the setting's layer swaps: that many laps an hour (at most every lap) find every spot up
+ *  (the summary's fresh herbs a lap) instead of only the spots back since the lap before. */
+function withSwaps(sum: RouteSummary): RouteSummary {
+  const plain = sum[3], fresh = sum[7];
+  if (!S.hops || fresh === undefined || plain <= 0 || fresh <= plain) return sum;
+  const nodes = plain + Math.min(1, (S.hops * sum[0]) / 3600) * (fresh - plain), k = nodes / plain;
+  return [sum[0], sum[1], sum[2], nodes, sum[4], sum[5].map(([id, u]): [number, number] => [id, u * k]), sum[6], fresh];
 }
 /** Forever's new nodes whose yields are estimates (nodes.ts): Marefoil, Heavy Thorium Vein. */
 const ESTIMATED_NODES = new Set([-4402, -4201]);
@@ -1196,7 +1206,7 @@ async function renderHerbs(): Promise<void> {
   if (!set) { H.rows = []; renderHerbTable(`Loops start at ${GATHER[H.kind].skill.toLowerCase()} ${ix.skills[0]}.`); return; }
   H.rows = Object.entries(ix.zones).flatMap(([zone, z]) => {
     const loop = z.combos[set.combo] ?? -1, sum = z.loops[loop];
-    return sum ? [priced(zone, z.name, loop, atDps(sum, ix.dps))] : [];
+    return sum ? [priced(zone, z.name, loop, withSwaps(atDps(sum, ix.dps)))] : [];
   }).filter((r) => r.perHour > 0);
   renderHerbTable();
   if (H.want) { const want = H.want; H.want = ''; openRouteNamed(want); }
@@ -1275,7 +1285,7 @@ async function openRoute(zone: string): Promise<void> {
     <h3 class="d-h">${g.list}</h3>
     <div class="loot"><div class="lh herbs"><span>${g.item}</span><span>Per Hour</span><span>Gold / Hour</span></div>
       ${items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
-    <p class="d-note">${durText(sum[1])} riding and ${durText(sum[0] - sum[1])} ${g.node === 'h' ? 'picking' : 'mining'} a lap${sum[6] ? ', fights included' : ''} (${g.node === 'h' ? `${set.stopSecs} s a herb` : `2 s a swing, several swings a vein${set.remount ? `, ${set.remount} s to remount` : ''}`}). ${sum[6] ? `About ${durText(sum[6] / S.dps)} of each lap is fighting mobs, ones you ride past and ones by the spots (at ${fmtInt(S.dps)} DPS); the route rides around their camps where that's quicker. ` : ''}Grey dots are ${g.spots} this loop skips as not worth the ride.${g.node === 'o' ? ' Many veins are in caves and mines: the route rides into them.' : ''} ${g.node === 'h' ? 'Hover a spot to see what can grow there.' : 'Hover a spot to see which veins it can have.'}${estimated.length ? ` ${esc(estimated.join(', '))} ${estimated.length > 1 ? 'are' : 'is'} new in Forever: what ${estimated.length > 1 ? 'they give' : 'it gives'} a gather is estimated until it's recorded.` : ''}</p>`;
+    <p class="d-note">${durText(sum[1])} riding and ${durText(sum[0] - sum[1])} ${g.node === 'h' ? 'picking' : 'mining'} a lap${sum[6] ? ', fights included' : ''} (${g.node === 'h' ? `${set.stopSecs} s a herb` : `2 s a swing, several swings a vein${set.remount ? `, ${set.remount} s to remount` : ''}`}). ${sum[6] ? `About ${durText(sum[6] / S.dps)} of each lap is fighting mobs, ones you ride past and ones by the spots (at ${fmtInt(S.dps)} DPS); the route rides around their camps where that's quicker. ` : ''}${S.hops && sum[7] !== undefined ? `With ${S.hops} layer swap${S.hops > 1 ? 's' : ''} an hour, ${S.hops * sum[0] >= 3600 ? 'every lap starts' : `${S.hops} laps an hour start`} on a fresh layer with every spot up. ` : ''}Grey dots are ${g.spots} this loop skips as not worth the ride.${g.node === 'o' ? ' Many veins are in caves and mines: the route rides into them.' : ''} ${g.node === 'h' ? 'Hover a spot to see what can grow there.' : 'Hover a spot to see which veins it can have.'}${estimated.length ? ` ${esc(estimated.join(', '))} ${estimated.length > 1 ? 'are' : 'is'} new in Forever: what ${estimated.length > 1 ? 'they give' : 'it gives'} a gather is estimated until it's recorded.` : ''}</p>`;
   const r = { legs: legs.map(([site, stop, secs, l]) => ({ site, stop, secs, line: l })) };
   // The timeline: the rider never stops. A spot's expected gathering time (only some spots have a herb up) is spread
   // over the ride after it, so a loop still takes its full time.
@@ -1536,8 +1546,11 @@ document.addEventListener('change', (e) => {
   const t = e.target as HTMLSelectElement;
   if (t.id === 'hspeed' || t.id === 'hfall' || t.id === 'hskill' || t.id === 'hglove' || t.id === 'hbounty') { void renderHerbs().then(() => { if (H.open) void openRoute(H.open); }); return; }
   if (t.id === 'ruleset') switchHouse({ ruleset: t.value });
-  if (t.id === 'hops' && LAYER_HOPS.includes(+t.value)) {
+  if ((t.id === 'hops' || t.id === 'hhops') && LAYER_HOPS.includes(+t.value)) {
+    // One setting, shown in both Grinding's and the gathering tabs' settings.
     S.hops = +t.value;
+    $<HTMLSelectElement>(t.id === 'hops' ? '#hhops' : '#hops').value = t.value;
+    if (H.rows.length || H.open) void renderHerbs().then(() => { if (H.open) void openRoute(H.open); });
     buildMobRows();
     renderTable();
     if (S.mob) void openMob(S.mob, false);
@@ -1656,7 +1669,7 @@ void (async function boot() {
   if (typeof saved.d === 'number' && saved.d >= 1) S.dps = saved.d;
   $<HTMLInputElement>('#dps').value = $<HTMLInputElement>('#hdps').value = String(S.dps);
   if (typeof saved.ly === 'number' && LAYER_HOPS.includes(saved.ly)) S.hops = saved.ly;
-  $('#hops').innerHTML = LAYER_HOPS.map((n) => `<option value="${n}" ${n === S.hops ? 'selected' : ''}>${n || 'Off'}</option>`).join('');
+  $('#hops').innerHTML = $('#hhops').innerHTML = LAYER_HOPS.map((n) => `<option value="${n}" ${n === S.hops ? 'selected' : ''}>${n || 'Off'}</option>`).join('');
   if (typeof saved.c === 'number') S.cut = cutOf(saved.c);
   $<HTMLInputElement>('#cut').value = S.cut ? String(S.cut) : '';
   renderFilters();

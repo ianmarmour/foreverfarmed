@@ -2,7 +2,7 @@
 // public/data/routes/<zone>.json (the loops' lines, loaded when one is opened); the same for ore veins under
 // public/data/routes/ore/ (the Mining board). The same route finder the page used
 // (src/web/routes.ts) runs here for every zone and every combination of the page's settings: travel speed, fall
-// setting and a herbalism skill step. Loops are chosen at reference prices, the median over every auction house; the
+// setting, a herbalism skill step, and layering off or on. Loops are chosen at reference prices, the median over every auction house; the
 // page prices them at its own house from what a lap yields. Worked out again when the herb sites, the paths or the
 // route finder change, and once a week for prices.
 import crypto from 'node:crypto';
@@ -16,6 +16,9 @@ import { OUT, ROOT, STATE, logger, readJson, writeJson } from './lib/util.ts';
 const SPEEDS = [7, 9.8, 11.2, 14]; // walking, travel form, mount, epic mount (yards a second)
 const FALLS = ['None', 'Half Health', '90% of Health']; // the paths files' fall settings, in order
 const SKILLS = [150, 200, 225, 250, 275, 300];
+// Layer swaps an hour the loops are worked out for: none, and the most there can be (the page's Layer Swaps setting
+// picks one set and rescales the swaps' extra herbs to its own number).
+const HOPS = [0, 10];
 // Mining's steps: where each ore opens up (Tin 65, Iron 125, Mithril 175, Truesilver 230, Small Thorium 245, Rich 275).
 const ORE_SKILLS = [65, 125, 175, 230, 245, 275, 300];
 const GATHER = 2; // seconds: Forever's Herb Gathering and Mining (one swing) casts
@@ -61,7 +64,7 @@ for (const { kind, skills, pathSuffix, dir, label } of [
   const indexFile = path.join(dir, 'index.json');
   const old = readJson<RoutesIndex | null>(indexFile, null);
   const stale = !old || now - old.built > WEEK; // prices: once a week
-  const index: RoutesIndex = { built: stale ? now : old!.built, speeds: SPEEDS, falls: FALLS, skills, dps: DPS, zones: {} };
+  const index: RoutesIndex = { built: stale ? now : old!.built, hops: HOPS, speeds: SPEEDS, falls: FALLS, skills, dps: DPS, zones: {} };
   let worked = 0;
   for (const [zone, z] of Object.entries(nodes.zones)) {
     const pathsFile = path.join(OUT, 'paths', `${zone}${pathSuffix}.json`), shapesFile = path.join(OUT, 'paths', `${zone}${pathSuffix}.shapes.json`);
@@ -79,11 +82,11 @@ for (const { kind, skills, pathSuffix, dir, label } of [
     const paths = readJson<PathsFile>(pathsFile, { falls: [], legs: [] });
     const shapes = readJson<ShapesFile>(shapesFile, []);
     const combos: number[] = [], loops: RouteSummary[] = [], lines: RouteLines = [], seen = new Map<string, number>();
-    SPEEDS.forEach((speed) => FALLS.forEach((_, f) => skills.forEach((skill) => {
+    HOPS.forEach((hops) => SPEEDS.forEach((speed) => FALLS.forEach((_, f) => skills.forEach((skill) => {
       // Each stop: gathering (2 s, or 2 s a swing at a vein), then 3 s to summon a mount again, or a global cooldown back
       // into travel form.
       const remountSecs = speed >= 11 ? 3 : speed > 7 ? 1.5 : 0;
-      const r = bestRoute({ zone: z, types: nodes.types, paths, shapes, valueOf, polishMs: 120 }, { kind, skill, speed, fall: f, gatherSecs: GATHER, remountSecs, dps: DPS });
+      const r = bestRoute({ zone: z, types: nodes.types, paths, shapes, valueOf, polishMs: 120 }, { kind, skill, speed, fall: f, gatherSecs: GATHER, remountSecs, dps: DPS, hops });
       if (!r || r.perHour <= 0) { combos.push(-1); return; }
       const sig = `${speed}|${r.order.join(',')}`;
       let at = seen.get(sig);
@@ -92,11 +95,11 @@ for (const { kind, skills, pathSuffix, dir, label } of [
         seen.set(sig, at);
         const laps = 3600 / r.lapSecs;
         const top = Math.max(...r.order.flatMap((i) => z.sites[i]![2].map((id) => (nodes.types[id]?.[1] === kind ? nodes.types[id]![2] : 0))));
-        loops.push([Math.round(r.lapSecs), Math.round(r.rideSecs), r.order.length, +r.nodesPerLap.toFixed(2), top, r.items.map(([item, u]): [number, number] => [item, +(u / laps).toFixed(3)]), Math.round(r.hpPerLap)]);
+        loops.push([Math.round(r.lapSecs), Math.round(r.rideSecs), r.order.length, +r.plainPerLap.toFixed(2), top, r.items.map(([item, u]): [number, number] => [item, +(u / laps).toFixed(3)]), Math.round(r.hpPerLap), +r.freshPerLap.toFixed(2)]);
         lines.push(r.legs.map((l): [number, number, number, number[]] => [l.site, +l.stop.toFixed(1), +l.secs.toFixed(1), l.line]));
       }
       combos.push(at);
-    })));
+    }))));
     index.zones[zone] = { name, combos, loops };
     writeJson(file, lines);
     done[doneKey] = key;

@@ -168,7 +168,9 @@ export type ShapesFile = number[][];
 export interface RoutesIndex {
   /** when the loops were worked out (unix seconds) */
   built: number;
-  /** the settings worked out: a combination's number is (speed * falls.length + fall) * skills.length + skill */
+  /** the settings worked out: a combination's number is
+   *  ((hops * speeds.length + speed) * falls.length + fall) * skills.length + skill */
+  hops: number[];
   speeds: number[];
   falls: string[];
   skills: number[];
@@ -178,8 +180,9 @@ export interface RoutesIndex {
   zones: Record<string, { name: string; combos: number[]; loops: RouteSummary[] }>;
 }
 /** [seconds a lap, seconds riding, herb spots, herbs gathered a lap, highest skill on it, [item, units a lap][], health
- *  of the mobs fought a lap (in the lap's seconds at the reference damage a second, routes.ts's DPS)] */
-export type RouteSummary = [number, number, number, number, number, [number, number][], number];
+ *  of the mobs fought a lap (in the lap's seconds at the reference damage a second, routes.ts's DPS), herbs a lap with
+ *  every spot up (a lap just after a layer swap)]. Herbs and items a lap are without layer swaps. */
+export type RouteSummary = [number, number, number, number, number, [number, number][], number, number?];
 /** One zone's loops (public/data/routes/<zone>.json), to draw: per loop, stop by stop: [site, seconds at the stop,
  *  seconds riding to the next stop, the line ridden (x, y pairs in hundredths of a percent of the zone map)]. */
 export type RouteLines = [number, number, number, number[]][][];
