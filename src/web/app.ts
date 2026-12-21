@@ -217,6 +217,8 @@ const S = {
   mapZone: '',
   /** The mob panel an item was opened from, and how far down it was scrolled, for the item panel's Back button. */
   /** Where the open item panel came from (a mob's loot table or a herb loop's herbs), for its back button. */
+  /** Set once the first house has loaded: from then on, a new page in the URL is a new history entry. */
+  booted: false,
   back: null as { mob: number; route?: undefined; scroll: number } | { mob?: undefined; route: string; scroll: number } | null,
   loot: { by: 'value' as 'value' | 'chance', q: '' },
 };
@@ -883,6 +885,8 @@ function showDrawer(): void {
 }
 function closeItem(): void {
   S.back = null;
+  H.open = '';
+  H.play.on = false;
   S.mob = 0;
   S.item = 0;
   const d = $('#drawer');
@@ -893,12 +897,28 @@ function closeItem(): void {
   sync();
 }
 
-/* ---------- state: the view in the URL hash, preferences in local storage ---------- */
-/** #us-110, #us-110-mob-1837, #us-110-item-2589 (an old #us-110-items link opens the board) */
+/* ---------- state: the view in the URL path, the auction house in its hash, preferences in local storage ---------- */
+/** What a URL shows: /grinding, /herbing, /herbing/felwood, /mob/1837, /item/2589 (and the house as #us-110). */
+interface View { mode?: 'grind' | 'herb'; mob?: number; item?: number; route?: string }
+const slug = (name: string): string => norm(name).replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+function readPath(path: string): View {
+  const [a, b] = path.split('/').filter(Boolean).map(decodeURIComponent);
+  if (a === 'item' && Number(b) > 0) return { item: Number(b) };
+  if (a === 'mob' && Number(b) > 0) return { mode: 'grind', mob: Number(b) };
+  if (a === 'herbing') return { mode: 'herb', ...(b ? { route: b } : {}) };
+  if (a === 'grinding') return { mode: 'grind' };
+  return {};
+}
+const herbMode = (): boolean => BETA && !$('#herbs').hidden;
+function pathFor(): string {
+  if (S.item) return `/item/${S.item}`;
+  if (S.mob) return `/mob/${S.mob}`;
+  if (!herbMode()) return '/grinding';
+  const row = H.open ? H.rows.find((r) => r.zone === H.open) : undefined;
+  return row ? `/herbing/${slug(row.name)}` : H.want ? `/herbing/${H.want}` : '/herbing';
+}
 function hashFor(): string {
-  if (!S.house) return '';
-  const k = S.house.key;
-  return S.mob ? `${k}-mob-${S.mob}` : S.item ? `${k}-item-${S.item}` : k;
+  return S.house?.key ?? '';
 }
 function parseHash(h: string): { house: string; mob?: number; item?: number } | null {
   const m = /^([a-z]+-\d+)(?:-(?:items|mob-(\d+)|item-(\d+)))?$/.exec(h.replace(/^#/, ''));
@@ -906,14 +926,39 @@ function parseHash(h: string): { house: string; mob?: number; item?: number } | 
   return { house: m[1], ...(m[2] ? { mob: +m[2] } : {}), ...(m[3] ? { item: +m[3] } : {}) };
 }
 let lastHash = '';
+/** Puts the view in the URL: a new page (a panel opened or closed, a tab switched) is a history entry, so the
+ *  browser's back button steps back through them; a new house only rewrites the hash. */
+let showing = false; // applying a URL: it already says what's shown
 function sync(): void {
-  const h = hashFor();
-  if (h && h !== location.hash.slice(1)) {
+  if (!S.meta || showing) return; // still starting, or applying a URL
+  const h = hashFor(), path = pathFor();
+  const url = path + (h ? `#${h}` : '');
+  if (url !== location.pathname + location.hash) {
     lastHash = h;
-    history.replaceState(null, '', `#${h}`);
+    if (path !== location.pathname && S.booted) history.pushState(null, '', url);
+    else history.replaceState(null, '', url);
   }
   save();
 }
+/** Shows what a URL names: its tab, and its panel (or none). */
+function show(v: View): void {
+  showing = true;
+  try {
+    if (v.mode) setMode(v.mode);
+    if (v.item) { H.open = ''; openItem(v.item, false); }
+    else if (v.mob) void openMob(v.mob, false);
+    else if (v.route && herbMode()) openRouteNamed(v.route);
+    else if (S.item || S.mob || H.open) closeItem();
+  } finally { showing = false; }
+  sync();
+}
+/** Opens a herb loop by its URL name (felwood), once the loops are ranked. */
+function openRouteNamed(name: string): void {
+  const row = H.rows.find((r) => slug(r.name) === name);
+  if (row) void openRoute(row.zone);
+  else H.want = name;
+}
+window.addEventListener('popstate', () => { if (S.meta) show(readPath(location.pathname)); });
 interface Saved { h?: string; lang?: string; mf?: string[]; d?: number; c?: number; ly?: number }
 function save(): void {
   try {
@@ -950,6 +995,8 @@ const H = {
   nodes: null as Promise<NodesFile> | null,
   lines: new Map<string, Promise<RouteLines>>(),
   rows: [] as HerbRow[],
+  /** A loop the URL asked for before the loops were ranked (its URL name). */
+  want: '',
   /** The herb board's search. */
   q: '',
   run: 0,
@@ -1066,6 +1113,7 @@ async function renderHerbs(): Promise<void> {
     return sum ? [priced(zone, z.name, loop, sum)] : [];
   }).filter((r) => r.perHour > 0);
   renderHerbTable();
+  if (H.want) { const want = H.want; H.want = ''; openRouteNamed(want); }
 }
 function renderHerbTable(empty = 'No zone or herb matches. Try another search.'): void {
   // Ranked on every loop; a search only hides rows, so the ranks stay put.
@@ -1088,6 +1136,7 @@ async function openRoute(zone: string): Promise<void> {
   H.play.on = false;
   const row = H.rows.find((r) => r.zone === zone);
   if (!row) return;
+  sync();
   let lines = H.lines.get(zone);
   if (!lines) H.lines.set(zone, (lines = get<RouteLines>(`data/routes/${zone}.json`)));
   const [nodes, maps, all, ix] = await Promise.all([(H.nodes ??= get<NodesFile>('data/nodes.json')), (S.maps ??= get<Maps>('data/maps.json').catch((): Maps => ({}))), lines, H.index!]);
@@ -1311,6 +1360,7 @@ function setMode(mode: string): void {
   for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === (herb ? 'herb' : 'grind')));
   try { localStorage.setItem('ff:mode', herb ? 'herb' : 'grind'); } catch { /* not remembered */ }
   if (herb && !H.rows.length) void renderHerbs();
+  sync();
 }
 
 document.addEventListener('click', (e) => {
@@ -1442,7 +1492,7 @@ document.addEventListener('keydown', (e) => {
   for (const id of ['settings', 'hsettings']) if (e.key === 'Escape' && !$(`#${id}`).hidden) { setSettings(false, id); return; }
   if (e.key === 'Escape') {
     if (S.menu) { S.menu = false; renderFilters(); return; }
-    if (S.item || S.mob) closeItem();
+    if (S.item || S.mob || H.open) closeItem();
   }
   if (e.key === '/' && document.activeElement?.tagName !== 'INPUT') {
     e.preventDefault();
@@ -1480,7 +1530,11 @@ void (async function boot() {
   const sk = document.querySelector('#grid tbody tr.sk');
   if (sk) $('#grid tbody').innerHTML = sk.outerHTML.repeat(PAGE);
   const saved = load();
+  // The page the URL names (/herbing/felwood, /item/2589, ...); an old #us-110-mob-1837 link still opens its panel.
+  const view = readPath(location.pathname);
   const link = parseHash(location.hash);
+  if (view.mode) setMode(view.mode);
+  if (view.route) H.want = view.route;
   const browser = (navigator.language || 'en').toLowerCase();
   const guess = browser.startsWith('zh-tw') || browser.startsWith('zh-hk') ? 'tw' : browser.slice(0, 2);
   S.lang = isLang(saved.lang) ? saved.lang : isLang(guess) ? guess : 'en';
@@ -1496,8 +1550,8 @@ void (async function boot() {
   if (typeof saved.c === 'number') S.cut = cutOf(saved.c);
   $<HTMLInputElement>('#cut').value = S.cut ? String(S.cut) : '';
   renderFilters();
-  S.mob = link?.mob ?? 0;
-  S.item = link?.item ?? 0;
+  S.mob = view.mob ?? (view.item ? 0 : link?.mob) ?? 0;
+  S.item = view.item ?? (view.mob ? 0 : link?.item) ?? 0;
   try {
     const [m, v] = await Promise.all([get<Meta>('data/meta.json'), get<Version>('data/loot/version.json')]);
     S.meta = m;
@@ -1513,6 +1567,7 @@ void (async function boot() {
     learnTypical();
     const want = link?.house ?? saved.h ?? m.houses[0]?.key ?? '';
     await loadHouse(m.houses.some((h) => h.key === want) ? want : (m.houses[0]?.key ?? ''));
+    S.booted = true;
   } catch (err) {
     $('#status').innerHTML = `<span class="pulse stale"></span><span>Couldn't load the market data. Try again in a minute.</span>`;
     console.error(err);

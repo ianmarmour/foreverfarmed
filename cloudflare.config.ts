@@ -12,5 +12,7 @@ export default defineConfig({
     name: 'foreverfarmed',
     compatibilityDate: '2026-12-20',
     ...(domain ? { domains: [domain] } : {}),
+    // Page paths (/herbing/felwood, /item/8846, ...) have no file of their own: they get index.html, the app.
+    assets: { notFoundHandling: 'single-page-application' },
   },
 });
