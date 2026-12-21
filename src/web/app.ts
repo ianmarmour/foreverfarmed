@@ -1173,12 +1173,13 @@ function atDps(sum: RouteSummary, refDps: number | undefined): RouteSummary {
   return [lap, sum[1], sum[2], sum[3], sum[4], sum[5], hp, sum[7]];
 }
 /** A loop's summary with the setting's layer swaps: that many laps an hour (at most every lap) find every spot up
- *  (the summary's fresh herbs a lap) instead of only the spots back since the lap before. */
+ *  (the summary's fresh herbs and items a lap) instead of only the spots back since the lap before. */
 function withSwaps(sum: RouteSummary): RouteSummary {
-  const plain = sum[3], fresh = sum[7];
-  if (!S.hops || fresh === undefined || plain <= 0 || fresh <= plain) return sum;
-  const nodes = plain + Math.min(1, (S.hops * sum[0]) / 3600) * (fresh - plain), k = nodes / plain;
-  return [sum[0], sum[1], sum[2], nodes, sum[4], sum[5].map(([id, u]): [number, number] => [id, u * k]), sum[6], fresh];
+  const fresh = sum[7];
+  if (!S.hops || fresh === undefined) return sum;
+  const swapped = Math.min(1, (S.hops * sum[0]) / 3600);
+  const more = (plain: number, all = plain): number => plain + swapped * Math.max(0, all - plain);
+  return [sum[0], sum[1], sum[2], more(sum[3], fresh), sum[4], sum[5].map(([id, u, all]): [number, number] => [id, more(u, all)]), sum[6], fresh];
 }
 /** Forever's new nodes whose yields are estimates (nodes.ts): Marefoil, Heavy Thorium Vein. */
 const ESTIMATED_NODES = new Set([-4402, -4201]);

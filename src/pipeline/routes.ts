@@ -99,7 +99,7 @@ for (const { kind, skills, pathSuffix, dir, label } of [
         seen.set(sig, at);
         const laps = 3600 / r.lapSecs;
         const top = Math.max(...r.order.flatMap((i) => z.sites[i]![2].map((id) => (nodes.types[id]?.[1] === kind ? nodes.types[id]![2] : 0))));
-        loops.push([Math.round(r.lapSecs), Math.round(r.rideSecs), r.order.length, +r.plainPerLap.toFixed(2), top, r.items.map(([item, u]): [number, number] => [item, +(u / laps).toFixed(3)]), Math.round(r.hpPerLap), +r.freshPerLap.toFixed(2)]);
+        loops.push([Math.round(r.lapSecs), Math.round(r.rideSecs), r.order.length, +r.plainPerLap.toFixed(2), top, r.items.map(([item, u, , fresh]): [number, number, number] => [item, +(u / laps).toFixed(3), +(fresh / laps).toFixed(3)]), Math.round(r.hpPerLap), +r.freshPerLap.toFixed(2)]);
         lines.push(r.legs.map((l): [number, number, number, number[]] => [l.site, +l.stop.toFixed(1), +l.secs.toFixed(1), l.line]));
       }
       combos.push(at);

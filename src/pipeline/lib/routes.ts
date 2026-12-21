@@ -62,8 +62,9 @@ export interface Route {
   /** health of the mobs fought a lap, on average, at stops and on the way (part of lapSecs: at the settings' dps at stops,
    *  at the paths file's reference dps on the way, which the settings' dps should match) */
   hpPerLap: number;
-  /** per herb item, without layer swaps (as plainPerLap): [item, units an hour, copper an hour] */
-  items: [number, number, number][];
+  /** per herb item, without layer swaps (as plainPerLap): [item, units an hour, copper an hour, units an hour if
+   *  every lap found every spot up (as freshPerLap)] */
+  items: [number, number, number, number][];
   /** the loop to draw and animate, stop by stop in riding order: the site, the seconds spent there on average
    *  (gathering and remounting when a herb is up), then the line ridden to the next stop (x, y pairs in hundredths of a
    *  percent of the zone map) and the seconds that ride takes */
@@ -174,7 +175,7 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
 
   const rideSecs = ride(tour);
   const lapSecs = lapTime(tour);
-  const items = new Map<number, number>();
+  const items = new Map<number, number>(), freshItems = new Map<number, number>();
   let nodes = 0, plain = 0, fresh = 0, hp = 0;
   for (const k of tour) {
     const x = sites[k]!, f = Math.min(1, lapSecs / x.respawn), g = upShare(f, lapSecs);
@@ -182,7 +183,7 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
     plain += x.chance * f;
     fresh += x.chance;
     hp += x.hp;
-    for (const [item, u] of x.items) items.set(item, (items.get(item) ?? 0) + u * f);
+    for (const [item, u] of x.items) { items.set(item, (items.get(item) ?? 0) + u * f); freshItems.set(item, (freshItems.get(item) ?? 0) + u); }
   }
   const laps = 3600 / lapSecs;
   // The line of each ride: the legs from one stop to the next (a ride may pass other herb spots on the way).
@@ -202,7 +203,7 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
     order: tour.map((k) => sites[k]!.i),
     lapSecs, rideSecs, nodesPerLap: nodes, plainPerLap: plain, freshPerLap: fresh, hpPerLap: hp,
     perHour: lapValue(tour) * laps,
-    items: [...items].map(([item, u]): [number, number, number] => [item, u * laps, u * laps * valueOf(item)]).sort((a, b) => b[2] - a[2]),
+    items: [...items].map(([item, u]): [number, number, number, number] => [item, u * laps, u * laps * valueOf(item), (freshItems.get(item) ?? 0) * laps]).sort((a, b) => b[2] - a[2]),
   };
 
   // Drop what doesn't pay: a run of consecutive spots (one spot, or a whole side valley ridden in and back out) whose
