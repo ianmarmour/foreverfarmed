@@ -216,7 +216,8 @@ const S = {
   /** The zone shown on the open mob's spawn map. */
   mapZone: '',
   /** The mob panel an item was opened from, and how far down it was scrolled, for the item panel's Back button. */
-  back: null as { mob: number; scroll: number } | null,
+  /** Where the open item panel came from (a mob's loot table or a herb loop's herbs), for its back button. */
+  back: null as { mob: number; route?: undefined; scroll: number } | { mob?: undefined; route: string; scroll: number } | null,
   loot: { by: 'value' as 'value' | 'chance', q: '' },
 };
 const meta = (): Meta => S.meta!;
@@ -701,12 +702,13 @@ function openItem(id: number, push = true): void {
   const flags = it?.[6] ?? 0;
   const tags = [flags & 1 ? 'Binds when picked up' : '', flags & 4 ? 'New in Forever' : '', it?.[8] ? `Requires level ${it[8]}` : ''].filter(Boolean);
   const sell = it?.[4] ?? 0;
-  const from = S.back ? S.mobById.get(S.back.mob) : undefined;
+  const fromMob = S.back?.mob ? S.mobById.get(S.back.mob) : undefined;
+  const from = fromMob ? mobName(fromMob) : S.back?.route ? H.rows.find((r) => r.zone === S.back?.route)?.name ?? 'the route' : '';
   const seen = r.sp.filter((v): v is number => v !== null && v > 0);
   const span = data().spark.length; // one point an hour: 48 of them is the last 48 hours
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
-    ${from ? `<button class="back" id="back" aria-label="Back to ${esc(mobName(from))}" title="Back to ${esc(mobName(from))}">←</button>` : ''}
+    ${from ? `<button class="back" id="back" aria-label="Back to ${esc(from)}" title="Back to ${esc(from)}">←</button>` : ''}
     <div class="d-head">${icon(id, 56)}<div><div class="d-name q-${r.q}">${esc(itemName(id))}</div><div class="d-sub">${esc(cat)} · ${houseLabel()}${tags.length ? ` · ${esc(tags.join(' · '))}` : ''}</div></div></div>
     <div class="d-prices coins">
     <div class="d-price"><span>${sell ? money(sell) : '<span class="flat">—</span>'}</span><span class="d-chg flat">Vendor Price</span><span></span></div>
@@ -1132,20 +1134,19 @@ async function openRoute(zone: string): Promise<void> {
       ${items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
     <p class="d-note">${Math.round(sum[1] / 60)} min riding and ${Math.round((sum[0] - sum[1]) / 60)} min gathering a lap (${set.stopSecs} s a herb). Grey dots are herb spots this loop skips as not worth the ride. Hover a spot to see what can grow there.</p>`;
   const r = { legs: legs.map(([site, stop, secs, l]) => ({ site, stop, secs, line: l })) };
-  // The timeline: at each stop the rider waits its gathering time, then rides the line to the next stop.
+  // The timeline: the rider never stops. A spot's expected gathering time (only some spots have a herb up) is spread
+  // over the ride after it, so a loop still takes its full time.
   const frames: typeof H.play.frames = [], stops: [number, number][] = [], linePts: [number, number, number][] = [];
   let t = 0;
   for (const l of r.legs) {
     const pts = l.line;
     if (pts.length < 2) continue;
     stops.push([t, l.site]);
-    linePts.push([pts[0]!, pts[1]!, t + l.stop]);
-    frames.push([t, t + l.stop, pts[0]!, pts[1]!, pts[0]!, pts[1]!]);
-    t += l.stop;
+    linePts.push([pts[0]!, pts[1]!, t]);
     let len = 0;
     for (let i = 2; i + 1 < pts.length; i += 2) len += Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!);
     for (let i = 2; i + 1 < pts.length; i += 2) {
-      const seg = Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!), dt = len ? (seg / len) * l.secs : 0;
+      const seg = Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!), dt = len ? (seg / len) * (l.secs + l.stop) : 0;
       frames.push([t, t + dt, pts[i - 2]!, pts[i - 1]!, pts[i]!, pts[i + 1]!]);
       t += dt;
       linePts.push([pts[i]!, pts[i + 1]!, t]);
@@ -1329,9 +1330,9 @@ document.addEventListener('click', (e) => {
   const d = t.dataset;
   if (t.id === 'close' || t.id === 'scrim') { H.open = ''; H.play.on = false; return closeItem(); }
   if (t.id === 'back' && S.back) {
-    const { mob, scroll } = S.back;
+    const from = S.back;
     S.back = null;
-    return void openMob(mob).then(() => { $('#drawer').scrollTop = scroll; });
+    return void (from.route !== undefined ? openRoute(from.route) : openMob(from.mob)).then(() => { $('#drawer').scrollTop = from.scroll; });
   }
   if (t.id === 'more') { S.limit += PAGE; return renderTable(); }
   if (t.id === 'add') { S.menu = !S.menu; return renderFilters(); }
@@ -1346,8 +1347,9 @@ document.addEventListener('click', (e) => {
   if (d.unmfilter) { S.mfilters.delete(d.unmfilter); return refilter(); }
   if (d.mob) return void openMob(+d.mob);
   if (d.item) {
-    // Opened from a mob's loot table: remember the mob, so the item panel can go back to it.
-    S.back = S.mob ? { mob: S.mob, scroll: $('#drawer').scrollTop } : null;
+    // Opened from a mob's loot table or a loop's herbs: remember which, so the item panel can go back to it.
+    const scroll = $('#drawer').scrollTop;
+    S.back = S.mob ? { mob: S.mob, scroll } : H.open ? { route: H.open, scroll } : null;
     return openItem(+d.item);
   }
   if (d.region) return switchHouse({ region: d.region });
