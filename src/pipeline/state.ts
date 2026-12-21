@@ -16,8 +16,8 @@ const log = logger('state');
 const WORK = path.join(ROOT, '.branches');
 interface Branch { name: string; paths: string[]; skip: (rel: string) => boolean }
 const BRANCHES: Branch[] = [
-  { name: 'state', paths: ['state', 'public/data/h', 'public/data/meta.json'], skip: (rel) => rel.startsWith('state/src') || rel.startsWith('state/icons') || rel.startsWith('state/maps') },
-  { name: 'cache', paths: ['state/src', 'state/icons', 'state/maps', 'public/data/loot', 'public/data/icons', 'public/data/icons.json', 'public/data/maps', 'public/data/maps.json'], skip: (rel) => rel.startsWith('state/src/att/') || rel === 'state/src/att' || rel.startsWith('state/maps/raw') },
+  { name: 'state', paths: ['state', 'public/data/h', 'public/data/meta.json'], skip: (rel) => rel.startsWith('state/src') || rel.startsWith('state/icons') || rel.startsWith('state/maps') || rel.startsWith('state/terrain') },
+  { name: 'cache', paths: ['state/src', 'state/icons', 'state/maps', 'public/data/loot', 'public/data/icons', 'public/data/icons.json', 'public/data/maps', 'public/data/maps.json', 'state/terrain', 'public/data/paths'], skip: (rel) => rel.startsWith('state/src/att/') || rel === 'state/src/att' || rel.startsWith('state/maps/raw') || rel.startsWith('state/terrain/raw') },
 ];
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const origin = (): string => git(ROOT, 'remote', 'get-url', 'origin');

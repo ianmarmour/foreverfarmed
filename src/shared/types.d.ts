@@ -143,3 +143,11 @@ export interface NodesFile {
    *  [x %, y % on the zone map, the nodes that can grow there], and per node the share of its sites up at once */
   zones: Record<string, { map: number; box: [number, number, number, number]; sites: [number, number, number[]][]; up: Record<string, number> }>;
 }
+
+/** Travel between one zone's herb sites over its terrain (public/data/paths/<zone>.json). */
+export interface PathsFile {
+  /** the fall settings: the share of health a cliff drop may cost */
+  falls: number[];
+  /** per fall setting: site (its index in nodes.json's zone sites) -> its nearest sites by travel [site, yards ridden, yards swum] */
+  legs: Record<string, [number, number, number][]>[];
+}
