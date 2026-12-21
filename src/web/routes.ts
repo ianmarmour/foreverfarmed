@@ -1,0 +1,249 @@
+// Herbing routes (beta): the best closed loop through a zone's herbs, for a character's skill, travel speed and
+// fall setting, valued at an auction house's prices. Pure computation, no page: the page and the pipeline's checks
+// both use it.
+//
+// A loop is ridden over and over. Each lap: ride every leg (terrain paths from public/data/paths, ground and swim
+// yards), and stop at each site that has a herb up (gathering, then remounting). A site has a herb up with the share
+// of that herb's spots its pools keep up (public/data/nodes.json); a lap shorter than the respawn finds the spots it
+// picked last time not back yet.
+import type { NodesFile, PathsFile } from '../shared/types.d.ts';
+
+export interface RouteSettings {
+  /** herbalism skill */
+  skill: number;
+  /** riding speed, yards a second (7 on foot, 9.8 travel form, 11.2 mount, 14 epic mount) */
+  speed: number;
+  /** which of the paths file's fall settings to use */
+  fall: number;
+  /** seconds a stop costs: gathering, plus remounting when riding */
+  stopSecs: number;
+}
+
+export interface RouteInput {
+  zone: NodesFile['zones'][string];
+  types: NodesFile['types'];
+  paths: PathsFile;
+  /** what one unit of an item earns, in copper (0: nothing) */
+  valueOf: (item: number) => number;
+}
+
+export interface Route {
+  /** the loop, as site indices (into the zone's sites), in riding order; it closes back to the first */
+  order: number[];
+  lapSecs: number;
+  rideSecs: number;
+  /** expected herbs gathered a lap and gold (copper) an hour */
+  nodesPerLap: number;
+  perHour: number;
+  /** per herb item: [item, units an hour, copper an hour] */
+  items: [number, number, number][];
+}
+
+const SWIM = 4.72; // yards a second
+const RESPAWN = 300; // seconds, the usual herb timer
+
+interface Site { i: number; chance: number; value: number; respawn: number; items: [number, number][] }
+
+/** The best loop for these settings, or null when no herb in the zone is gatherable. */
+export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
+  const { zone, types, paths, valueOf } = input;
+  const legs = paths.legs[s.fall] ?? paths.legs[0] ?? {};
+
+  // What each site is worth a visit: each herb that can grow there, at its share up, split among the nodes it can be.
+  const sites: Site[] = [];
+  zone.sites.forEach(([, , ids], i) => {
+    let chance = 0, value = 0, respawn = 0;
+    const items = new Map<number, number>();
+    for (const id of ids) {
+      const t = types[id];
+      if (!t || t[1] !== 'h' || t[2] > s.skill) continue;
+      const p = (zone.up[id] ?? 0) / ids.length;
+      chance += p;
+      respawn = Math.max(respawn, t[4] || RESPAWN);
+      for (const [item, pct, n] of t[3]) {
+        const units = p * (pct / 100) * n;
+        items.set(item, (items.get(item) ?? 0) + units);
+        value += units * valueOf(item);
+      }
+    }
+    if (chance > 0 && i in legs) sites.push({ i, chance, value, respawn, items: [...items] });
+  });
+  if (!sites.length) return null;
+
+  // Travel time between every pair of these sites: shortest paths over the legs (a leg may pass other herb spots).
+  const time = (g: number, w: number): number => g / s.speed + w / SWIM;
+  const adj = new Map<number, [number, number][]>();
+  for (const [from, list] of Object.entries(legs)) adj.set(+from, list.map(([to, g, w]) => [to, time(g, w)]));
+  const idx = new Map(sites.map((x, k) => [x.i, k]));
+  const n = sites.length;
+  const T = sites.map((x) => fromOne(x.i, adj, idx, n));
+
+  // Keep the largest set of sites that can all reach each other (a pocket you can't ride out of can't be on a loop).
+  const group = strongGroups(T);
+  let keep = [...Array(n).keys()];
+  const byGroup = new Map<number, number[]>();
+  keep.forEach((k) => byGroup.set(group[k]!, [...(byGroup.get(group[k]!) ?? []), k]));
+  keep = [...byGroup.values()].sort((a, b) => worth(b) - worth(a))[0] ?? [];
+  function worth(list: number[]): number { return list.reduce((v, k) => v + sites[k]!.value, 0); }
+  if (keep.length < 2) return null;
+
+  const sym = (a: number, b: number): number => (T[a]![b]! + T[b]![a]!) / 2;
+
+  // Loops to try: the whole zone, and loops of a few sizes around its richest spots (where the most herb value lies
+  // within a short ride). Each is trimmed of detours that don't pay; the one earning the most an hour wins.
+  const starts: number[][] = [keep];
+  const near = (k: number, secs: number): number[] => keep.filter((j) => sym(k, j) <= secs);
+  const seeds = keep.map((k) => [k, near(k, 60).reduce((v, j) => v + sites[j]!.value, 0)] as const).sort((a, b) => b[1] - a[1]);
+  const picked: number[] = [];
+  for (const [k] of seeds) {
+    if (picked.length >= 8) break;
+    if (picked.some((p) => sym(p, k) < 120)) continue; // seeds at least two minutes apart
+    picked.push(k);
+    for (const secs of [150, 300, 600]) { const set = near(k, secs); if (set.length >= 4 && set.length < keep.length) starts.push(set); }
+  }
+  let tour: number[] = [], bestRate = -1;
+  for (const set of starts) {
+    const t = trim(twoOpt(nearestTour(set, sym), sym));
+    const rate = lapValue(t) / lapTime(t);
+    if (rate > bestRate) { bestRate = rate; tour = t; }
+  }
+
+  // Ride it whichever way round is quicker (drops make some legs one way).
+  const ride = (t: number[]): number => t.reduce((sum, k, at) => sum + T[k]![t[(at + 1) % t.length]!]!, 0);
+  const back = [...tour].reverse();
+  if (ride(back) < ride(tour)) tour = back;
+  if (!Number.isFinite(ride(tour))) return null;
+
+  const rideSecs = ride(tour);
+  const lapSecs = lapTime(tour);
+  const items = new Map<number, number>();
+  let nodes = 0;
+  for (const k of tour) {
+    const x = sites[k]!, f = Math.min(1, lapSecs / x.respawn);
+    nodes += x.chance * f;
+    for (const [item, u] of x.items) items.set(item, (items.get(item) ?? 0) + u * f);
+  }
+  const laps = 3600 / lapSecs;
+  return {
+    order: tour.map((k) => sites[k]!.i),
+    lapSecs, rideSecs, nodesPerLap: nodes,
+    perHour: lapValue(tour) * laps,
+    items: [...items].map(([item, u]): [number, number, number] => [item, u * laps, u * laps * valueOf(item)]).sort((a, b) => b[2] - a[2]),
+  };
+
+  // Drop detours: a site whose detour earns less a second than the loop as a whole is better skipped. Repeat until
+  // every site pays its way, re-tidying the loop as it shrinks.
+  function trim(start: number[]): number[] {
+    let tour = start;
+    for (let round = 0; round < 60 && tour.length > 3; round++) {
+      const rate = lapValue(tour) / lapTime(tour);
+      let worst = -1, worstScore = Infinity;
+      tour.forEach((k, at) => {
+        const a = tour[(at - 1 + tour.length) % tour.length]!, b = tour[(at + 1) % tour.length]!;
+        const saved = sym(a, k) + sym(k, b) - sym(a, b) + sites[k]!.chance * s.stopSecs;
+        const score = sites[k]!.value / Math.max(saved, 0.1);
+        if (score < worstScore) { worstScore = score; worst = at; }
+      });
+      if (worstScore >= rate) break;
+      tour.splice(worst, 1);
+      if (round % 5 === 4) tour = twoOpt(tour, sym);
+    }
+    return twoOpt(tour, sym);
+  }
+
+  function lapTime(t: number[]): number {
+    return t.reduce((sum, k, at) => sum + sym(k, t[(at + 1) % t.length]!) + sites[k]!.chance * s.stopSecs, 0);
+  }
+  // A site picked a lap ago is back only if the lap took longer than its respawn.
+  function lapValue(t: number[]): number {
+    const lap = lapTime(t);
+    return t.reduce((v, k) => v + sites[k]!.value * Math.min(1, lap / sites[k]!.respawn), 0);
+  }
+}
+
+/** Shortest travel times from one site to every site in idx (Dijkstra over the legs). */
+function fromOne(start: number, adj: Map<number, [number, number][]>, idx: Map<number, number>, n: number): Float64Array {
+  const out = new Float64Array(n).fill(Infinity);
+  const best = new Map<number, number>([[start, 0]]);
+  const heap: [number, number][] = [[0, start]];
+  while (heap.length) {
+    const [t, v] = pop(heap);
+    if (t > (best.get(v) ?? Infinity)) continue;
+    const k = idx.get(v);
+    if (k !== undefined) out[k] = t;
+    for (const [w, dt] of adj.get(v) ?? []) {
+      const nt = t + dt;
+      if (nt < (best.get(w) ?? Infinity)) { best.set(w, nt); push(heap, [nt, w]); }
+    }
+  }
+  return out;
+}
+
+/** Groups of sites that can all reach each other (strongly connected), from the travel-time table. */
+function strongGroups(T: Float64Array[]): number[] {
+  const n = T.length, group = new Array<number>(n).fill(-1);
+  let g = 0;
+  for (let a = 0; a < n; a++) {
+    if (group[a] !== -1) continue;
+    for (let b = a; b < n; b++) if (group[b] === -1 && Number.isFinite(T[a]![b]!) && Number.isFinite(T[b]![a]!)) group[b] = g;
+    g++;
+  }
+  return group;
+}
+
+/** A first loop: always ride to the nearest site not yet visited. */
+function nearestTour(keep: number[], d: (a: number, b: number) => number): number[] {
+  const left = new Set(keep.slice(1));
+  const tour = [keep[0]!];
+  while (left.size) {
+    const at = tour[tour.length - 1]!;
+    let next = -1, nd = Infinity;
+    for (const k of left) { const v = d(at, k); if (v < nd) { nd = v; next = k; } }
+    tour.push(next);
+    left.delete(next);
+  }
+  return tour;
+}
+
+/** Untangle the loop: reverse any stretch whose ends are better joined the other way, until nothing improves. */
+function twoOpt(tour: number[], d: (a: number, b: number) => number): number[] {
+  const t = [...tour], n = t.length;
+  for (let improved = true, passes = 0; improved && passes < 50; passes++) {
+    improved = false;
+    for (let i = 0; i < n - 2; i++)
+      for (let j = i + 2; j < n - (i === 0 ? 1 : 0); j++) {
+        const a = t[i]!, b = t[i + 1]!, c = t[j]!, e = t[(j + 1) % n]!;
+        if (d(a, c) + d(b, e) < d(a, b) + d(c, e) - 1e-6) {
+          for (let l = i + 1, r = j; l < r; l++, r--) [t[l], t[r]] = [t[r]!, t[l]!];
+          improved = true;
+        }
+      }
+  }
+  return t;
+}
+
+function push(h: [number, number][], v: [number, number]): void {
+  h.push(v);
+  for (let i = h.length - 1; i > 0;) {
+    const p = (i - 1) >> 1;
+    if (h[p]![0] <= h[i]![0]) break;
+    [h[p], h[i]] = [h[i]!, h[p]!];
+    i = p;
+  }
+}
+function pop(h: [number, number][]): [number, number] {
+  const top = h[0]!, last = h.pop()!;
+  if (h.length) {
+    h[0] = last;
+    for (let i = 0; ;) {
+      const l = i * 2 + 1, r = l + 1;
+      let m = i;
+      if (l < h.length && h[l]![0] < h[m]![0]) m = l;
+      if (r < h.length && h[r]![0] < h[m]![0]) m = r;
+      if (m === i) break;
+      [h[m], h[i]] = [h[i]!, h[m]!];
+      i = m;
+    }
+  }
+  return top;
+}

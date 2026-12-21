@@ -57,7 +57,11 @@ for (const list of Object.values(C.nodes)) for (const s of list) if (s[5]) membe
 const children = new Map<number, number>();
 for (const [p, [, mom]] of Object.entries(C.pools)) if (mom) children.set(mom, (children.get(mom) ?? 0) + 1);
 const upShare = (spawns: ClassicNode[]): number | null => {
-  if (!spawns.length) return null;
+  // No pool with a limit says nothing about how many are up (1.12 leaves Black Lotus, Plaguebloom and some local
+  // variants unpooled or in unlimited pools, which would count every spot as always up): unknown, so a share from
+  // elsewhere applies.
+  const limited = (p: number): boolean => { const [max = 0, mom = 0] = C.pools[p] ?? []; return max > 0 || (!!mom && (C.pools[mom]?.[0] ?? 0) > 0); };
+  if (!spawns.some((s) => s[5] && limited(s[5]))) return null;
   let up = 0;
   for (const s of spawns) {
     let share = 1;
@@ -71,7 +75,8 @@ const upShare = (spawns: ClassicNode[]): number | null => {
   }
   return up / spawns.length;
 };
-// A node 1.12 has nowhere (a Forever variant of a herb) takes the share of the node with its name, else the typical one.
+// A node without a known share (not in 1.12, or never pooled there) takes the share of the node with its name, else the
+// typical share of pooled nodes.
 const known = new Map(Object.keys(out.types).map((id) => [id, upShare(C.nodes[id] ?? [])]));
 const byName = new Map<string, number>();
 for (const [id, s] of known) if (s !== null && !byName.has(out.types[id]![0])) byName.set(out.types[id]![0], s);
@@ -104,6 +109,13 @@ for (const id of Object.keys(out.types)) {
     z.up[id] = round(upShare(inZone) ?? overall.get(id) ?? typical, 3);
   }
 }
+// A node on an hour-long timer (Black Lotus) counts as one up per zone at a time.
+for (const z of Object.values(out.zones))
+  for (const id of Object.keys(z.up))
+    if ((out.types[id]?.[4] ?? 0) >= 3600) {
+      const spots = z.sites.filter((s) => s[2].includes(+id)).length;
+      if (spots) z.up[id] = round(Math.min(z.up[id]!, 1 / spots), 3);
+    }
 
 const sites = Object.values(out.zones).reduce((n, z) => n + z.sites.length, 0);
 const multi = Object.values(out.zones).reduce((n, z) => n + z.sites.filter((s) => s[2].length > 1).length, 0);
