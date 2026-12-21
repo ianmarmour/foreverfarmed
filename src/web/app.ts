@@ -1084,8 +1084,8 @@ async function openRoute(zone: string): Promise<void> {
   let lines = H.lines.get(zone);
   if (!lines) H.lines.set(zone, (lines = get<RouteLines>(`data/routes/${zone}.json`)));
   const [nodes, maps, all, ix] = await Promise.all([(H.nodes ??= get<NodesFile>('data/nodes.json')), (S.maps ??= get<Maps>('data/maps.json').catch((): Maps => ({}))), lines, H.index!]);
-  // Round the paths' corners (they come from a grid, so they turn in sharp 45° steps): the line, its arrows and the
-  // rider all follow the smoothed curve.
+  // Round the paths' corners (they come from a grid, so they turn in sharp 45° steps): the line and the
+  // rider both follow the smoothed curve.
   // The paths step from square to square of a 4 yd grid. Detail under 1.5 squares is that staircase, not the way, so
   // it goes before the corners are rounded. Line units are 0.01% of the map, whose box is in yards.
   const zb = nodes.zones[zone]!.box, ydPerUnit = Math.max(zb[3] - zb[1], zb[2] - zb[0]) / 10000;
@@ -1104,18 +1104,6 @@ async function openRoute(zone: string): Promise<void> {
     if (!herbs.length) return '';
     return `<span class="rspot ${on.has(i) ? 'on' : 'off'}" data-si="${i}" style="left:${st[0]}%;top:${st[1]}%" title="Can grow: ${esc(herbs.join(', '))}">${LEAF}</span>`;
   }).join('');
-  // Arrows along the line, evenly spaced (on screen the map is 1002 wide by 668 tall), pointing the way it's ridden.
-  const flat = legs.flatMap((l) => l[3]);
-  let total = 0;
-  for (let i = 2; i + 1 < flat.length; i += 2) total += Math.hypot((flat[i]! - flat[i - 2]!) * 1002, (flat[i + 1]! - flat[i - 1]!) * 668);
-  const every = total / 28, arrows: string[] = [];
-  for (let i = 2, run = every / 2; i + 1 < flat.length; i += 2) {
-    const dx = (flat[i]! - flat[i - 2]!) * 1002, dy = (flat[i + 1]! - flat[i - 1]!) * 668, seg = Math.hypot(dx, dy);
-    for (run += seg; run >= every && seg > 0; run -= every) {
-      const f = 1 - (run - every) / seg, x = flat[i - 2]! + (flat[i]! - flat[i - 2]!) * f, y = flat[i - 1]! + (flat[i + 1]! - flat[i - 1]!) * f;
-      arrows.push(`<span class="rarrow" style="left:${x / 100}%;top:${y / 100}%;--a:${(Math.atan2(dy, dx) * 180 / Math.PI).toFixed(0)}deg"></span>`);
-    }
-  }
   const line = legs.flatMap((l) => l[3]).join(' ').replace(/(\d+) (\d+)/g, '$1,$2');
   const lapMin = sum[0] / 60;
   $('#drawer').innerHTML = `
@@ -1128,7 +1116,7 @@ async function openRoute(zone: string): Promise<void> {
     <h3 class="d-h">Route</h3>
     <div class="rmap" id="rmap"><div class="rview" id="rview"><img src="data/maps/${map[0]}-hd.webp" onerror="this.onerror=null;this.src='data/maps/${map[0]}.webp'" alt="Map of ${esc(map[1])}" draggable="false"><canvas class="rmini" id="rmini"></canvas>
       <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" aria-hidden="true"><polyline class="rshade" points="${line}"/><polyline class="rline" points="${line}"/><polyline class="rdone" id="rdone" points=""/></svg>
-      ${arrows.join('')}${spots}<span class="rider" id="rider"><svg viewBox="-10 -10 20 20"><path d="M9,0 L-7,5 L-7,-5 Z"/></svg></span></div>
+      ${spots}<span class="rider" id="rider"><svg viewBox="-10 -10 20 20"><path d="M9,0 L-7,5 L-7,-5 Z"/></svg></span></div>
       <div class="rzoom"><button data-zoom="in" aria-label="Zoom in">+</button><button data-zoom="out" aria-label="Zoom out">−</button><button data-zoom="fit">Fit route</button><button data-zoom="zone">Whole zone</button></div></div>
     <div class="rplay">
       <button class="rbtn" id="rplay" aria-label="Play">${PLAY}</button>
@@ -1137,7 +1125,7 @@ async function openRoute(zone: string): Promise<void> {
       <span class="rtime" id="rtime"></span>
       <select id="rspeed" aria-label="Playback speed"><option value="30">×30</option><option value="60" selected>×60</option><option value="120">×120</option></select>
     </div>
-    <div class="rlegend"><span><i class="rkey on">${LEAF}</i>Herb spot on the loop</span><span><i class="rkey next">${LEAF}</i>Next spot</span><span><i class="rkey off"></i>Spot the loop skips</span><span><i class="rkey arrow"></i>Way to ride</span></div>
+    <div class="rlegend"><span><i class="rkey on">${LEAF}</i>Herb spot on the loop</span><span><i class="rkey next">${LEAF}</i>Next spot</span><span><i class="rkey off"></i>Spot the loop skips</span></div>
     <h3 class="d-h">Herbs</h3>
     <div class="loot"><div class="lh herbs"><span>Herb</span><span>Per Hour</span><span>Gold / Hour</span></div>
       ${items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
