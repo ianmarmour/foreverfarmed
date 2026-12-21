@@ -950,6 +950,8 @@ const H = {
   nodes: null as Promise<NodesFile> | null,
   lines: new Map<string, Promise<RouteLines>>(),
   rows: [] as HerbRow[],
+  /** The herb board's search. */
+  q: '',
   run: 0,
   open: '',
   play: { t: 0, total: 0, on: false, last: 0, frames: [] as [number, number, number, number, number, number][],
@@ -1055,22 +1057,23 @@ async function renderHerbs(): Promise<void> {
   if (!S.data) return;
   const run = ++H.run;
   try { localStorage.setItem(HERB_STORE, JSON.stringify({ skill: +$<HTMLInputElement>('#hskill').value, speed: +$<HTMLSelectElement>('#hspeed').value, fall: +$<HTMLSelectElement>('#hfall').value })); } catch { /* not remembered */ }
-  $('#hstatus').textContent = 'Loading the herb loops…';
   const ix = await (H.index ??= get<RoutesIndex>('data/routes/index.json'));
   if (run !== H.run) return;
   const set = herbSettings(ix);
-  if (!set) { H.rows = []; renderHerbTable(); $('#hstatus').textContent = `Loops start at herbalism ${ix.skills[0]}.`; return; }
+  if (!set) { H.rows = []; renderHerbTable(`Loops start at herbalism ${ix.skills[0]}.`); return; }
   H.rows = Object.entries(ix.zones).flatMap(([zone, z]) => {
     const loop = z.combos[set.combo] ?? -1, sum = z.loops[loop];
     return sum ? [priced(zone, z.name, loop, sum)] : [];
   }).filter((r) => r.perHour > 0);
   renderHerbTable();
-  $('#hstatus').textContent = `${H.rows.length} zones · loops for herbalism ${set.skill}, ranked by gold per hour on the ${houseLabel()} auction house`;
 }
-function renderHerbTable(): void {
-  const rows = [...H.rows].sort((a, b) => b.perHour - a.perHour);
-  $('#hgrid tbody').innerHTML = rows.map(({ zone, name, sum, perHour, items }, i) => `<tr data-route="${zone}"${zone === H.open ? ' class="sel"' : ''}>
-      <td class="rk col-rk">${i + 1}</td>
+function renderHerbTable(empty = 'No zone or herb matches. Try another search.'): void {
+  // Ranked on every loop; a search only hides rows, so the ranks stay put.
+  const q = norm(H.q);
+  const rows = [...H.rows].sort((a, b) => b.perHour - a.perHour).map((r, i) => ({ ...r, rank: i + 1 }))
+    .filter((r) => !q || norm(r.name).includes(q) || r.items.some(([id]) => norm(itemName(id)).includes(q)));
+  $('#hgrid tbody').innerHTML = !rows.length ? `<tr><td class="empty" colspan="7">${esc(empty)}</td></tr>` : rows.map(({ zone, name, sum, perHour, items, rank }) => `<tr data-route="${zone}"${zone === H.open ? ' class="sel"' : ''}>
+      <td class="rk col-rk">${rank}</td>
       <td class="item mob"><b>${esc(name)}</b><small>${fmtInt(sum[2])} spawns</small></td>
       <td class="gold big">${money(perHour, true)}</td>
       <td>${Math.round(sum[0] / 60)} min</td>
@@ -1319,9 +1322,11 @@ document.addEventListener('click', (e) => {
   if (zoom) { zoomAt(zoom === 'in' ? 2 : 0.5); return; }
   const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-region],[data-faction],[data-lootby],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
   // The Settings popover: its button toggles it; a click anywhere else closes it.
-  const pop = $('#settings');
-  if (target?.closest('#settings-btn')) { setSettings(pop.hidden); return; }
-  if (!pop.hidden && !target?.closest('#settings')) setSettings(false);
+  for (const id of ['settings', 'hsettings']) {
+    const pop = $(`#${id}`);
+    if (target?.closest(`#${id}-btn`)) { setSettings(pop.hidden, id); return; }
+    if (!pop.hidden && !target?.closest(`#${id}`)) setSettings(false, id);
+  }
   if (S.menu && !target?.closest('#menu, #add')) {
     S.menu = false;
     renderFilters();
@@ -1397,6 +1402,7 @@ function setCut(c: number): void {
 }
 document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
+  if (t.id === 'hq') { H.q = t.value.trim(); renderHerbTable(); return; }
   if (t.id === 'rscrub') { H.play.t = (+t.value / 1000) * H.play.total; placeRider(); return; }
   if (t.id === 'loot-q') {
     clearTimeout(lootTyping);
@@ -1425,19 +1431,19 @@ document.addEventListener('input', (e) => {
   clearTimeout(typing);
   typing = setTimeout(() => { S.q = t.value.trim(); S.limit = PAGE; renderTable(); }, 120);
 });
-function setSettings(open: boolean): void {
-  $('#settings').hidden = !open;
-  $('#settings-btn').setAttribute('aria-expanded', String(open));
+function setSettings(open: boolean, id = 'settings'): void {
+  $(`#${id}`).hidden = !open;
+  $(`#${id}-btn`).setAttribute('aria-expanded', String(open));
 }
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('#settings').hidden) { setSettings(false); return; }
+  for (const id of ['settings', 'hsettings']) if (e.key === 'Escape' && !$(`#${id}`).hidden) { setSettings(false, id); return; }
   if (e.key === 'Escape') {
     if (S.menu) { S.menu = false; renderFilters(); return; }
     if (S.item || S.mob) closeItem();
   }
   if (e.key === '/' && document.activeElement?.tagName !== 'INPUT') {
     e.preventDefault();
-    $('#q').focus();
+    $($('#herbs').hidden ? '#q' : '#hq').focus();
   }
 });
 // Following a "Link to this mob/item" or the back button: open what the hash names.

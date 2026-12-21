@@ -78,12 +78,8 @@ html.beta .modes { display: flex !important; }
 .modes button:hover { color: var(--ink2); }
 .modes button[aria-pressed='true'] { color: var(--ink); border-bottom-color: var(--gold); }
 /* Herbing tab (beta) */
-.herb-head { align-items: center; }
-.hsets { display: flex; gap: 10px; flex-wrap: wrap; }
-.hset { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink2); }
-.hset input, .hset select { height: var(--field); box-sizing: border-box; background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: var(--r); padding: 0 10px; font: inherit; font-size: 13px; font-weight: 400; }
-.hset input { width: 72px; }
-.hnote { margin: 0; color: var(--mute); font-size: 12.5px; }
+.set-pop.herb-pop { width: 360px; }
+.herb-pop .set-row select { width: 180px; }
 #hgrid tbody tr { cursor: pointer; }
 #hgrid tbody tr.sel td { background: #f2b33d14; }
 .rmap { position: relative; margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; line-height: 0; aspect-ratio: 1002 / 668; background: var(--bg2); }

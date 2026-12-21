@@ -35,13 +35,24 @@
 
   <main>
     <section class="board" id="herbs" hidden>
-      <div class="board-head herb-head">
-        <div class="hsets">
-          <label class="hset">Herbalism <input id="hskill" type="number" min="1" max="300" step="5" value="300" inputmode="numeric"></label>
-          <label class="hset">Travel <select id="hspeed"><option value="7">Walking</option><option value="9.8">Travel Form (+40%)</option><option value="11.2" selected>Mount (+60%)</option><option value="14">Epic Mount (+100%)</option></select></label>
-          <label class="hset">Max Fall Damage <select id="hfall"><option value="0">None</option><option value="1" selected>Half Health</option><option value="2">90% of Health</option></select></label>
+      <div class="board-head">
+        <div class="filters"></div>
+        <div class="settings">
+          <button class="set-btn" id="hsettings-btn" aria-expanded="false" aria-controls="hsettings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button>
+          <div class="set-pop herb-pop" id="hsettings" hidden>
+            <label class="set-row" title="Your herbalism skill: loops only count herbs you can pick.">Herbalism
+              <input id="hskill" type="number" min="1" max="300" step="5" value="300" inputmode="numeric"></label>
+            <label class="set-row" title="How you get around between herbs.">Travel
+              <select id="hspeed"><option value="7">Walking</option><option value="9.8">Travel Form (+40%)</option><option value="11.2" selected>Mount (+60%)</option><option value="14">Epic Mount (+100%)</option></select></label>
+            <label class="set-row" title="The most of your health a fall may cost: routes drop off ledges up to this height.">Max Fall Damage
+              <select id="hfall"><option value="0">None</option><option value="1" selected>Half Health</option><option value="2">90% of Health</option></select></label>
+          </div>
         </div>
-        <p class="hnote" id="hstatus"></p>
+        <label class="search">
+          <span class="sr">Search</span>
+          <input id="hq" type="search" placeholder="Search zones or herbs…" autocomplete="off" spellcheck="false">
+          <kbd>/</kbd>
+        </label>
       </div>
       <div class="table-wrap">
         <table class="grid" id="hgrid">
