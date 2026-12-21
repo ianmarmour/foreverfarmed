@@ -1514,7 +1514,7 @@ void (async function boot() {
     const want = link?.house ?? saved.h ?? m.houses[0]?.key ?? '';
     await loadHouse(m.houses.some((h) => h.key === want) ? want : (m.houses[0]?.key ?? ''));
   } catch (err) {
-    $('#status').innerHTML = `<span class="pulse stale"></span>Couldn't load the market data. Try again in a minute.`;
+    $('#status').innerHTML = `<span class="pulse stale"></span><span>Couldn't load the market data. Try again in a minute.</span>`;
     console.error(err);
   }
 })();
