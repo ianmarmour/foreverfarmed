@@ -1227,6 +1227,8 @@ async function openRoute(zone: string): Promise<void> {
     if (!can.length) return '';
     return `<span class="rspot ${on.has(i) ? 'on' : 'off'}" data-si="${i}" style="left:${st[0]}%;top:${st[1]}%" title="${g.can}: ${esc(can.join(', '))}">${g.node === 'h' ? LEAF : PICK}</span>`;
   }).join('');
+  // Nodes new in Forever (made-up ids below zero) have estimated yields: the panel says so.
+  const estimated = [...new Set(order.flatMap((i) => sites[i]![2].filter((id) => id < 0 && nodes.types[id]?.[1] === g.node).map((id) => nodes.types[id]![0])))];
   const line = legs.flatMap((l) => l[3]).join(' ').replace(/(\d+) (\d+)/g, '$1,$2');
   const lapMin = sum[0] / 60;
   $('#drawer').innerHTML = `
@@ -1251,7 +1253,7 @@ async function openRoute(zone: string): Promise<void> {
     <h3 class="d-h">${g.list}</h3>
     <div class="loot"><div class="lh herbs"><span>${g.item}</span><span>Per Hour</span><span>Gold / Hour</span></div>
       ${items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
-    <p class="d-note">${Math.round(sum[1] / 60)} min riding and ${Math.round((sum[0] - sum[1]) / 60)} min gathering a lap (${g.node === 'h' ? `${set.stopSecs} s a herb` : `2 s a swing, several swings a vein${set.remount ? `, ${set.remount} s to remount` : ''}`}). Grey dots are ${g.spots} this loop skips as not worth the ride.${g.node === 'o' ? ' Many veins are in caves and mines: the route rides into them.' : ''} ${g.node === 'h' ? 'Hover a spot to see what can grow there.' : 'Hover a spot to see which veins it can have.'}</p>`;
+    <p class="d-note">${Math.round(sum[1] / 60)} min riding and ${Math.round((sum[0] - sum[1]) / 60)} min gathering a lap (${g.node === 'h' ? `${set.stopSecs} s a herb` : `2 s a swing, several swings a vein${set.remount ? `, ${set.remount} s to remount` : ''}`}). Grey dots are ${g.spots} this loop skips as not worth the ride.${g.node === 'o' ? ' Many veins are in caves and mines: the route rides into them.' : ''} ${g.node === 'h' ? 'Hover a spot to see what can grow there.' : 'Hover a spot to see which veins it can have.'}${estimated.length ? ` ${esc(estimated.join(', '))} ${estimated.length > 1 ? 'are' : 'is'} new in Forever: what ${estimated.length > 1 ? 'they give' : 'it gives'} a gather is estimated until it's recorded.` : ''}</p>`;
   const r = { legs: legs.map(([site, stop, secs, l]) => ({ site, stop, secs, line: l })) };
   // The timeline: the rider never stops. A spot's expected gathering time (only some spots have a herb up) is spread
   // over the ride after it, so a loop still takes its full time.

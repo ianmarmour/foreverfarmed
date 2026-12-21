@@ -15,6 +15,7 @@ export const LANGS = Object.keys(LOCALES) as Lang[];
 
 const QUESTIE = 'https://raw.githubusercontent.com/Questie/QuestieDB/master/';
 const DROPTABLES = 'https://raw.githubusercontent.com/valcheffnet/DropTables/main/data/';
+const GATHERMATE = 'https://raw.githubusercontent.com/Nevcairiel/';
 const WAGO = 'https://wago.tools';
 const WAGO_TABLES = ['ItemSparse', 'Item', 'AreaTable', 'UiMap', 'Lock'] as const;
 type WagoTable = (typeof WAGO_TABLES)[number];
@@ -187,6 +188,17 @@ export class Sources {
     const loc = {} as Record<Lang, CsvRow[]>;
     for (const lang of LANGS) loc[lang] = read(`ItemSparse.${LOCALES[lang]}`);
     return { build, loc, ItemSparse: read('ItemSparse'), Item: read('Item'), AreaTable: read('AreaTable'), UiMap: read('UiMap'), Lock: read('Lock') };
+  }
+
+  /** GatherMate2_Data's WoW Forever herb and ore positions (Lua: zone uiMapID -> packed coordinate -> node id; taken
+   *  from Wowhead's map pins), and GatherMate2's own table of node ids by name. */
+  async gathermate(): Promise<{ herbs: string; ores: string; names: string }> {
+    const g = async (p: string, name: string): Promise<string> => (await this.get(GATHERMATE + p, `gathermate/${name}`))!;
+    return {
+      herbs: await g('GatherMate2_Data/master/forever/HerbalismData.lua', 'HerbalismData.lua'),
+      ores: await g('GatherMate2_Data/master/forever/MiningData.lua', 'MiningData.lua'),
+      names: await g('GatherMate2/master/Constants.lua', 'Constants.lua'),
+    };
   }
 
   async questie(): Promise<Questie> {

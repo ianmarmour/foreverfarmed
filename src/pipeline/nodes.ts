@@ -2,6 +2,10 @@
 // each spot, what share is up at once, how long one takes to come back, and what gathering one gives.
 //   spots: QuestieDB's Forever object data (zone map %). A spot that can grow several nodes (an ore spot that is Gold
 //     one time and Mithril the next) is listed once per node there; those become one site with a list of nodes.
+//     Zones QuestieDB has no spots for yet (Forever's new zones: Mount Hyjal, Riverglades, Shen'dralas, Zephras Isle)
+//     take theirs from GatherMate2_Data (its Forever node positions, taken from Wowhead's map pins), matched to the
+//     nodes by name. Its Forever-only nodes (Demonsage, Marefoil, Heavy Thorium Vein) have no 1.12 data: their skill,
+//     yields and swings are estimates from the nearest 1.12 nodes until a source records them.
 //   up at once and respawn: CMaNGOS 1.12 (source/classic.json.gz). Its pools keep only some of a zone's spawns of a node
 //     up; that share, from the 1.12 spawns inside the zone, applies to Forever's sites. A node 1.12 doesn't have in the
 //     zone takes its share across every zone; one 1.12 doesn't have at all counts as always up.
@@ -118,6 +122,82 @@ for (const id of Object.keys(out.types)) {
     z.up[id] = round(upShare(inZone) ?? overall.get(id) ?? typical, 3);
   }
 }
+// Forever's new zones, from GatherMate2_Data, where QuestieDB has no spots.
+const GM = await src.gathermate();
+/** A Lua section of GatherMate2's Constants: { ... } after `["Herb Gathering"] = `, braces matched. */
+const section = (text: string, name: string): string => {
+  const at = text.indexOf(`["${name}"] = {`);
+  if (at < 0) return '';
+  let depth = 0, i = text.indexOf('{', at);
+  const from = i;
+  for (; i < text.length; i++) { if (text[i] === '{') depth++; else if (text[i] === '}' && --depth === 0) break; }
+  return text.slice(from + 1, i);
+};
+/** GatherMate2 node id -> the node names it stands for (its name and any variants). */
+const gmNames = (sec: string): Map<number, string[]> => {
+  const out = new Map<number, string[]>();
+  for (const m of sec.matchAll(/\["([^"]+)"\]\s*=\s*(?:(\d+)|\{\s*id\s*=\s*(\d+),\s*variants\s*=\s*\{([^}]*)\})/g)) {
+    const id = Number(m[2] ?? m[3]);
+    const names = [m[1]!, ...[...(m[4] ?? '').matchAll(/"([^"]+)"/g)].map((v) => v[1]!)];
+    out.set(id, [...(out.get(id) ?? []), ...names]);
+  }
+  return out;
+};
+/** A GatherMate2 data file: zone uiMapID -> [x %, y %, node id][]. Coordinates pack as XXXXYYYY00 (hundredths of a %). */
+const gmData = (text: string): Map<number, [number, number, number][]> => {
+  const out = new Map<number, [number, number, number][]>();
+  for (const z of text.matchAll(/\[(\d+)\]\s*=\s*\{([^}]*)\}/g)) {
+    const list: [number, number, number][] = [];
+    for (const e of z[2]!.matchAll(/\[(\d+)\]\s*=\s*(\d+)/g)) {
+      const k = Number(e[1]);
+      list.push([Math.floor(k / 1e6) / 100, (Math.floor(k / 100) % 10000) / 100, Number(e[2])]);
+    }
+    out.set(Number(z[1]), list);
+  }
+  return out;
+};
+// Forever-only nodes: estimates from the nearest 1.12 nodes (made-up object ids below zero, by GatherMate2's id).
+const ofName = (n: string) => Object.entries(out.types).find(([, t]) => t[0] === n);
+const topHerbs = Object.values(out.types).filter((t) => t[1] === 'h' && t[2] >= 270);
+const herbUnits = round(median(topHerbs.map((t) => t[3][0]?.[2] ?? 1)), 2);
+const rich = ofName('Rich Thorium Vein')?.[1];
+const ESTIMATED: Record<string, NodesFile['types'][string]> = {
+  '-4401': ['Demonsage', 'h', 300, [[248821, 100, herbUnits]], 300, 1],
+  '-4402': ['Marefoil', 'h', 300, [[248823, 100, herbUnits]], 300, 1],
+  ...(rich ? { '-4201': ['Heavy Thorium Vein', 'o', 300, rich[3].map(([item, p, n]): [number, number, number] => [item === 10620 ? 248815 : item, p, n]), rich[4], rich[5]] as NodesFile['types'][string] } : {}),
+};
+const uiZone = new Map(Object.entries(maps).map(([zone, [ui]]) => [ui, zone]));
+const questieZones = new Set(Object.keys(out.zones));
+let gmPoints = 0, gmUnknown = 0;
+for (const [kind, data, sec] of [['h', GM.herbs, 'Herb Gathering'], ['o', GM.ores, 'Mining']] as const) {
+  const names = gmNames(section(GM.names, sec));
+  const typesFor = new Map<number, string[]>();
+  for (const [gid, ns] of names) {
+    const ids = Object.entries(out.types).filter(([, t]) => t[1] === kind && ns.includes(t[0])).map(([id]) => id);
+    if (!ids.length && ESTIMATED[`-${gid}`]?.[1] === kind) { out.types[`-${gid}`] = ESTIMATED[`-${gid}`]!; ids.push(`-${gid}`); }
+    if (ids.length) typesFor.set(gid, ids);
+  }
+  for (const [ui, list] of gmData(data)) {
+    const zone = uiZone.get(ui), where = boxOf.get(String(ui));
+    if (!zone || !where || questieZones.has(zone)) continue;
+    const z = (out.zones[zone] ??= { map: where.map, box: where.box, sites: [], up: {} });
+    const [minX, minY, maxX, maxY] = where.box, yx = (maxY - minY) / 100, yy = (maxX - minX) / 100;
+    for (const [px, py, gid] of list) {
+      const ids = typesFor.get(gid);
+      if (!ids) { gmUnknown++; continue; }
+      gmPoints++;
+      const site = z.sites.find((s) => Math.hypot((s[0] - px) * yx, (s[1] - py) * yy) <= SAME_SITE);
+      for (const id of ids) {
+        if (site) { if (!site[2].includes(+id)) site[2].push(+id); }
+        z.up[id] ??= round(overall.get(id) ?? typical, 3); // no 1.12 spawns here: the node's share elsewhere
+      }
+      if (!site) z.sites.push([round(px, 2), round(py, 2), ids.map(Number)]);
+    }
+  }
+}
+for (const [zone, z] of Object.entries(out.zones)) if (!z.sites.length) delete out.zones[zone]; // only nodes we don't know
+log(`GatherMate2_Data: ${gmPoints} points in zones QuestieDB has none for${gmUnknown ? `, ${gmUnknown} of nodes we don't know` : ''}`);
+
 // A node on an hour-long timer (Black Lotus) counts as one up per zone at a time.
 for (const z of Object.values(out.zones))
   for (const id of Object.keys(z.up))
