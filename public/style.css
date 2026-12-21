@@ -116,7 +116,7 @@ html.beta .beta-tag { display: inline-flex !important; }
 .rbtn:hover { border-color: var(--mute); }
 .rbtn svg { width: 14px; height: 14px; fill: currentColor; }
 #rscrub { flex: 1; accent-color: #f2c14e; }
-.rtime { font-size: 12.5px; color: var(--mute); font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; }
+.rtime { font-size: 12.5px; color: var(--mute); font-variant-numeric: tabular-nums; white-space: pre; }
 .lh.herbs, .lr.herbs { grid-template-columns: minmax(0, 1fr) 80px 96px; }
 .board-head { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
 .filters { position: relative; flex: 1; min-width: 280px; }

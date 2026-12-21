@@ -1378,7 +1378,8 @@ function placeRider(): void {
   const scrub = document.getElementById('rscrub') as HTMLInputElement | null;
   if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round((p.t / p.total) * 1000));
   const time = document.getElementById('rtime');
-  if (time) time.textContent = `${clock(p.t)} / ${clock(p.total)}`;
+  // The time so far padded with figure spaces (as wide as a digit) to the total's length, so the label never changes width.
+  if (time) { const total = clock(p.total); time.textContent = `${clock(p.t).padStart(total.length, '\u2007')} / ${total}`; }
   // The lap so far fades; the next stop is ringed.
   const done = document.getElementById('rdone');
   if (done) {
