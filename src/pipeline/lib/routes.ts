@@ -6,9 +6,9 @@
 // yards), and stop at each site that has a node up (gathering, then remounting; an ore vein takes several swings, each
 // with its own loot). A site has a herb up with the share
 // of that herb's spots its pools keep up (public/data/nodes.json); a lap shorter than the respawn finds the spots it
-// picked last time not back yet. Mobs cost time: riding past them (the seconds the paths file gives each leg), and
-// fighting the ones in reach of a site when stopping there (their health at the character's damage a second; an elite a
-// fixed half minute, slipped away from or fought).
+// picked last time not back yet. Mobs cost time: riding past them (the seconds the paths file gives each leg: fights
+// worked out at its reference damage a second), and fighting the ones in reach of a site when stopping there (their
+// health at the character's damage a second; an elite a fixed half minute, slipped away from or fought).
 import type { NodesFile, PathsFile } from '../../shared/types.d.ts';
 
 export interface RouteSettings {
@@ -47,7 +47,8 @@ export interface Route {
   /** expected herbs gathered a lap and gold (copper) an hour */
   nodesPerLap: number;
   perHour: number;
-  /** health of the mobs fought a lap, on average (part of lapSecs, at the settings' dps) */
+  /** health of the mobs fought a lap, on average, at stops and on the way (part of lapSecs: at the settings' dps at stops,
+   *  at the paths file's reference dps on the way, which the settings' dps should match) */
   hpPerLap: number;
   /** per herb item: [item, units an hour, copper an hour] */
   items: [number, number, number][];
@@ -97,10 +98,10 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   // Travel time between every pair of these sites: shortest paths over the legs (a leg may pass other herb spots).
   const time = (g: number, w: number, mob = 0): number => g / s.speed + w / SWIM + mob;
   const adj = new Map<number, [number, number][]>();
-  const shapeOf = new Map<string, number>();
+  const shapeOf = new Map<string, number>(), hpOf = new Map<string, number>();
   for (const [from, list] of Object.entries(legs)) {
     adj.set(+from, list.map(([to, g, w, , mob]) => [to, time(g, w, mob)]));
-    for (const [to, , , shape] of list) shapeOf.set(`${from}>${to}`, shape);
+    for (const [to, , , shape, , hp] of list) { shapeOf.set(`${from}>${to}`, shape); if (hp) hpOf.set(`${from}>${to}`, hp); }
   }
   const idx = new Map(sites.map((x, k) => [x.i, k]));
   const n = sites.length;
@@ -167,6 +168,7 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
     const line: number[] = [];
     const hops = chain(a, b, adj);
     hops.forEach(([x, y]) => {
+      hp += hpOf.get(`${x}>${y}`) ?? 0; // the mobs fought on the way
       const pts = input.shapes?.[shapeOf.get(`${x}>${y}`) ?? -1] ?? [];
       line.push(...(line.length ? pts.slice(2) : pts)); // the joins are shared
     });

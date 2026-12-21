@@ -4,7 +4,7 @@
 //     one time and Mithril the next) is listed once per node there; those become one site with a list of nodes.
 //     Zones QuestieDB has no spots for yet (Forever's new zones: Mount Hyjal, Riverglades, Shen'dralas, Zephras Isle)
 //     take theirs from GatherMate2_Data (its Forever node positions, taken from Wowhead's map pins), matched to the
-//     nodes by name. Its Forever-only nodes have no 1.12 data: Demonsage's yields are Wowhead's recorded ones; Marefoil's
+//     nodes by name (a name is the 1.12 object of that name that spawns most, not its rare event copies). Its Forever-only nodes have no 1.12 data: Demonsage's yields are Wowhead's recorded ones; Marefoil's
 //     and Heavy Thorium Vein's skill, yields and swings are estimates from the nearest 1.12 nodes until one is recorded.
 //   up at once and respawn: CMaNGOS 1.12 (source/classic.json.gz). Its pools keep only some of a zone's spawns of a node
 //     up; that share, from the 1.12 spawns inside the zone, applies to Forever's sites. A node 1.12 doesn't have in the
@@ -176,7 +176,11 @@ for (const [kind, data, sec] of [['h', GM.herbs, 'Herb Gathering'], ['o', GM.ore
   const names = gmNames(section(GM.names, sec));
   const typesFor = new Map<number, string[]>();
   for (const [gid, ns] of names) {
-    const ids = Object.entries(out.types).filter(([, t]) => t[1] === kind && ns.includes(t[0])).map(([id]) => id);
+    // A name is one node: the 1.12 object with that name that spawns most (Mountain Silversage, not its rare Felwood and
+    // Zul'Gurub event copies, which would split each spot's chance three ways).
+    const named = Object.entries(out.types).filter(([, t]) => t[1] === kind && ns.includes(t[0]));
+    const main = named.sort(([a], [b]) => (C.objects[b]?.spawns ?? 0) - (C.objects[a]?.spawns ?? 0))[0];
+    const ids = main ? [main[0]] : [];
     if (!ids.length && ESTIMATED[`-${gid}`]?.[1] === kind) { out.types[`-${gid}`] = ESTIMATED[`-${gid}`]!; ids.push(`-${gid}`); }
     if (ids.length) typesFor.set(gid, ids);
   }

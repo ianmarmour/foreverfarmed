@@ -15,7 +15,7 @@ import { OUT, STATE, fetchRetry, logger, readJson, writeJson } from './lib/util.
 import { place, readGroups, readObjFiles, readPlacements, readTriangles, type Placement } from './lib/wmo.ts';
 
 const WAGO = 'https://wago.tools';
-const VERSION = 4; // bump when the path rules change, to work every zone out again
+const VERSION = 5; // bump when the path rules change, to work every zone out again
 const NEAR_MODEL = 30; // yards: a placed model this close to an ore site is read for its floors
 const ORE_VERSION = 2; // bump when the cave and model floor rules change, to work every zone's ore paths out again
 const FALLS = [0, 0.5, 0.9]; // share of health a drop may cost: none (14.6 yd), half (42 yd), 90% (64 yd)
@@ -196,12 +196,12 @@ for (const [zone, z] of Object.entries(nodes.zones)) {
           return id;
         };
         const list = [...found]
-          .flatMap(([t, l]) => (siteAt.get(t) ?? []).map((j) => [j, Math.round(l.ground), Math.round(l.swim), t, Math.round(l.mob * 10) / 10] as const))
-          .concat((siteAt.get(s) ?? []).filter((j) => j !== sites[i]![1]).map((j) => [j, 0, 0, s, 0] as const)) // sharing the spot
+          .flatMap(([t, l]) => (siteAt.get(t) ?? []).map((j) => [j, Math.round(l.ground), Math.round(l.swim), t, Math.round(l.mob * 10) / 10, Math.round(l.mobHp)] as const))
+          .concat((siteAt.get(s) ?? []).filter((j) => j !== sites[i]![1]).map((j) => [j, 0, 0, s, 0, 0] as const)) // sharing the spot
           // swimming is about 2.4 times slower than a mount; a second lost to mobs is 11.2 yards of riding
           .sort((a, b) => a[1] + a[2] * 2.4 + a[4] * 11.2 - (b[1] + b[2] * 2.4 + b[4] * 11.2))
           .slice(0, NEAREST);
-        legs[f]![sites[i]![1]] = list.map(([j, gy, sy, t, m]): PathsFile['legs'][number][string][number] => (m ? [j, gy, sy, shapeTo(t), m] : [j, gy, sy, shapeTo(t)]));
+        legs[f]![sites[i]![1]] = list.map(([j, gy, sy, t, m, hp]): PathsFile['legs'][number][string][number] => (m ? [j, gy, sy, shapeTo(t), m, hp] : [j, gy, sy, shapeTo(t)]));
       });
     });
     const data: PathsFile = { falls: FALLS, legs, ...(Object.keys(fight).length ? { fight } : {}) };

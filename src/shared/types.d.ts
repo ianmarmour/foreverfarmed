@@ -152,8 +152,8 @@ export interface PathsFile {
   falls: number[];
   /** per fall setting: site (its index in nodes.json's zone sites) -> its nearest sites by travel
    *  [site, yards ridden, yards swum, the leg's shape (an index into the zone's shapes file), seconds lost to mobs on
-   *  the way (absent: none)] */
-  legs: Record<string, ([number, number, number, number] | [number, number, number, number, number])[]>[];
+   *  the way, at lib/paths.ts's REF_DPS, and the health of the ordinary mobs fought in them (both absent: none)] */
+  legs: Record<string, ([number, number, number, number] | [number, number, number, number, number, number])[]>[];
   /** site -> what a gatherer fights there: [health of the ordinary mobs in reach, elites in reach] (absent: none) */
   fight?: Record<string, [number, number]>;
 }

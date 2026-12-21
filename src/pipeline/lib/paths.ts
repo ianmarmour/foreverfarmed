@@ -8,8 +8,8 @@
 //   - never through holes or outside the terrain, unless the models placed in the world are given (lib/floors.ts):
 //     then a cave mouth's floor stands in for the hole, and cave, mine and upper floors are travelled like the ground.
 //     The ground and a model's own floors meet only at a hole (a cave mouth), never through rock.
-//   - keep clear of mobs that attack (when given): riding through one's aggro radius costs time (it chases, dazes and
-//     dismounts), so a path goes around a camp when going around is quicker than the trouble.
+//   - keep clear of mobs that attack (when given): riding through one's aggro radius costs a fight (it chases, dazes and
+//     dismounts you: its health at REF_DPS, then remounting), so a path goes around a camp when going around is quicker.
 import type { HostileFile } from '../../shared/types.d.ts';
 import type { Floors } from './floors.ts';
 import { UNIT, steepness, type ZoneGrid } from './terrain.ts';
@@ -29,28 +29,33 @@ export interface Leg {
   swim: number;
   /** the largest drop taken, yards (0: none) */
   drop: number;
-  /** seconds lost to mobs on the way (see danger) */
+  /** seconds lost to mobs on the way (see danger), and the health of the ordinary ones fought in them */
   mob: number;
+  mobHp: number;
 }
 
 /** How far (yards) a mob of this level notices a level-60 player: 20 yards at the same level, a yard less for each level
  *  below, a yard more for each above (never under 5). */
 export const aggroRadius = (level: number): number => Math.max(5, 20 + level - 60);
-/** Seconds a mob costs a rider who passes through its aggro radius (its chase, a daze, a dismount): an elite more. */
-export const PASS_SECS = 3, ELITE_PASS_SECS = 30;
+/** What a mob costs a rider who passes through its aggro radius: it chases, dazes and dismounts, so it's fought (its
+ *  health at REF_DPS, the damage a second paths and loops are worked out at; a page rescales to its own), then the rider
+ *  remounts. An elite costs a fixed half minute (slipped away from, or fought with help). */
+export const REF_DPS = 350, REMOUNT_SECS = 3, ELITE_PASS_SECS = 30;
 
-/** Each square's cost for mobs, in seconds a yard: a mob adds its pass cost spread over its aggro circle's width, so
- *  riding straight through costs the pass cost and clipping its edge less. Overlapping mobs add up. */
-export function danger(g: ZoneGrid, mobs: HostileFile[string]): Float32Array {
-  const out = new Float32Array(g.rows * g.cols);
-  for (const [px, py, level, , elite] of mobs) {
-    const R = aggroRadius(level), perYard = (elite ? ELITE_PASS_SECS : PASS_SECS) / (2 * R);
+/** Each square's cost for mobs, a yard: seconds (secs) and the health fought (hp). A mob adds its pass cost spread over
+ *  its aggro circle's width, so riding straight through costs the whole fight and clipping its edge a share. Overlapping
+ *  mobs add up. */
+export interface MobCost { secs: Float32Array; hp: Float32Array }
+export function danger(g: ZoneGrid, mobs: HostileFile[string]): MobCost {
+  const secs = new Float32Array(g.rows * g.cols), hpYard = new Float32Array(g.rows * g.cols);
+  for (const [px, py, level, hp, elite] of mobs) {
+    const R = aggroRadius(level), perYard = (elite ? ELITE_PASS_SECS : hp / REF_DPS + REMOUNT_SECS) / (2 * R), hpPer = elite ? 0 : hp / (2 * R);
     const r0 = (py / 100) * g.rows, k0 = (px / 100) * g.cols, span = Math.ceil(R / UNIT);
     for (let r = Math.max(0, Math.floor(r0) - span); r <= Math.min(g.rows - 1, Math.floor(r0) + span); r++)
       for (let k = Math.max(0, Math.floor(k0) - span); k <= Math.min(g.cols - 1, Math.floor(k0) + span); k++)
-        if (Math.hypot(r + 0.5 - r0, k + 0.5 - k0) * UNIT <= R) out[r * g.cols + k]! += perYard;
+        if (Math.hypot(r + 0.5 - r0, k + 0.5 - k0) * UNIT <= R) { secs[r * g.cols + k]! += perYard; hpYard[r * g.cols + k]! += hpPer; }
   }
-  return out;
+  return { secs, hp: hpYard };
 }
 
 /** What each square is for travel: 0 out of bounds, 1 ground, 2 steep-but-rideable ground, 3 swim, 4 too steep. */
@@ -87,7 +92,7 @@ const N8: [number, number, number][] = [[-1, 0, 1], [1, 0, 1], [0, -1, 1], [0, 1
  * `radius` yards of riding, and prev, each square's previous square on the way (to draw a path). Its buffers are
  * reused from one search to the next (only the squares a search touched are reset).
  */
-export function traveller(g: ZoneGrid, kind: Uint8Array, floors?: Floors, mobCost?: Float32Array): (from: number, targets: Set<number>, radius: number, maxFall: number) => { legs: Map<number, Leg>; prev: Int32Array } {
+export function traveller(g: ZoneGrid, kind: Uint8Array, floors?: Floors, mobCost?: MobCost): (from: number, targets: Set<number>, radius: number, maxFall: number) => { legs: Map<number, Leg>; prev: Int32Array } {
   const cells = g.rows * g.cols, extra = floors ? floors.cell.length : 0, n = cells + extra;
   // Every node's kind and level: the grid's squares, then the extra floors.
   const kindOf = new Uint8Array(n), lvl = new Float32Array(n);
@@ -98,7 +103,7 @@ export function traveller(g: ZoneGrid, kind: Uint8Array, floors?: Floors, mobCos
   // A model's floor (an extra floor, or a cave mouth's over a hole) and the ground meet only at a hole.
   const model = (i: number): boolean => i >= cells || g.hole[i] === 1;
   const time = new Float64Array(n).fill(Infinity);
-  const ground = new Float32Array(n), swim = new Float32Array(n), drop = new Float32Array(n), mob = new Float32Array(n);
+  const ground = new Float32Array(n), swim = new Float32Array(n), drop = new Float32Array(n), mob = new Float32Array(n), mobHp = new Float32Array(n);
   // How far the traveller has been falling on reaching a node: steep steps down in a row are one fall.
   const falling = new Float32Array(n);
   const prev = new Int32Array(n).fill(-1);
@@ -111,7 +116,7 @@ export function traveller(g: ZoneGrid, kind: Uint8Array, floors?: Floors, mobCos
     touched.length = 0;
     const heap = new Heap();
     time[from] = 0;
-    ground[from] = swim[from] = drop[from] = falling[from] = mob[from] = 0;
+    ground[from] = swim[from] = drop[from] = falling[from] = mob[from] = mobHp[from] = 0;
     touched.push(from);
     heap.push(from, 0);
     const found = new Map<number, Leg>();
@@ -120,7 +125,7 @@ export function traveller(g: ZoneGrid, kind: Uint8Array, floors?: Floors, mobCos
       const [i, t] = heap.pop();
       if (t > time[i]!) continue;
       if (t > limit) break;
-      if (targets.has(i) && i !== from) found.set(i, { ground: ground[i]!, swim: swim[i]!, drop: drop[i]!, mob: mob[i]! });
+      if (targets.has(i) && i !== from) found.set(i, { ground: ground[i]!, swim: swim[i]!, drop: drop[i]!, mob: mob[i]!, mobHp: mobHp[i]! });
       const ci = cellOf(i), r = (ci / g.cols) | 0, k = ci - r * g.cols;
       const here = lvl[i]!, ki = kindOf[i]!, mi = model(i);
       for (const [dr, dk, d] of N8) {
@@ -155,7 +160,7 @@ export function traveller(g: ZoneGrid, kind: Uint8Array, floors?: Floors, mobCos
           }
           const swimming = ki === 3 && kj === 3;
           // Comfort: steep-but-rideable ground and a ledge (too few rideable neighbours) cost more.
-          const dm = mobCost ? run * mobCost[cellOf(j)]! : 0;
+          const dm = mobCost ? run * mobCost.secs[cellOf(j)]! : 0;
           const dt = (run / (swimming ? SWIM : RIDE)) * (kj === 2 ? 1.3 : 1) * (narrow[j] ? 1.5 : 1) + dm;
           const nt = t + dt;
           if (nt < time[j]!) {
@@ -165,6 +170,7 @@ export function traveller(g: ZoneGrid, kind: Uint8Array, floors?: Floors, mobCos
             swim[j] = swim[i]! + (swimming ? run : 0);
             drop[j] = Math.max(drop[i]!, fall);
             mob[j] = mob[i]! + dm;
+            mobHp[j] = mobHp[i]! + (mobCost ? run * mobCost.hp[cellOf(j)]! : 0);
             falling[j] = kj === 3 ? 0 : fall; // riding on (fall 0) or landing in water ends a fall
             prev[j] = i;
             heap.push(j, nt);
