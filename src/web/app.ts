@@ -1302,15 +1302,18 @@ function placeRider(): void {
 function tick(now: number): void {
   const p = H.play;
   if (!p.on || !document.getElementById('rider')) { p.on = false; return; }
-  if (p.last) p.t = (p.t + ((now - p.last) / 1000) * PLAYBACK) % p.total;
+  if (p.last) p.t = Math.min(p.total, p.t + ((now - p.last) / 1000) * PLAYBACK);
   p.last = now;
   placeRider();
-  requestAnimationFrame(tick);
+  // One lap, then it stops at the end (play again starts over).
+  if (p.t >= p.total) setPlaying(false);
+  else requestAnimationFrame(tick);
 }
 function setPlaying(on: boolean): void {
   const p = H.play;
   p.on = on && p.total > 0;
   p.last = 0;
+  if (p.on && p.t >= p.total) p.t = 0;
   const b = document.getElementById('rplay');
   if (b) { b.innerHTML = p.on ? PAUSE : PLAY; b.setAttribute('aria-label', p.on ? 'Pause' : 'Play'); }
   if (p.on) requestAnimationFrame(tick);
