@@ -1071,7 +1071,7 @@ function renderHerbTable(): void {
   const rows = [...H.rows].sort((a, b) => b.perHour - a.perHour);
   $('#hgrid tbody').innerHTML = rows.map(({ zone, name, sum, perHour, items }, i) => `<tr data-route="${zone}"${zone === H.open ? ' class="sel"' : ''}>
       <td class="rk col-rk">${i + 1}</td>
-      <td class="item mob"><b>${esc(name)}</b><small>${fmtInt(sum[2])} herb spots</small></td>
+      <td class="item mob"><b>${esc(name)}</b><small>${fmtInt(sum[2])} spawns</small></td>
       <td class="gold big">${money(perHour, true)}</td>
       <td>${Math.round(sum[0] / 60)} min</td>
       <td class="col-ah">${fmtInt((sum[3] * 3600) / sum[0])}</td>
