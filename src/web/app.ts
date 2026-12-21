@@ -2,9 +2,8 @@
 // data/h/<region>-<house>.json (one auction house, refreshed hourly). Compiled to public/app.js by `npm run web`.
 // Views live in the URL hash as plain names: #us-110, #us-110-items, #us-110-mob-1837, #us-110-item-2589.
 import type {
-  Category, HouseFile, Icons, ItemRow, Items, Kind, Maps, Meta, MobRow, MobSource, Names, NodesFile, PathsFile, PoolChunk, PoolEntry, ShapesFile, Source, SourceKind, Version,
+  Category, HouseFile, Icons, ItemRow, Items, Kind, Maps, Meta, MobRow, MobSource, Names, NodesFile, PoolChunk, PoolEntry, RouteLines, RoutesIndex, RouteSummary, Source, SourceKind, Version,
 } from '../shared/types.d.ts';
-import { bestRoute, type Route, type RouteSettings } from './routes.js';
 
 /* ---------- helpers ---------- */
 function $<T extends HTMLElement = HTMLElement>(s: string): T {
@@ -942,11 +941,13 @@ function toggle(set: Set<string>, id: string): void {
 /* ---------- herb routes (beta) ---------- */
 // The Herbing tab: every zone's best herbing loop for the settings, ranked by gold per hour at this house; a route's
 // panel draws the loop on the zone's map with a rider that plays it through.
+/** A loop priced at this house. */
+interface HerbRow { zone: string; name: string; loop: number; sum: RouteSummary; perHour: number; items: [number, number, number][] }
 const H = {
+  index: null as Promise<RoutesIndex> | null,
   nodes: null as Promise<NodesFile> | null,
-  paths: new Map<string, Promise<PathsFile | null>>(),
-  shapes: new Map<string, Promise<ShapesFile>>(),
-  rows: [] as { zone: string; name: string; r: Route }[],
+  lines: new Map<string, Promise<RouteLines>>(),
+  rows: [] as HerbRow[],
   run: 0,
   open: '',
   play: { t: 0, total: 0, on: false, last: 0, frames: [] as [number, number, number, number, number, number][] },
@@ -1011,79 +1012,78 @@ function unitValue(id: number): number {
   if (!r?.price || r.sold < 5 || S.items[id]?.[5] === 'v') return sell;
   return Math.max(sell, Math.min(r.price, r.gold / r.sold) * AH_CUT);
 }
-function herbSettings(): RouteSettings {
+/** The settings, as the precomputed loops number them: travel, fall, and the highest skill step at or under the skill. */
+function herbSettings(ix: RoutesIndex): { skill: number; combo: number; stopSecs: number } | null {
   const skill = Math.min(300, Math.max(1, Math.round(+$<HTMLInputElement>('#hskill').value || 300)));
-  const speed = +$<HTMLSelectElement>('#hspeed').value || 11.2;
-  // Each stop: 2 s to gather, then 3 s to summon a mount again, or a global cooldown back into travel form.
-  const stop = 2 + (speed >= 11 ? 3 : speed > 7 ? 1.5 : 0);
-  return { skill, speed, fall: +$<HTMLSelectElement>('#hfall').value || 0, stopSecs: stop };
+  const speed = ix.speeds.indexOf(+$<HTMLSelectElement>('#hspeed').value), fall = +$<HTMLSelectElement>('#hfall').value || 0;
+  let step = -1;
+  ix.skills.forEach((v, i) => { if (v <= skill) step = i; });
+  if (speed < 0 || step < 0) return null;
+  const sp = ix.speeds[speed]!;
+  return { skill, combo: (speed * ix.falls.length + fall) * ix.skills.length + step, stopSecs: 2 + (sp >= 11 ? 3 : sp > 7 ? 1.5 : 0) };
 }
-const zonePaths = (zone: string): Promise<PathsFile | null> => {
-  let p = H.paths.get(zone);
-  if (!p) H.paths.set(zone, (p = get<PathsFile>(`data/paths/${zone}.json`).catch(() => null)));
-  return p;
-};
-/** Work out every zone's loop, a zone at a time so the board fills in as it goes; a newer run stops an older one. */
+/** A precomputed loop at this house's prices. */
+function priced(zone: string, name: string, loop: number, sum: RouteSummary): HerbRow {
+  const laps = 3600 / sum[0];
+  const items = sum[5].map(([id, u]): [number, number, number] => [id, u * laps, u * laps * unitValue(id)]).sort((x, y) => y[2] - x[2]);
+  return { zone, name, loop, sum, perHour: items.reduce((v, x) => v + x[2], 0), items };
+}
+/** The board: every zone's precomputed loop for the settings, priced at this house. Nothing is worked out here. */
 async function renderHerbs(): Promise<void> {
   if (!S.data) return;
   const run = ++H.run;
-  const set = herbSettings();
-  try { localStorage.setItem(HERB_STORE, JSON.stringify(set)); } catch { /* not remembered */ }
-  const [nodes, maps] = await Promise.all([(H.nodes ??= get<NodesFile>('data/nodes.json')), (S.maps ??= get<Maps>('data/maps.json').catch((): Maps => ({})))]);
-  const zones = Object.keys(nodes.zones).filter((z) => maps[z]);
-  H.rows = [];
-  for (const [i, zone] of zones.entries()) {
-    if (run !== H.run) return;
-    $('#hstatus').textContent = `Working out the best loop in each zone… ${i + 1} of ${zones.length}`;
-    const paths = await zonePaths(zone);
-    if (run !== H.run) return;
-    const r = paths ? bestRoute({ zone: nodes.zones[zone]!, types: nodes.types, paths, valueOf: unitValue }, set) : null;
-    if (r && r.perHour > 0) H.rows.push({ zone, name: maps[zone]![1], r });
-    renderHerbTable(nodes);
-    await new Promise((ok) => setTimeout(ok, 0));
-  }
+  try { localStorage.setItem(HERB_STORE, JSON.stringify({ skill: +$<HTMLInputElement>('#hskill').value, speed: +$<HTMLSelectElement>('#hspeed').value, fall: +$<HTMLSelectElement>('#hfall').value })); } catch { /* not remembered */ }
+  $('#hstatus').textContent = 'Loading the herb loops…';
+  const ix = await (H.index ??= get<RoutesIndex>('data/routes/index.json'));
+  if (run !== H.run) return;
+  const set = herbSettings(ix);
+  if (!set) { H.rows = []; renderHerbTable(); $('#hstatus').textContent = `Loops start at herbalism ${ix.skills[0]}.`; return; }
+  H.rows = Object.entries(ix.zones).flatMap(([zone, z]) => {
+    const loop = z.combos[set.combo] ?? -1, sum = z.loops[loop];
+    return sum ? [priced(zone, z.name, loop, sum)] : [];
+  }).filter((r) => r.perHour > 0);
+  renderHerbTable();
   $('#hstatus').textContent = `${H.rows.length} zones · loops for herbalism ${set.skill}, ranked by gold per hour on the ${houseLabel()} auction house`;
 }
-function renderHerbTable(nodes: NodesFile): void {
-  const rows = [...H.rows].sort((a, b) => b.r.perHour - a.r.perHour);
-  $('#hgrid tbody').innerHTML = rows.map(({ zone, name, r }, i) => {
-    const skill = Math.max(...r.order.flatMap((s) => (nodes.zones[zone]?.sites[s]?.[2] ?? []).map((id) => (nodes.types[id]?.[1] === 'h' ? nodes.types[id]![2] : 0))));
-    return `<tr data-route="${zone}"${zone === H.open ? ' class="sel"' : ''}>
+function renderHerbTable(): void {
+  const rows = [...H.rows].sort((a, b) => b.perHour - a.perHour);
+  $('#hgrid tbody').innerHTML = rows.map(({ zone, name, sum, perHour, items }, i) => `<tr data-route="${zone}"${zone === H.open ? ' class="sel"' : ''}>
       <td class="rk col-rk">${i + 1}</td>
-      <td class="item mob"><b>${esc(name)}</b><small>${fmtInt(r.order.length)} herb spots</small></td>
-      <td class="gold big">${money(r.perHour, true)}</td>
-      <td>${Math.round(r.lapSecs / 60)} min</td>
-      <td class="col-ah">${fmtInt((r.nodesPerLap * 3600) / r.lapSecs)}</td>
-      <td class="col-pool">${skill}</td>
-      <td class="col-drops l"><div class="chips-ic">${r.items.slice(0, 3).map(([id]) => `<span class="ic-q q-${itemRef(id).q}" title="${esc(itemName(id))}">${icon(id, 28)}</span>`).join('')}</div></td></tr>`;
-  }).join('');
+      <td class="item mob"><b>${esc(name)}</b><small>${fmtInt(sum[2])} herb spots</small></td>
+      <td class="gold big">${money(perHour, true)}</td>
+      <td>${Math.round(sum[0] / 60)} min</td>
+      <td class="col-ah">${fmtInt((sum[3] * 3600) / sum[0])}</td>
+      <td class="col-pool">${sum[4]}</td>
+      <td class="col-drops l"><div class="chips-ic">${items.slice(0, 3).map(([id]) => `<span class="ic-q q-${itemRef(id).q}" title="${esc(itemName(id))}">${icon(id, 28)}</span>`).join('')}</div></td></tr>`).join('');
 }
 /** A route's panel: the loop on the zone's map with a rider, and what it earns. */
 async function openRoute(zone: string): Promise<void> {
   S.mob = 0; S.item = 0; S.back = null;
   H.open = zone;
   H.play.on = false;
-  const [nodes, maps, paths] = await Promise.all([H.nodes!, S.maps!, zonePaths(zone)]);
-  let shapes = H.shapes.get(zone);
-  if (!shapes) H.shapes.set(zone, (shapes = get<ShapesFile>(`data/paths/${zone}.shapes.json`).catch((): ShapesFile => [])));
-  const lines = await shapes;
-  if (H.open !== zone || !paths) return;
-  const set = herbSettings();
-  const r = bestRoute({ zone: nodes.zones[zone]!, types: nodes.types, paths, shapes: lines, valueOf: unitValue, polishMs: 300 }, set);
+  const row = H.rows.find((r) => r.zone === zone);
+  if (!row) return;
+  let lines = H.lines.get(zone);
+  if (!lines) H.lines.set(zone, (lines = get<RouteLines>(`data/routes/${zone}.json`)));
+  const [nodes, maps, all, ix] = await Promise.all([(H.nodes ??= get<NodesFile>('data/nodes.json')), (S.maps ??= get<Maps>('data/maps.json').catch((): Maps => ({}))), lines, H.index!]);
+  const legs = all[row.loop];
   const map = maps[zone];
-  if (!r || !map) return;
+  const set = herbSettings(ix);
+  if (H.open !== zone || !legs || !map || !set) return;
+  const { sum, perHour, items } = row;
+  const order = legs.map((l) => l[0]);
   const sites = nodes.zones[zone]!.sites;
-  const on = new Set(r.order);
-  const dot = (i: number, cls: string): string => { const s = sites[i]!; return `<i class="${cls}" style="left:${s[0]}%;top:${s[1]}%"></i>`; };
-  const spots = sites.map((s, i) => (s[2].some((id) => nodes.types[id]?.[1] === 'h') ? dot(i, on.has(i) ? 'on' : 'off') : '')).join('');
-  const line = r.legs.flatMap((l) => l.line).join(' ').replace(/(\d+) (\d+)/g, '$1,$2');
-  const lapMin = r.lapSecs / 60;
+  const on = new Set(order);
+  const dot = (i: number, cls: string): string => { const st = sites[i]!; return `<i class="${cls}" style="left:${st[0]}%;top:${st[1]}%"></i>`; };
+  const spots = sites.map((st, i) => (st[2].some((id) => nodes.types[id]?.[1] === 'h') ? dot(i, on.has(i) ? 'on' : 'off') : '')).join('');
+  const line = legs.flatMap((l) => l[3]).join(' ').replace(/(\d+) (\d+)/g, '$1,$2');
+  const lapMin = sum[0] / 60;
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
-    <div class="d-head"><div><div class="d-name">${esc(map[1])}</div><div class="d-sub">Loop of ${fmtInt(r.order.length)} herb spots · herbalism ${set.skill} · ${houseLabel()}</div></div></div>
+    <div class="d-head"><div><div class="d-name">${esc(map[1])}</div><div class="d-sub">Loop of ${fmtInt(sum[2])} herb spots · herbalism ${set.skill} · ${houseLabel()}</div></div></div>
     <div class="d-prices">
-      <div class="d-price"><span>${money(r.perHour)}</span><span class="d-chg flat">gold per hour</span><span></span></div>
-      <div class="d-price"><span>${lapMin < 10 ? lapMin.toFixed(1) : Math.round(lapMin)} min</span><span class="d-chg flat">a lap · ${fmtInt(r.nodesPerLap)} herbs</span><span></span></div>
+      <div class="d-price"><span>${money(perHour)}</span><span class="d-chg flat">gold per hour</span><span></span></div>
+      <div class="d-price"><span>${lapMin < 10 ? lapMin.toFixed(1) : Math.round(lapMin)} min</span><span class="d-chg flat">a lap · ${fmtInt(sum[3])} herbs</span><span></span></div>
     </div>
     <h3 class="d-h">Route</h3>
     <div class="rmap" id="rmap"><div class="rview" id="rview"><img src="data/maps/${map[0]}-hd.webp" onerror="this.onerror=null;this.src='data/maps/${map[0]}.webp'" alt="Map of ${esc(map[1])}" draggable="false"><div class="rmini" id="rmini"></div>
@@ -1098,8 +1098,9 @@ async function openRoute(zone: string): Promise<void> {
     </div>
     <h3 class="d-h">Herbs</h3>
     <div class="loot"><div class="lh herbs"><span>Herb</span><span>Per Hour</span><span>Gold / Hour</span></div>
-      ${r.items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
-    <p class="d-note">${Math.round(r.rideSecs / 60)} min riding and ${Math.round((r.lapSecs - r.rideSecs) / 60)} min gathering a lap (${set.stopSecs} s a herb). Grey dots: herb spots this loop skips as not worth the ride.</p>`;
+      ${items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
+    <p class="d-note">${Math.round(sum[1] / 60)} min riding and ${Math.round((sum[0] - sum[1]) / 60)} min gathering a lap (${set.stopSecs} s a herb). Grey dots: herb spots this loop skips as not worth the ride.</p>`;
+  const r = { legs: legs.map(([site, stop, secs, l]) => ({ site, stop, secs, line: l })) };
   // The timeline: at each stop the rider waits its gathering time, then rides the line to the next stop.
   const frames: typeof H.play.frames = [];
   let t = 0;
@@ -1128,7 +1129,7 @@ async function openRoute(zone: string): Promise<void> {
   } else H.fit = { z: 1, x: 0, y: 0 };
   setView(H.fit);
   placeRider();
-  renderHerbTable(nodes);
+  renderHerbTable();
   showDrawer();
   $('#drawer').scrollTop = 0;
 }
@@ -1267,7 +1268,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('change', (e) => {
   const t = e.target as HTMLSelectElement;
-  if (t.id === 'hspeed' || t.id === 'hfall' || t.id === 'hskill') { void renderHerbs(); if (H.open) void openRoute(H.open); return; }
+  if (t.id === 'hspeed' || t.id === 'hfall' || t.id === 'hskill') { void renderHerbs().then(() => { if (H.open) void openRoute(H.open); }); return; }
   if (t.id === 'ruleset') switchHouse({ ruleset: t.value });
   if (t.id === 'hops' && LAYER_HOPS.includes(+t.value)) {
     S.hops = +t.value;
@@ -1361,7 +1362,7 @@ window.addEventListener('hashchange', () => {
 void (async function boot() {
   if (BETA) {
     try {
-      const h = JSON.parse(localStorage.getItem(HERB_STORE) ?? '{}') as Partial<RouteSettings>;
+      const h = JSON.parse(localStorage.getItem(HERB_STORE) ?? '{}') as { skill?: number; speed?: number; fall?: number };
       if (h.skill) $<HTMLInputElement>('#hskill').value = String(h.skill);
       if (h.speed) $<HTMLSelectElement>('#hspeed').value = String(h.speed);
       if (h.fall !== undefined) $<HTMLSelectElement>('#hfall').value = String(h.fall);

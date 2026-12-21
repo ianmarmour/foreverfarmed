@@ -156,3 +156,22 @@ export interface PathsFile {
 /** The lines of one zone's legs (public/data/paths/<zone>.shapes.json, loaded only to draw a route): the line ridden
  *  from one site to the next, as x, y pairs in hundredths of a percent of the zone map. */
 export type ShapesFile = number[][];
+
+/** Herb loops worked out ahead of time (public/data/routes/index.json): for every zone, the best loop for each
+ *  combination of settings, chosen at reference prices (the median over every auction house). A page prices a loop
+ *  at its own house from the herbs a lap yields. */
+export interface RoutesIndex {
+  /** when the loops were worked out (unix seconds) */
+  built: number;
+  /** the settings worked out: a combination's number is (speed * falls.length + fall) * skills.length + skill */
+  speeds: number[];
+  falls: string[];
+  skills: number[];
+  /** zone (area id) -> per combination: the loop's index in the zone's file (routes/<zone>.json), or -1 for none */
+  zones: Record<string, { name: string; combos: number[]; loops: RouteSummary[] }>;
+}
+/** [seconds a lap, seconds riding, herb spots, herbs gathered a lap, highest skill on it, [item, units a lap][]] */
+export type RouteSummary = [number, number, number, number, number, [number, number][]];
+/** One zone's loops (public/data/routes/<zone>.json), to draw: per loop, stop by stop: [site, seconds at the stop,
+ *  seconds riding to the next stop, the line ridden (x, y pairs in hundredths of a percent of the zone map)]. */
+export type RouteLines = [number, number, number, number[]][][];

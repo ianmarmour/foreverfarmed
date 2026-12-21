@@ -1,12 +1,12 @@
 // Herbing routes (beta): the best closed loop through a zone's herbs, for a character's skill, travel speed and
-// fall setting, valued at an auction house's prices. Pure computation, no page: the page and the pipeline's checks
-// both use it.
+// fall setting, valued at reference prices. Pure computation: npm run routes works out every zone's loops with it
+// ahead of time (src/pipeline/routes.ts).
 //
 // A loop is ridden over and over. Each lap: ride every leg (terrain paths from public/data/paths, ground and swim
 // yards), and stop at each site that has a herb up (gathering, then remounting). A site has a herb up with the share
 // of that herb's spots its pools keep up (public/data/nodes.json); a lap shorter than the respawn finds the spots it
 // picked last time not back yet.
-import type { NodesFile, PathsFile } from '../shared/types.d.ts';
+import type { NodesFile, PathsFile } from '../../shared/types.d.ts';
 
 export interface RouteSettings {
   /** herbalism skill */
@@ -100,6 +100,12 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   if (keep.length < 2) return null;
 
   const sym = (a: number, b: number): number => (T[a]![b]! + T[b]![a]!) / 2;
+  const nearCache = new Map<number, number[]>();
+  const closest = (a: number): number[] => {
+    let l = nearCache.get(a);
+    if (!l) { l = keep.filter((x) => x !== a).sort((x, y) => sym(a, x) - sym(a, y)).slice(0, 16); nearCache.set(a, l); }
+    return l;
+  };
 
   // Loops to try: the whole zone, and loops of a few sizes around its richest spots (where the most herb value lies
   // within a short ride). Each is trimmed of detours that don't pay; the one earning the most an hour wins.
@@ -115,7 +121,7 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   }
   let tour: number[] = [], bestRate = -1;
   for (const set of starts) {
-    const t = trim(twoOpt(nearestTour(set, sym), sym));
+    const t = trim(twoOpt(nearestTour(set, sym), sym, closest));
     const rate = lapValue(t) / lapTime(t);
     if (rate > bestRate) { bestRate = rate; tour = t; }
   }
@@ -182,9 +188,9 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
       if (!worst || worstScore >= rate) break;
       const [at, len] = worst;
       tour = tour.filter((_, i) => (i - at + n) % n >= len);
-      if (round % 5 === 4) tour = twoOpt(tour, sym);
+      if (round % 10 === 9) tour = twoOpt(tour, sym, closest);
     }
-    return twoOpt(tour, sym);
+    return twoOpt(tour, sym, closest);
   }
 
   function lapTime(t: number[]): number {
@@ -259,19 +265,48 @@ function nearestTour(keep: number[], d: (a: number, b: number) => number): numbe
   return tour;
 }
 
-/** Untangle the loop: reverse any stretch whose ends are better joined the other way, until nothing improves. */
-function twoOpt(tour: number[], d: (a: number, b: number) => number): number[] {
+/** Untangle the loop: reverse any stretch whose ends are better joined the other way, until nothing improves.
+ *  Up to 250 stops every pair of joins is tried; above that only joins to each stop's nearest others (near), which finds
+ *  nearly all the gains at a fraction of the work. */
+function twoOpt(tour: number[], d: (a: number, b: number) => number, near?: (a: number) => number[]): number[] {
   const t = [...tour], n = t.length;
+  if (n < 5) return t;
+  if (n <= 250 || !near) {
+    for (let improved = true, passes = 0; improved && passes < 50; passes++) {
+      improved = false;
+      for (let i = 0; i < n - 2; i++)
+        for (let j = i + 2; j < n - (i === 0 ? 1 : 0); j++) {
+          const a = t[i]!, b = t[i + 1]!, c = t[j]!, e = t[(j + 1) % n]!;
+          if (d(a, c) + d(b, e) < d(a, b) + d(c, e) - 1e-6) {
+            for (let l = i + 1, r = j; l < r; l++, r--) [t[l], t[r]] = [t[r]!, t[l]!];
+            improved = true;
+          }
+        }
+    }
+    return t;
+  }
+  const pos = new Map<number, number>();
+  t.forEach((v, i) => pos.set(v, i));
+  const reverse = (i: number, j: number): void => {
+    let len = ((j - i + n) % n) + 1;
+    for (let l = i, r = j; len > 1; len -= 2) {
+      const x = t[l]!, y = t[r]!;
+      t[l] = y; t[r] = x; pos.set(y, l); pos.set(x, r);
+      l = (l + 1) % n; r = (r - 1 + n) % n;
+    }
+  };
   for (let improved = true, passes = 0; improved && passes < 50; passes++) {
     improved = false;
-    for (let i = 0; i < n - 2; i++)
-      for (let j = i + 2; j < n - (i === 0 ? 1 : 0); j++) {
-        const a = t[i]!, b = t[i + 1]!, c = t[j]!, e = t[(j + 1) % n]!;
-        if (d(a, c) + d(b, e) < d(a, b) + d(c, e) - 1e-6) {
-          for (let l = i + 1, r = j; l < r; l++, r--) [t[l], t[r]] = [t[r]!, t[l]!];
-          improved = true;
-        }
+    for (let i = 0; i < n; i++) {
+      const a = t[i]!, b = t[(i + 1) % n]!;
+      for (const c of near(a)) {
+        const j = pos.get(c);
+        if (j === undefined) continue; // not on this loop
+        const e = t[(j + 1) % n]!;
+        if (c === b || e === a) continue;
+        if (d(a, c) + d(b, e) < d(a, b) + d(c, e) - 1e-6) { reverse((i + 1) % n, j); improved = true; break; }
       }
+    }
   }
   return t;
 }
