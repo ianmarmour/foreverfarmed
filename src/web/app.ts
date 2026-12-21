@@ -1127,7 +1127,6 @@ async function openRoute(zone: string): Promise<void> {
       <span class="rtime" id="rtime"></span>
       <select id="rspeed" aria-label="Playback speed"><option value="30">×30</option><option value="60" selected>×60</option><option value="120">×120</option></select>
     </div>
-    <div class="rlegend"><span><i class="rkey on">${LEAF}</i>Herb spot on the loop</span><span><i class="rkey next">${LEAF}</i>Next spot</span><span><i class="rkey off"></i>Spot the loop skips</span></div>
     <h3 class="d-h">Herbs</h3>
     <div class="loot"><div class="lh herbs"><span>Herb</span><span>Per Hour</span><span>Gold / Hour</span></div>
       ${items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
