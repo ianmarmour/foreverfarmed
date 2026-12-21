@@ -194,29 +194,43 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   };
 
   // Drop what doesn't pay: a run of consecutive spots (one spot, or a whole side valley ridden in and back out) whose
-  // ride and stops earn less a second than the loop as a whole is better skipped. Repeat until every run pays its
-  // way, re-tidying the loop as it shrinks.
+  // removal makes the loop earn more an hour: its value against the ride and stops it saves, counting that a shorter
+  // lap finds fewer spots back (and, with layer swaps, more of its laps on a fresh layer). Repeat until no run's removal
+  // helps, re-tidying the loop as it shrinks. Spots are summed by respawn, so a removal is weighed without a pass over
+  // the loop.
   function trim(start: number[]): number[] {
+    const timers = [...new Set(sites.map((x) => x.respawn))], C = timers.length;
+    const cls = sites.map((x) => timers.indexOf(x.respawn));
+    const earn = (sum: Float64Array, run: Float64Array, lap: number): number => {
+      if (lap <= 0) return -Infinity;
+      let v = 0;
+      for (let c = 0; c < C; c++) v += (sum[c]! - run[c]!) * upShare(Math.min(1, lap / timers[c]!), lap);
+      return v / lap;
+    };
+    const sum = new Float64Array(C), run = new Float64Array(C), none = new Float64Array(C);
     let tour = start;
     for (let round = 0; round < 200 && tour.length > 3; round++) {
-      const n = tour.length, rate = lapValue(tour) / lapTime(tour);
-      let worst: [number, number] | null = null, worstScore = Infinity;
+      const n = tour.length, lap = lapTime(tour);
+      sum.fill(0);
+      for (const k of tour) sum[cls[k]!]! += sites[k]!.value;
+      let best: [number, number] | null = null, bestRate = earn(sum, none, lap) * (1 + 1e-9);
       for (let at = 0; at < n; at++) {
         const before = tour[(at - 1 + n) % n]!;
-        let value = 0, inside = 0, stops = 0;
+        let inside = 0, stops = 0;
+        run.fill(0);
         for (let len = 1; len <= Math.min(40, n - 3); len++) {
           const k = tour[(at + len - 1) % n]!;
-          value += sites[k]!.value;
+          run[cls[k]!]! += sites[k]!.value;
           stops += sites[k]!.stop;
           if (len > 1) inside += sym(tour[(at + len - 2) % n]!, k);
           const after = tour[(at + len) % n]!;
           const saved = sym(before, tour[at]!) + inside + sym(k, after) - sym(before, after) + stops;
-          const score = value / Math.max(saved, 0.1);
-          if (score < worstScore) { worstScore = score; worst = [at, len]; }
+          const rate = earn(sum, run, lap - saved);
+          if (rate > bestRate) { bestRate = rate; best = [at, len]; }
         }
       }
-      if (!worst || worstScore >= rate) break;
-      const [at, len] = worst;
+      if (!best) break;
+      const [at, len] = best;
       tour = tour.filter((_, i) => (i - at + n) % n >= len);
       if (round % 10 === 9) tour = twoOpt(tour, sym, closest);
     }

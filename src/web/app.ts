@@ -1170,7 +1170,7 @@ function atDps(sum: RouteSummary, refDps: number | undefined): RouteSummary {
   const hp = sum[6] ?? 0;
   if (!hp || !refDps) return sum;
   const lap = Math.max(sum[1], sum[0] + hp * (1 / S.dps - 1 / refDps));
-  return [lap, sum[1], sum[2], sum[3], sum[4], sum[5], hp];
+  return [lap, sum[1], sum[2], sum[3], sum[4], sum[5], hp, sum[7]];
 }
 /** A loop's summary with the setting's layer swaps: that many laps an hour (at most every lap) find every spot up
  *  (the summary's fresh herbs a lap) instead of only the spots back since the lap before. */
