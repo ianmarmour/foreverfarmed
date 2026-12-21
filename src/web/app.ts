@@ -952,21 +952,53 @@ const H = {
   play: { t: 0, total: 0, on: false, last: 0, frames: [] as [number, number, number, number, number, number][] },
   /** The route map's view: zoom, and the map point (% across, % down) at its top-left corner; fit: the loop's view. */
   view: { z: 1, x: 0, y: 0 },
+  /** The open zone's continent and box, for placing its minimap tiles; the tiles already placed. */
+  mini: { map: 0, box: [0, 0, 0, 0] as [number, number, number, number], placed: new Set<string>() },
   fit: { z: 1, x: 0, y: 0 },
 };
 /** Show the route map at a zoom and position (kept inside the map). Dots, line and rider keep their size. */
+const MAX_ZOOM = 40;
+const TILE_YD = 1600 / 3;
+/** The game's minimap pictures under the view, blended in as the map zooms past 2.5× (fully at 5×). Tiles load only
+ *  once they come into view; a tile missing (open sea) just stays hidden. */
+function placeMinimap(): void {
+  const layer = document.getElementById('rmini');
+  if (!layer) return;
+  const { z, x, y } = H.view, { map, box, placed } = H.mini;
+  layer.style.opacity = String(Math.min(0.92, Math.max(0, (z - 2.5) / 2.5)));
+  if (z < 2.5) return;
+  const [minX, minY, maxX, maxY] = box, w = maxY - minY, h = maxX - minX, span = 100 / z;
+  // The world yards the view covers, with a tile of margin.
+  const yHi = maxY - ((x - 5) / 100) * w, yLo = maxY - ((x + span + 5) / 100) * w;
+  const xHi = maxX - ((y - 5) / 100) * h, xLo = maxX - ((y + span + 5) / 100) * h;
+  for (let col = Math.floor(32 - yHi / TILE_YD); col <= Math.floor(32 - yLo / TILE_YD); col++)
+    for (let row = Math.floor(32 - xHi / TILE_YD); row <= Math.floor(32 - xLo / TILE_YD); row++) {
+      const key = `${col}_${row}`;
+      if (placed.has(key)) continue;
+      placed.add(key);
+      const tx = (32 - row) * TILE_YD, ty = (32 - col) * TILE_YD; // the tile's north-west corner
+      const img = document.createElement('img');
+      img.src = `data/minimap/${map}/${key}.webp`;
+      img.alt = '';
+      img.draggable = false;
+      img.onerror = (): void => img.remove();
+      Object.assign(img.style, { left: `${((maxY - ty) / w) * 100}%`, top: `${((maxX - tx) / h) * 100}%`, width: `${(TILE_YD / w) * 100}%`, height: `${(TILE_YD / h) * 100}%` });
+      layer.append(img);
+    }
+}
 function setView(v: { z: number; x: number; y: number }): void {
-  const z = Math.min(12, Math.max(1, v.z)), span = 100 / z;
+  const z = Math.min(MAX_ZOOM, Math.max(1, v.z)), span = 100 / z;
   H.view = { z, x: Math.min(100 - span, Math.max(0, v.x)), y: Math.min(100 - span, Math.max(0, v.y)) };
   const el = document.getElementById('rview');
   if (!el) return;
   el.style.transform = `scale(${z}) translate(${-H.view.x}%, ${-H.view.y}%)`;
   el.style.setProperty('--z', String(z));
+  placeMinimap();
   placeRider();
 }
 /** Zoom by a factor, keeping the map point under (fx, fy) (0..1 across the frame) where it is. */
 function zoomAt(factor: number, fx = 0.5, fy = 0.5): void {
-  const { z, x, y } = H.view, nz = Math.min(12, Math.max(1, z * factor));
+  const { z, x, y } = H.view, nz = Math.min(MAX_ZOOM, Math.max(1, z * factor));
   const px = x + (fx * 100) / z, py = y + (fy * 100) / z;
   setView({ z: nz, x: px - (fx * 100) / nz, y: py - (fy * 100) / nz });
 }
@@ -1054,7 +1086,7 @@ async function openRoute(zone: string): Promise<void> {
       <div class="d-price"><span>${lapMin < 10 ? lapMin.toFixed(1) : Math.round(lapMin)} min</span><span class="d-chg flat">a lap · ${fmtInt(r.nodesPerLap)} herbs</span><span></span></div>
     </div>
     <h3 class="d-h">Route</h3>
-    <div class="rmap" id="rmap"><div class="rview" id="rview"><img src="data/maps/${map[0]}-hd.webp" onerror="this.onerror=null;this.src='data/maps/${map[0]}.webp'" alt="Map of ${esc(map[1])}" draggable="false">
+    <div class="rmap" id="rmap"><div class="rview" id="rview"><img src="data/maps/${map[0]}-hd.webp" onerror="this.onerror=null;this.src='data/maps/${map[0]}.webp'" alt="Map of ${esc(map[1])}" draggable="false"><div class="rmini" id="rmini"></div>
       <svg viewBox="0 0 10000 10000" preserveAspectRatio="none" aria-hidden="true"><polyline class="rshade" points="${line}"/><polyline class="rline" points="${line}"/></svg>
       ${spots}<span class="rider" id="rider"><svg viewBox="-10 -10 20 20"><path d="M9,0 L-6,7 L-3,0 L-6,-7 Z"/></svg></span></div>
       <div class="rzoom"><button data-zoom="in" aria-label="Zoom in">+</button><button data-zoom="out" aria-label="Zoom out">−</button><button data-zoom="fit">Fit route</button><button data-zoom="zone">Whole zone</button></div></div>
@@ -1085,6 +1117,7 @@ async function openRoute(zone: string): Promise<void> {
     }
   }
   H.play = { t: 0, total: t, on: false, last: 0, frames };
+  H.mini = { map: nodes.zones[zone]!.map, box: nodes.zones[zone]!.box, placed: new Set() };
   // Open zoomed to the loop: its extent with a margin (in % of the map, the same scale both ways on screen).
   const xs: number[] = [], ys: number[] = [];
   for (const l of r.legs) for (let i = 0; i + 1 < l.line.length; i += 2) { xs.push(l.line[i]! / 100); ys.push(l.line[i + 1]! / 100); }

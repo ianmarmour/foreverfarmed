@@ -21,6 +21,18 @@ export function readWdt(b: Buffer): [number, number, number][] {
   return out;
 }
 
+/** Each tile's minimap texture (the picture the game's minimap shows): [column, row, BLP file id]. */
+export function readMinimaps(b: Buffer): [number, number, number][] {
+  const maid = chunks(b).get('MAID');
+  if (!maid) throw new Error('WDT without MAID');
+  const out: [number, number, number][] = [];
+  for (let i = 0; i < 4096; i++) {
+    const mm = b.readUInt32LE(maid[0] + i * 32 + 28);
+    if (b.readUInt32LE(maid[0] + i * 32) && mm) out.push([i % 64, Math.floor(i / 64), mm]);
+  }
+  return out;
+}
+
 /** A tile's north-west corner in world yards. */
 export const tileCorner = (col: number, row: number): [number, number] => [(32 - row) * TILE, (32 - col) * TILE];
 
