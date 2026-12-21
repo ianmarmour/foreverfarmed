@@ -4,7 +4,8 @@ What to farm in **WoW Forever**: every mob's **full** loot table, priced from li
 for every EU and US auction house, refreshed every hour.
 
 Mobs are ranked by the gold an hour of farming them earns; any item opens with its price chart, sales and stock
-estimates and every place it comes from. Region/ruleset/faction switching, nine languages and links you can share,
+estimates and every place it comes from. Region/ruleset/faction switching, nine languages and links you can share
+(`/grinding`, `/herbing/felwood`, `/mob/1837`, `/item/8846`, with the auction house after the `#`),
 plus:
 
 - **Every mob**: 5,300+ mobs with loot, including elites, rares, bosses, dungeons, raids, battlegrounds,
