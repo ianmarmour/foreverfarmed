@@ -53,6 +53,10 @@ img { display: block; }
 .seg .horde[aria-pressed='true'] { color: #ff8a7a; }
 .seg .neutral[aria-pressed='true'] { color: #f2cd7a; }
 .pick { background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: var(--r); padding: 6px 8px; font: inherit; font-size: 13px; }
+/* The top bar's switches and dropdowns: one height, border included */
+.controls .seg, .controls .pick { height: 34px; box-sizing: border-box; }
+.controls .seg button { height: 100%; }
+.controls .pick { padding-top: 0; padding-bottom: 0; }
 
 /* ---------- status ---------- */
 .status { min-height: 38px; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; padding: 14px 24px; font-size: 12.5px; color: var(--mute); border-bottom: 1px solid var(--line); background: var(--bg2); }
