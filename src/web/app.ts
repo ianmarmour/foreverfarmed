@@ -986,7 +986,7 @@ function toggle(set: Set<string>, id: string): void {
   else set.add(id);
 }
 
-/* ---------- gathering routes: herbs, and ore (beta) ---------- */
+/* ---------- gathering routes: herbs and ore ---------- */
 /** The Herbing and Mining tabs share one board, panel and map; what differs: */
 type Gather = 'herb' | 'mine';
 const GATHER = {
@@ -1459,10 +1459,8 @@ document.addEventListener('pointermove', (e) => {
 const endDrag = (): void => { drag = null; document.getElementById('rmap')?.classList.remove('dragging'); };
 document.addEventListener('pointerup', endDrag);
 document.addEventListener('pointercancel', endDrag);
-/** Beta mode (?beta=1, remembered per browser): early features such as the Mining tab show. */
-const BETA = document.documentElement.classList.contains('beta');
 function setMode(mode: string): void {
-  const tab: 'grind' | Gather = mode === 'herb' ? 'herb' : mode === 'mine' && BETA ? 'mine' : 'grind';
+  const tab: 'grind' | Gather = mode === 'herb' ? 'herb' : mode === 'mine' ? 'mine' : 'grind';
   const gather = tab !== 'grind';
   document.documentElement.classList.toggle('mode-herb', gather);
   $('#board').hidden = gather;
