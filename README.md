@@ -146,7 +146,7 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 |---|---|
 | `src/shared/types.d.ts` | the data files' types, shared by the scripts and the page |
 | `src/web/app.ts` | the page (compiled to `public/app.js`) |
-| `src/pipeline/build-loot.ts` | the Forever loot database: `public/data/loot/` |
+| `src/pipeline/build-loot.ts` | the Forever loot database: `public/data/loot/`. A short list of player-reported facts (`REPORTED`: how many of a mob there are and its respawn) corrects mobs no source covers, such as one that walks about and so shows up at several NorgannonDB positions |
 | `src/pipeline/fetch-ah.ts` | every auction house: `public/data/h/`, `public/data/meta.json` |
 | `src/pipeline/icons.ts` | item icons as sprite sheets: `public/data/icons/` (one request per sheet instead of one per icon) |
 | `src/pipeline/maps.ts` | zone map images from the client: `public/data/maps/` |

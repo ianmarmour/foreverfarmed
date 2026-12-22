@@ -35,6 +35,11 @@ import { OUT as DATA, ROOT, STATE, logger, readJson, round, surprise, writeJson 
 const OUT = path.join(DATA, 'loot');
 const POOL_CHUNKS = 64;
 const PRIOR = 10; // the 1.12 rate weighs at least as much as this many looted Forever corpses
+// What players report where no source has it: the 1.12 tables don't know Forever's new mobs, and NorgannonDB's
+// recorded positions of one mob that walks about read as several spawns. How many there are, and the respawn.
+const REPORTED: Record<number, { spawns: number; respawn: number }> = {
+  249225: { spawns: 1, respawn: 480 }, // Ghostfang Alpha (Mount Hyjal): one, back 8 minutes after it dies
+};
 const CONFLICT = 12; // surprise() above this: about 1 in 160,000 or less that the 1.12 rate explains Forever's counts
 const force = process.argv.includes('--force');
 const log = logger('loot');
@@ -473,12 +478,13 @@ for (const [npc, list] of pools) {
   const minL = dt?.minLevel || q?.minLevel || 0;
   const maxL = dt?.maxLevel || q?.maxLevel || minL;
   if (maxL >= 63 || (q?.maxLevel ?? 0) >= 63) flags |= 32; // skull level
-  const spawns = Math.max(cl?.spawns ?? 0, countPoints(q?.spawns));
+  const reported = REPORTED[npc];
+  const spawns = reported?.spawns ?? Math.max(cl?.spawns ?? 0, countPoints(q?.spawns));
   // Respawn timers and pools come from 1.12 (else NorgannonDB's timer). When Forever has more spawn points than 1.12, the extra ones count too.
-  const respawn = cl?.respawn ?? norgRespawn.get(npc) ?? 0;
+  const respawn = reported?.respawn ?? cl?.respawn ?? norgRespawn.get(npc) ?? 0;
   const rank = q?.rank ?? cl?.rank ?? 0;
   // Without 1.12 data every spawn point counts as up, except for a rare or boss: one at a time, wherever it appears.
-  const live = cl?.live ? round(cl.live * (cl.spawns > 0 ? Math.max(1, spawns / cl.spawns) : 1), 2) : rank >= 2 ? 1 : spawns;
+  const live = reported ? reported.spawns : cl?.live ? round(cl.live * (cl.spawns > 0 ? Math.max(1, spawns / cl.spawns) : 1), 2) : rank >= 2 ? 1 : spawns;
   const notable = list.filter((d) => d[1] >= 0.1 || d[3] & 1).slice(0, 60);
   mobs.push([npc, name, minL, maxL, rank, place, kind, spawns, Math.round(coin), rec?.opened ?? 0, flags, notable, list.length, respawn, live, cl?.hp ?? 0, cl?.gap ?? 0]);
 }

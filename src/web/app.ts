@@ -823,7 +823,7 @@ async function openMob(id: number, push = true): Promise<void> {
   const local = mobName(m.m);
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
-    <div class="d-head"><div><div class="d-name">${esc(local)}${rankBadge(m.rank)}</div><div class="d-sub">${esc(m.place)} (${esc(KINDS[m.kind])}) · level ${lvlText(m.min, m.max, m.flags)} · ${m.spawns ? `${fmtInt(m.spawns)} spawns` : 'spawns unknown'}${m.flags & 1 ? ' · other faction only' : ''}${m.flags & 2 ? ' · world event only' : ''}${local !== m.name ? ` · ${esc(m.name)}` : ''}</div></div></div>
+    <div class="d-head"><div><div class="d-name">${esc(local)}${rankBadge(m.rank)}</div><div class="d-sub">${esc(m.place)} (${esc(KINDS[m.kind])}) · level ${lvlText(m.min, m.max, m.flags)} · ${m.spawns ? `${fmtInt(m.spawns)} spawn${m.spawns === 1 ? "" : "s"}` : 'spawns unknown'}${m.flags & 1 ? ' · other faction only' : ''}${m.flags & 2 ? ' · world event only' : ''}${local !== m.name ? ` · ${esc(m.name)}` : ''}</div></div></div>
     <div class="d-prices">
     <div class="d-price"><span>${m.cap ? money(m.perHour) : '<span class="flat">—</span>'}</span><span class="d-chg flat">gold per hour</span><span></span></div>
     <div class="d-price"><span>${m.cap ? kphText(m.kph) : '<span class="flat">—</span>'}</span><span class="d-chg flat">kills per hour</span><span></span></div>
@@ -1221,7 +1221,7 @@ function renderHerbTable(empty = `No ${GATHER[H.kind].thing} matches. Try anothe
     .sort((x, y) => (skey === 'name' ? sdir * x.name.localeCompare(y.name) : sdir * (val(x) - val(y))) || y.perHour - x.perHour);
   $('#hgrid tbody').innerHTML = !rows.length ? `<tr><td class="empty" colspan="7">${esc(empty)}</td></tr>` : rows.map(({ zone, name, sum, perHour, items }, i) => `<tr data-route="${zone}">
       <td class="rk col-rk">${i + 1}</td>
-      <td class="item mob"><b>${esc(name)}</b><small>${fmtInt(sum[2])} spawns</small></td>
+      <td class="item mob"><b>${esc(name)}</b><small>${fmtInt(sum[2])} spawn${sum[2] === 1 ? "" : "s"}</small></td>
       <td class="gold big">${money(perHour, true)}</td>
       <td class="col-ah">${fmtInt((sum[3] * 3600) / sum[0])}</td>
       <td class="col-lap">${sum[0] < 59.5 ? `${Math.round(sum[0])} s` : `${Math.round(sum[0] / 60)} min`}</td>
