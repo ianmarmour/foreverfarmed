@@ -1749,7 +1749,7 @@ function openDungeon(name: string): void {
     <h3 class="d-h">Where the gold comes from</h3>
     <div class="dbar">${shown.map(([, v, c]) => `<i style="width:${(v / r.perRun) * 100}%;background:${c}"></i>`).join('')}</div>
     <div class="dkey">${shown.map(([n, v, c]) => `<span><b style="color:${c}">●</b> ${n} ${share(v)}</span>`).join('')}</div>
-    <h3 class="d-h">Most valuable bosses</h3>
+    <h3 class="d-h">Boss value</h3>
     ${r.bosses.length ? `<div class="loot"><div class="lh dung boss"><span>Boss</span><span>Your Share</span><span title="The boss's most valuable drop, and your chance of getting it a run (its drop chance ÷ 5)">Your Chance · Best Drop</span></div>
       ${r.bosses.slice(0, 8).map((b) => { const m = S.mobById.get(b.id); return `<div class="lr dung boss" data-mob="${b.id}"><span class="li"><b>${esc(m ? mobName(m) : String(b.id))}</b></span><span class="gold">${share(b.perKill)}</span><span>${b.best ? `<span class="ic-q q-${itemRef(b.best[0]).q}" title="${esc(itemName(b.best[0]))}">${icon(b.best[0], 20)}</span> ${pct(b.best[1] / r.group)} · ${esc(itemName(b.best[0]))}` : '<span class="flat">—</span>'}</span></div>`; }).join('')}</div>` : '<p class="d-note">No bosses known here yet.</p>'}
     <h3 class="d-h">Boss pool <span class="tools">
