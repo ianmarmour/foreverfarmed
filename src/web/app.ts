@@ -94,8 +94,7 @@ interface MobView {
   gap: number;
   /** Seconds a kill takes you: health / DPS + the run to the next spawn + looting + the other mobs that join in. */
   secs: number;
-  /** Of those, seconds the other mobs that join in take (fights.json), and the copper their loot adds a kill (0 when
-   *  only the elites count: the normal ones are worth as much as this mob, so farming them is no loss). */
+  /** Of those, seconds the other mobs that join in take (fights.json), and the copper their loot adds a kill. */
   fight: number;
   joinGold: number;
   joined: boolean;
@@ -166,6 +165,15 @@ const AH_CUT = 0.95; // the auction house keeps 5% of each sale
 const DEFAULT_DPS = 350; // about the median of the classes at level 60
 const RUN_SPEED = 7; // yards a second on foot
 const LOOT_SECS = 3; // looting and pulling the next one
+const TRAVELS = [7, 9.8, 11.2, 14]; // walking, travel form, mount, epic mount (yards a second)
+const DEFAULT_TRAVEL = 11.2;
+/** Seconds to the next spawn point this many yards away: on foot, or mounting up first when that's quicker (3 s to
+ *  summon a mount, 1.5 s into travel form; getting off for the fight is free). Close spawns are walked. */
+function runSecs(yd: number): number {
+  if (yd <= 0) return 0;
+  const walk = yd / RUN_SPEED;
+  return S.travel > RUN_SPEED ? Math.min(walk, (S.travel >= 11 ? 3 : 1.5) + yd / S.travel) : walk;
+}
 // Other mobs near a mob's spawns that join in (fights.json): a normal one is killed and looted too; an elite costs
 // half a minute, slipped away from or fought (as on the gathering routes). Killed ones are back after about 5 minutes,
 // so circling back to a spawn point sooner meets only some of them.
@@ -212,6 +220,8 @@ const S = {
   msort: null as Sort | null,
   mob: 0,
   dps: DEFAULT_DPS,
+  /** Grinding's travel speed between spawn points, yards a second (7: on foot) */
+  travel: DEFAULT_TRAVEL,
   /** Stand-ins for a mob 1.12 has no health or spawn spacing for: median health by rank and level, median spacing. */
   typical: { hp: new Map<string, number>(), gap: 30 },
   /** Layer hops an hour (0 = layering off). */
@@ -401,15 +411,15 @@ function buildMobRows(): void {
     const hp = hp0 || typicalHp(rank, max);
     // With only some spawn points up at once (a pool), the nearest live one is further away: spacing grows with sqrt.
     const gap = spawns > 1 ? (gap0 || S.typical.gap) * Math.sqrt(Math.max(1, spawns / Math.max(live, 1))) : 0;
-    const secs = hp / S.dps + gap / RUN_SPEED + LOOT_SECS;
+    const secs = hp / S.dps + runSecs(gap) + LOOT_SECS;
     const kph = Math.min(3600 / secs, cap);
     return { id, m, name, min, max, rank, place, kind, spawns, respawn, live, cap, hp, gap, secs, fight: 0, joinGold: 0, joined: false, kph, perHour: (per100 / 100) * kph, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top, skin100,
       spike: (data().loot === version().hash && data().spikes?.[id]) || null,
       thin: (data().loot === version().hash && data().thin?.[id]) || null };
   });
-  // The other mobs that join in at its spawns. Elites cost half a minute each. Normal ones are killed and looted
-  // too, which only counts when it makes the mob a worse farm (cheap mobs in the way): ones worth as much leave
-  // the pace as it was, rather than lending this mob their loot.
+  // The other mobs that join in at its spawns. Elites cost half a minute each. Normal ones are killed and looted: their
+  // time always comes off this mob's kills, and their loot is counted, but never lifts the gold above what this mob
+  // would earn with nothing joining (another mob's loot doesn't make this one a better farm).
   const per100Of = new Map(S.mobRows.map((r) => [r.id, r.per100]));
   for (const r of S.mobRows) {
     const f = S.fights[r.id];
@@ -420,12 +430,12 @@ function buildMobRows(): void {
     const otherSecs = back * (others.reduce((v, [, n, hp]) => v + n * hp, 0) / S.dps);
     const otherGold = back * others.reduce((v, [npc, n]) => v + (n * (per100Of.get(npc) ?? 0)) / 100, 0);
     const kph1 = Math.min(3600 / (r.secs + eliteSecs), r.cap), kph2 = Math.min(3600 / (r.secs + eliteSecs + otherSecs), r.cap);
-    r.joined = otherSecs > 0 && (r.per100 / 100 + otherGold) * kph2 < (r.per100 / 100) * kph1;
-    r.fight = eliteSecs + (r.joined ? otherSecs : 0);
-    r.joinGold = r.joined ? otherGold : 0;
+    r.joined = otherSecs > 0;
+    r.fight = eliteSecs + otherSecs;
+    r.joinGold = otherGold;
     r.secs += r.fight;
-    r.kph = r.joined ? kph2 : kph1;
-    r.perHour = (r.per100 / 100 + r.joinGold) * r.kph;
+    r.kph = kph2;
+    r.perHour = Math.min((r.per100 / 100 + otherGold) * kph2, (r.per100 / 100) * kph1);
   }
 }
 
@@ -850,7 +860,7 @@ function joinText(m: MobView): string {
   const [elites = 0, others = []] = S.fights[m.id] ?? [];
   const names = others.slice(0, 3).map(([npc]) => { const r = S.mobById.get(npc); return r ? mobName(r) : ''; }).filter(Boolean);
   const parts = [
-    m.joined && names.length ? `${esc(names.join(', '))}${others.length > names.length ? ' and others' : ''} join in (killed and looted too, +${money(m.joinGold)} a kill)` : '',
+    m.joined && names.length ? `${esc(names.join(', '))}${others.length > names.length ? ' and others' : ''} join in (killed and looted too${m.joinGold > 0 ? `, +${money(m.joinGold)} a kill` : ''})` : '',
     elites >= 0.05 ? `elites stand in reach (${+elites.toFixed(1)} a spawn point, half a minute each to slip away from)` : '',
   ].filter(Boolean);
   return `About ${durText(m.fight)} of each kill is other mobs near its spawns: ${parts.join('; ')}. Counted at ${fmtInt(S.dps)} DPS, and they respawn in about 5 minutes.`;
@@ -1003,10 +1013,10 @@ function openRouteNamed(name: string): void {
   else H.want = name;
 }
 window.addEventListener('popstate', () => { if (S.meta) show(readPath(location.pathname)); });
-interface Saved { h?: string; lang?: string; mf?: string[]; d?: number; c?: number; ly?: number }
+interface Saved { h?: string; lang?: string; mf?: string[]; d?: number; c?: number; ly?: number; tr?: number }
 function save(): void {
   try {
-    const s: Saved = { h: S.house?.key, lang: S.lang, mf: [...S.mfilters], d: S.dps, c: S.cut, ly: S.hops };
+    const s: Saved = { h: S.house?.key, lang: S.lang, mf: [...S.mfilters], d: S.dps, c: S.cut, ly: S.hops, tr: S.travel };
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch { /* storage unavailable: preferences just aren't remembered */ }
 }
@@ -1588,6 +1598,13 @@ document.addEventListener('change', (e) => {
   const t = e.target as HTMLSelectElement;
   if (t.id === 'hspeed' || t.id === 'hfall' || t.id === 'hskill' || t.id === 'hglove' || t.id === 'hbounty') { void renderHerbs().then(() => { if (H.open) void openRoute(H.open); }); return; }
   if (t.id === 'ruleset') switchHouse({ ruleset: t.value });
+  if (t.id === 'travel' && TRAVELS.includes(+t.value)) {
+    S.travel = +t.value;
+    buildMobRows();
+    renderTable();
+    if (S.mob) void openMob(S.mob, false);
+    save();
+  }
   if ((t.id === 'hops' || t.id === 'hhops') && LAYER_HOPS.includes(+t.value)) {
     // One setting, shown in both Grinding's and the gathering tabs' settings.
     S.hops = +t.value;
@@ -1709,6 +1726,8 @@ void (async function boot() {
     if (!saved.mf.some((x) => x.startsWith('conf'))) { S.mfilters.add('confHigh'); S.mfilters.add('confMed'); }
   }
   if (typeof saved.d === 'number' && saved.d >= 1) S.dps = saved.d;
+  if (typeof saved.tr === 'number' && TRAVELS.includes(saved.tr)) S.travel = saved.tr;
+  $<HTMLSelectElement>('#travel').value = String(S.travel);
   $<HTMLInputElement>('#dps').value = $<HTMLInputElement>('#hdps').value = String(S.dps);
   if (typeof saved.ly === 'number' && LAYER_HOPS.includes(saved.ly)) S.hops = saved.ly;
   $('#hops').innerHTML = $('#hhops').innerHTML = LAYER_HOPS.map((n) => `<option value="${n}" ${n === S.hops ? 'selected' : ''}>${n || 'Off'}</option>`).join('');

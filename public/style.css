@@ -87,6 +87,7 @@ html.beta .beta-tag { display: inline-flex !important; }
 /* Herbing and Mining tabs */
 .set-pop.herb-pop { width: 360px; }
 .herb-pop .set-row select { width: 180px; }
+.set-row #travel { width: 180px; }
 #hgrid tbody tr { cursor: pointer; }
 #hgrid tbody tr.sel td { background: #f2b33d14; }
 .rmap { position: relative; margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; line-height: 0; aspect-ratio: 1002 / 668; background: var(--bg2); }
