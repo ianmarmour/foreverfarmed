@@ -5,6 +5,9 @@ import type {
   Category, DungeonsFile, FightsFile, HouseFile, Icons, ItemRow, Items, Kind, Maps, Meta, MobRow, MobSource, Names, NodesFile, PoolChunk, PoolEntry, RouteLines, RoutesIndex, RouteSummary, Source, SourceKind, Version,
 } from '../shared/types.d.ts';
 
+/** A panel to go back to: a mob's, a route's or a dungeon's, scrolled where it was, with its own way back (up). */
+interface Back { mob?: number; route?: string; dungeon?: string; scroll: number; up?: Back | null }
+
 /* ---------- helpers ---------- */
 function $<T extends HTMLElement = HTMLElement>(s: string): T {
   const el = document.querySelector<T>(s);
@@ -256,7 +259,8 @@ const S = {
   /** Where the open item panel came from (a mob's loot table or a herb loop's herbs), for its back button. */
   /** Set once the first house has loaded: from then on, a new page in the URL is a new history entry. */
   booted: false,
-  back: null as { mob: number; route?: undefined; scroll: number } | { mob?: undefined; route: string; scroll: number } | null,
+  /** The panel to go back to (a mob, a route or a dungeon), and where it was scrolled; up: that panel's own way back. */
+  back: null as Back | null,
   loot: { by: 'value' as 'value' | 'chance', q: '' },
 };
 const meta = (): Meta => S.meta!;
@@ -782,7 +786,7 @@ function openItem(id: number, push = true): void {
   const tags = [flags & 1 ? 'Binds when picked up' : '', flags & 4 ? 'New in Forever' : '', it?.[8] ? `Requires level ${it[8]}` : ''].filter(Boolean);
   const sell = it?.[4] ?? 0;
   const fromMob = S.back?.mob ? S.mobById.get(S.back.mob) : undefined;
-  const from = fromMob ? mobName(fromMob) : S.back?.route ? H.rows.find((r) => r.zone === S.back?.route)?.name ?? 'the route' : '';
+  const from = fromMob ? mobName(fromMob) : S.back?.route ? H.rows.find((r) => r.zone === S.back?.route)?.name ?? 'the route' : S.back?.dungeon ?? '';
   const seen = r.sp.filter((v): v is number => v !== null && v > 0);
   const span = data().spark.length; // one point an hour: 48 of them is the last 48 hours
   $('#drawer').innerHTML = `
@@ -913,8 +917,10 @@ async function openMob(id: number, push = true): Promise<void> {
   S.mob = m.id;
   S.item = 0;
   const local = mobName(m.m);
+  const from = S.back?.dungeon ?? '';
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
+    ${from ? `<button class="back" id="back" aria-label="Back to ${esc(from)}" title="Back to ${esc(from)}">←</button>` : ''}
     <div class="d-head"><div><div class="d-name">${esc(local)}${rankBadge(m.rank)}</div><div class="d-sub">${esc(m.place)} (${esc(KINDS[m.kind])}) · level ${lvlText(m.min, m.max, m.flags)} · ${m.spawns ? `${fmtInt(m.spawns)} spawn${m.spawns === 1 ? "" : "s"}` : 'spawns unknown'}${m.flags & 1 ? ' · other faction only' : ''}${m.flags & 2 ? ' · world event only' : ''}${local !== m.name ? ` · ${esc(m.name)}` : ''}</div></div></div>
     <div class="d-prices">
     <div class="d-price"><span>${m.cap ? money(m.perHour) : '<span class="flat">—</span>'}</span><span class="d-chg flat">gold per hour</span><span></span></div>
@@ -1761,8 +1767,9 @@ document.addEventListener('click', (e) => {
   if (t.id === 'close' || t.id === 'scrim') { H.open = ''; H.play.on = false; return closeItem(); }
   if (t.id === 'back' && S.back) {
     const from = S.back;
-    S.back = null;
-    return void (from.route !== undefined ? openRoute(from.route) : openMob(from.mob)).then(() => { $('#drawer').scrollTop = from.scroll; });
+    S.back = from.up ?? null;
+    if (from.dungeon !== undefined) { openDungeon(from.dungeon); $('#drawer').scrollTop = from.scroll; return; }
+    return void (from.route !== undefined ? openRoute(from.route) : openMob(from.mob ?? 0)).then(() => { $('#drawer').scrollTop = from.scroll; });
   }
   if (t.id === 'more') { S.limit += PAGE; return renderTable(); }
   if (t.id === 'add') { S.menu = !S.menu; return renderFilters(); }
@@ -1775,11 +1782,15 @@ document.addEventListener('click', (e) => {
   if (d.lootby) { S.loot.by = d.lootby === 'chance' ? 'chance' : 'value'; return void refreshLoot(); }
   if (d.mfilter) { toggle(S.mfilters, d.mfilter); return refilter(); }
   if (d.unmfilter) { S.mfilters.delete(d.unmfilter); return refilter(); }
-  if (d.mob) return void openMob(+d.mob);
+  if (d.mob) {
+    // A boss opened from a dungeon's panel: remember the dungeon, so the mob panel can go back to it.
+    S.back = D.open && !S.mob && !S.item ? { dungeon: D.open, scroll: $('#drawer').scrollTop } : null;
+    return void openMob(+d.mob);
+  }
   if (d.item) {
     // Opened from a mob's loot table or a loop's herbs: remember which, so the item panel can go back to it.
     const scroll = $('#drawer').scrollTop;
-    S.back = S.mob ? { mob: S.mob, scroll } : H.open ? { route: H.open, scroll } : null;
+    S.back = S.mob ? { mob: S.mob, scroll, up: S.back } : H.open ? { route: H.open, scroll } : null;
     return openItem(+d.item);
   }
   if (d.region) return switchHouse({ region: d.region });
