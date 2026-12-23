@@ -201,3 +201,7 @@ export interface FightsFile { mobs: Record<string, [number, number, number]>; pu
  *  needs, how many (pooled spawns count in part), [item, units one opening gives][]]; few: Forever's new dungeon, with
  *  only a few sightings of each mob and no 1.12 data. */
 export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number, number][]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][]][]; packs?: number; walk?: number; group?: number; few?: 1 }>;
+/** A one-off lookup from Wowhead's WoW Forever database (lookup.ts; source/lookups/<type>-<id>.<tab>.json): one table of
+ *  one page, where it came from and when, how many times it was looted (total), and per entry how many of those had it,
+ *  its stack sizes and the share of each. */
+export interface Lookup { url: string; tab: string; fetched: string; total: number; rows: { id: number; name: string; count: number; outof: number; stack?: [number, number]; stacks?: Record<string, number> }[] }

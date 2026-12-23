@@ -23,7 +23,8 @@
     "state:pull": "node src/pipeline/state.ts pull",
     "state:push": "node src/pipeline/state.ts push",
     "serve": "node src/pipeline/serve.ts",
-    "audit": "node src/pipeline/audit.ts"
+    "audit": "node src/pipeline/audit.ts",
+    "lookup": "node src/pipeline/lookup.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
