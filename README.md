@@ -43,7 +43,11 @@ plus:
   dealers at 350 and a tank) + 5 s to loot and walk on, + 3 s a chest, ground loot or node; at most 5 instances an
   hour. Each dungeon's panel shows where the gold comes from, its most valuable bosses (your share a kill, and the best
   drop with your chance of it a run: its drop chance ÷ 5), its ground loot and its chests. Forever's new dungeons have
-  only NorgannonDB's sightings (about one of each mob, no chests): they're marked "few records".
+  only NorgannonDB's sightings (about one of each mob, no chests): they're marked "few records". Dire Maul is three dungeons,
+  East, North and West: AllTheThings files its creatures by wing, and every other spawn (1.12's positions inside the
+  instance) and every chest goes to the wing of the nearest filed spawns. A run's gold is shown by where it comes from:
+  trash and boss items, coin (each mob's, split evenly), chests and crates, ground loot and gathering. The Grinding
+  tab's overwhelm check is for the open world only: dungeon and raid mobs are fought in a group.
 - **Rares and bosses** count once at a time, whichever spawn point they use. One 1.12 has no timer for is counted at
   12.5 hours, the median of the open-world rares it does have (other mobs: 5 minutes).
 - **Spawn map**: a mob's details show where it spawns in Forever (QuestieDB) on its zone's map, drawn from Forever's

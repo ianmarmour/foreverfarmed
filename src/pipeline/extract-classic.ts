@@ -347,8 +347,20 @@ async function main(): Promise<void> {
   const vendor = new Set<number>();
   for (const r of [...rows('npc_vendor'), ...rows('npc_vendor_template')]) if (num(r.maxcount) === 0) vendor.add(num(r.item));
 
+  // Every creature spawn inside an instance (any map but the two continents): where each mob stands in a dungeon or
+  // raid, for telling Dire Maul's wings apart and for drawing a dungeon's packs.
+  const spawnEntries = new Map<number, number[]>();
+  for (const r of rows('creature_spawn_entry')) spawnEntries.set(num(r.guid), [...(spawnEntries.get(num(r.guid)) ?? []), num(r.entry)]);
+  const inside: Classic['inside'] = {};
+  for (const r of rows('creature')) {
+    const map = num(r.map);
+    if (map === 0 || map === 1) continue;
+    for (const id of num(r.id) ? [num(r.id)] : (spawnEntries.get(num(r.guid)) ?? []))
+      (inside[id] ??= []).push([map, round(num(r.position_x), 1), round(num(r.position_y), 1), round(num(r.position_z), 1)]);
+  }
+
   const out: Classic = {
-    items, creatures, objects, nodes, pools, fishing,
+    items, creatures, objects, nodes, inside, pools, fishing,
     crafted: [...crafted].sort((a, b) => a - b),
     vendor: [...vendor].sort((a, b) => a - b),
   };

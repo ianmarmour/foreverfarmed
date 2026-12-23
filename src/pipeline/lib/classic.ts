@@ -50,6 +50,8 @@ export interface Classic {
   objects: Record<string, ClassicObject>;
   /** object -> every spawn of it */
   nodes: Record<string, ClassicNode[]>;
+  /** creature -> every spawn of it inside an instance (dungeon, raid or battleground): [map, x, y, z (world yards)] */
+  inside: Record<string, [number, number, number, number][]>;
   /** pool -> [most up at once (0: no limit), the pool it belongs to (0: none)] */
   pools: Record<string, [number, number]>;
   fishing: Record<string, LootTable>;

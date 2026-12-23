@@ -439,7 +439,8 @@ function buildMobRows(): void {
   const per100Of = new Map(S.mobRows.map((r) => [r.id, r.per100]));
   const mobs = S.fights.mobs ?? {}, pulls = S.fights.pulls ?? {};
   for (const r of S.mobRows) {
-    if (!r.cap) continue;
+    // Open world only: dungeons and raids are fought in a group, not alone.
+    if (!r.cap || r.kind !== 'w') continue;
     const self: [number, number] = [r.hp, r.m[17] ?? 0];
     const [points = 0, groups = []] = pulls[r.id] ?? [];
     const classes: [number, [number, number][]][] = [...groups, [Math.max(0, points - groups.reduce((s, [n]) => s + n, 0)) || (points ? 0 : 1), []]];
@@ -826,7 +827,7 @@ function lootRows(list: LootLine[], risk: Map<number, string>, perHour: number):
       <span class="li">${icon(x.id, 22)}<b class="q-${r.q}">${esc(itemName(x.id))}</b></span>
       <span>${pct(x.pct)}</span>
       <span>${r.sold ? fmtInt(r.sold) : '<span class="flat">—</span>'}</span>
-      <span class="gold">${x.f & 1 ? '<span class="flat">—</span>' : (perHour ? money(x.value * perHour) : '<span class="flat">—</span>')}${x.f & 1 || x.ah ? '' : `<small>${S.items[x.id]?.[4] ? 'vendor' : 'no vendor price'}</small>`}</span></div>`;
+      <span class="gold">${x.f & 1 ? '<span class="flat">—</span>' : perHour ? money(x.value * perHour) : x.value >= 1 ? `${money(x.value / 100)}<small>a kill</small>` : '<span class="flat">—</span>'}${x.f & 1 || x.ah ? '' : `<small>${S.items[x.id]?.[4] ? 'vendor' : 'no vendor price'}</small>`}</span></div>`;
   }).join('') || `<div class="lr sub"><span>No item matches.</span></div>`;
 }
 
@@ -1575,8 +1576,8 @@ interface DungeonBoss { id: number; n: number; perKill: number; best: [number, n
 interface DungeonBox { name: string; kind: 'c' | 'g' | 'h' | 'o'; n: number; perOpen: number }
 interface DungeonRow {
   name: string; lv: [number, number]; few: boolean; kills: number; secs: number;
-  /** copper a run for the whole group, by where it comes from */
-  trash: number; boss: number; chest: number; ground: number; gather: number;
+  /** copper a run for the whole group, by where it comes from (trash and bosses: their items; coin: every mob's) */
+  trash: number; boss: number; coin: number; chest: number; ground: number; gather: number;
   perRun: number; perHour: number; bosses: DungeonBoss[]; boxes: DungeonBox[]; top: number[];
 }
 const DUNGEON_SORT: Sort = ['perHour', -1];
@@ -1598,7 +1599,7 @@ function computeDungeons(): void {
   const rowOf = new Map(S.mobRows.map((r) => [r.id, r]));
   const boxesOn = $<HTMLSelectElement>('#dboxes').value !== '0', gatherOn = $<HTMLSelectElement>('#dgather').value;
   D.rows = Object.entries(D.data).map(([name, d]): DungeonRow => {
-    let secs = 0, trash = 0, boss = 0, chest = 0, ground = 0, gather = 0, kills = 0;
+    let secs = 0, trash = 0, boss = 0, coin = 0, chest = 0, ground = 0, gather = 0, kills = 0;
     const bosses: DungeonBoss[] = [], drops = new Map<number, number>();
     for (const [id, n] of d.mobs) {
       const r = rowOf.get(id);
@@ -1608,7 +1609,10 @@ function computeDungeons(): void {
       const perKill = r.per100 / 100;
       // A boss: a one-off elite or rare. The rest is trash.
       const isBoss = n === 1 && r.rank >= 1;
-      if (isBoss) boss += perKill; else trash += perKill * n;
+      // Its coin (split evenly) apart from its items (rolled for).
+      const c = Math.min(perKill, r.m[8] ?? 0);
+      coin += c * n;
+      if (isBoss) boss += perKill - c; else trash += (perKill - c) * n;
       let best: [number, number] | null = null, bestV = 0;
       for (const [item, pct, perKill2, f] of r.notable) {
         if (f & 1 || pct < S.cut) continue;
@@ -1629,11 +1633,11 @@ function computeDungeons(): void {
       if (kind === 'c') chest += v; else if (kind === 'g') ground += v; else gather += v;
       for (const [item, u] of loot) drops.set(item, (drops.get(item) ?? 0) + u * unitValue(item) * n);
     }
-    const perRun = trash + boss + chest + ground + gather;
+    const perRun = trash + boss + coin + chest + ground + gather;
     // At most 5 instances an hour; a run that takes longer gets fewer.
     const runs = secs > 0 ? Math.min(RESETS_PER_HOUR, 3600 / secs) : 0;
     return {
-      name, lv: d.lv, few: !!d.few, kills, secs, trash, boss, chest, ground, gather, perRun, perHour: (runs * perRun) / GROUP,
+      name, lv: d.lv, few: !!d.few, kills, secs, trash, boss, coin, chest, ground, gather, perRun, perHour: (runs * perRun) / GROUP,
       bosses: bosses.sort((a, b) => b.perKill - a.perKill), boxes: boxes.sort((a, b) => b.perOpen * b.n - a.perOpen * a.n),
       top: [...drops].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([item]) => item),
     };
@@ -1673,7 +1677,7 @@ function openDungeon(name: string): void {
   S.mob = 0; S.item = 0; S.back = null; H.open = '';
   D.open = name;
   const share = (c: number): string => money(c / GROUP);
-  const parts: [string, number, string][] = [['Trash', r.trash, '#8a94a6'], ['Bosses', r.boss, '#e9b949'], ['Chests & crates', r.chest, '#7aa2f7'], ['Ground loot', r.ground, '#9ece6a'], ['Gathering', r.gather, '#bb9af7']];
+  const parts: [string, number, string][] = [['Trash items', r.trash, '#8a94a6'], ['Boss items', r.boss, '#e9b949'], ['Coin', r.coin, '#c9a227'], ['Chests & crates', r.chest, '#7aa2f7'], ['Ground loot', r.ground, '#9ece6a'], ['Gathering', r.gather, '#bb9af7']];
   const shown = parts.filter(([, v]) => v > 0);
   const kindName = { c: 'Chest', g: 'Ground', h: 'Herb', o: 'Ore' } as const;
   const list = (title: string, kinds: string, empty: string): string => {
