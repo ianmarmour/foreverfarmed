@@ -289,6 +289,12 @@ async function main(): Promise<void> {
     if (rs) [c.respawn, c.live] = rs;
     const hpMin = num(r.MinLevelHealth), hpMax = Math.max(num(r.MaxLevelHealth), hpMin);
     if (hpMax > 0) c.hp = Math.round((hpMin + hpMax) / 2);
+    // Melee damage a second (the weapon's average hit plus attack power, times the damage multiplier, per swing time), and
+    // the level: how hard it hits a character fighting it.
+    const swing = num(r.MeleeBaseAttackTime) / 1000 || 2;
+    const hit = ((num(r.MinMeleeDmg) + num(r.MaxMeleeDmg)) / 2 + (num(r.MeleeAttackPower) / 14) * swing) * (num(r.DamageMultiplier) || 1);
+    if (hit > 0) c.dps = Math.round(hit / swing);
+    c.level = Math.round((num(r.MinLevel) + num(r.MaxLevel)) / 2);
     const gap = gaps.get(e);
     if (gap !== undefined) c.gap = gap;
     const loot = creatureLoot.get(num(r.LootId));

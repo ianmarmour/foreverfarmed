@@ -28,7 +28,7 @@ import path from 'node:path';
 import type { Category, Items, Kind, MobRow, PoolChunk, PoolEntry, Quality, Source, Sources as ItemSources, Version } from '../shared/types.d.ts';
 import { loadAtt } from './lib/att.ts';
 import { api, token, type LocalizedName } from './lib/blizzard.ts';
-import { CLASSIC_FILE, loadClassic, type LootTable } from './lib/classic.ts';
+import { CLASSIC_FILE, dpsByLevel, loadClassic, type LootTable } from './lib/classic.ts';
 import { LANGS, type Lang, Sources } from './lib/sources.ts';
 import { OUT as DATA, ROOT, STATE, logger, readJson, round, surprise, writeJson } from './lib/util.ts';
 
@@ -55,6 +55,7 @@ const A = loadAtt(path.join(STATE, 'src'));
 src.hash.update(JSON.stringify({ att: A.commit }));
 src.hash.update(fs.readFileSync(CLASSIC_FILE));
 const C = loadClassic();
+const typicalDps = dpsByLevel(C);
 const DT = D.mobs;
 
 /* ---------- mobs and items new in Forever: names from the Blizzard API (cached in state/) ---------- */
@@ -489,7 +490,7 @@ for (const [npc, list] of pools) {
   // Without 1.12 data every spawn point counts as up, except for a rare or boss: one at a time, wherever it appears.
   const live = reported ? reported.spawns : cl?.live ? round(cl.live * (cl.spawns > 0 ? Math.max(1, spawns / cl.spawns) : 1), 2) : rank >= 2 ? 1 : spawns;
   const notable = list.filter((d) => d[1] >= 0.1 || d[3] & 1).slice(0, 60);
-  mobs.push([npc, name, minL, maxL, rank, place, kind, spawns, Math.round(coin), rec?.opened ?? 0, flags, notable, list.length, respawn, live, cl?.hp ?? 0, cl?.gap ?? 0]);
+  mobs.push([npc, name, minL, maxL, rank, place, kind, spawns, Math.round(coin), rec?.opened ?? 0, flags, notable, list.length, respawn, live, cl?.hp ?? 0, cl?.gap ?? 0, cl?.dps ?? (maxL > 0 ? typicalDps(maxL, rank === 1 || rank === 2 || rank === 3) : 0)]);
 }
 // Bosses summoned by a script have no spawn anywhere (Ragnaros, Sapphiron...): place them in the instance whose
 // mobs share most of their loot.

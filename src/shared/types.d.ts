@@ -41,7 +41,7 @@ export type PoolEntry = [number, number, number, number];
  * 1 at a time).
  * flags: 1 faction NPC, 2 event only, 4 new in Forever, 8 skinnable, 16 coin measured in Forever, 32 skull level
  */
-export type MobRow = [number, string, number, number, number, string, Kind, number, number, number, number, PoolEntry[], number, number, number, number, number];
+export type MobRow = [number, string, number, number, number, string, Kind, number, number, number, number, PoolEntry[], number, number, number, number, number, number];
 
 /** pool/<n>.json: every mob's full loot (l) and skinning (s) tables; a mob is in chunk id % pools. */
 /** A mob's loot (l), skins (s) and spawn points (m: Forever zone id -> flat [x, y, ...] in tenths of a percent of that zone's map). */
@@ -191,9 +191,10 @@ export type RouteLines = [number, number, number, number[]][][];
 /** Mobs that attack a level-60 gatherer, per zone (state/terrain/hostile.json, made by nodes.ts for paths.ts):
  *  [x %, y % of the zone map, level, health, elite (1) or not (0)]. */
 export type HostileFile = Record<string, [number, number, number, number, number][]>;
-/** fights.json: npc -> [elites that join a fight at one of its spawn points, [other npc, how many of it join, its
- *  health][]], averaged over its spawn points (nodes.ts) */
-export type FightsFile = Record<string, [number, [number, number, number][]]>;
+/** fights.json (nodes.ts): what comes into a pull when farming a mob. pulls: npc -> [its spawn points, [how many of
+ *  them, [other npc, how many of it come][]][]] (points where nothing else comes aren't listed); mobs: each npc that
+ *  comes -> [health, melee damage a second, 1 if elite]. */
+export interface FightsFile { mobs: Record<string, [number, number, number]>; pulls: Record<string, [number, [number, [number, number][]][]]> }
 /** dungeons.json (dungeons.ts): dungeon -> its levels (the middle of its kills), mobs ([npc, how many]), and the
  *  objects inside that can be looted: [name, kind (c chest or crate, g loot on the ground, h herb, o ore), skill a node
  *  needs, how many (pooled spawns count in part), [item, units one opening gives][]]; few: Forever's new dungeon, with

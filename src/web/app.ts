@@ -94,10 +94,14 @@ interface MobView {
   gap: number;
   /** Seconds a kill takes you: health / DPS + the run to the next spawn + looting + the other mobs that join in. */
   secs: number;
-  /** Of those, seconds the other mobs that join in take (fights.json), and the copper their loot adds a kill. */
+  /** Of those, seconds the other mobs that come into its pulls take (fights.json), and the copper their loot adds a kill. */
   fight: number;
   joinGold: number;
   joined: boolean;
+  /** its spawn points, and how many of them pull more than the character can take (skipped), with that damage */
+  points: number;
+  unsafe: number;
+  worst: number;
   /** Kills an hour at your speed, capped by the spawns. */
   kph: number;
   perHour: number;
@@ -174,11 +178,18 @@ function runSecs(yd: number): number {
   const walk = yd / RUN_SPEED;
   return S.travel > RUN_SPEED ? Math.min(walk, (S.travel >= 11 ? 3 : 1.5) + yd / S.travel) : walk;
 }
-// Other mobs near a mob's spawns that join in (fights.json): a normal one is killed and looted too; an elite costs
-// half a minute, slipped away from or fought (as on the gathering routes). Killed ones are back after about 5 minutes,
-// so circling back to a spawn point sooner meets only some of them.
-const JOIN_ELITE_SECS = 30;
+// A pull (fights.json): the mob, and the other mobs at its spawn point that come too (within their aggro radius). You
+// kill them one at a time, the most dangerous first, and each hits you until it's dead: a pull that would do more
+// damage than your character's health overwhelms you, so that spawn point is skipped. The rest are fought and looted
+// (elites too). Killed ones are back after about 5 minutes, so circling back to a spawn point sooner meets only some.
+const DEFAULT_HEALTH = 5000; // a geared level 60, after armor
 const JOIN_RESPAWN = 300;
+/** Damage taken from a pull of [health, damage a second] mobs at your DPS: the order that takes least (Smith's rule). */
+function pullDamage(list: [number, number][]): number {
+  let t = 0, dmg = 0;
+  for (const [hp, dps] of [...list].sort((a, b) => b[1] / Math.max(1, b[0]) - a[1] / Math.max(1, a[0]))) { t += hp / S.dps; dmg += dps * t; }
+  return dmg;
+}
 // Layering: every layer has its own copy of the open world's spawns, and you can hop up to 10 times an hour.
 // Each hop lands you among a fresh set of the mob (up at once), on top of what respawns where you are.
 const LAYER_HOPS = [0, 1, 2, 3, 4, 5, 6, 8, 10];
@@ -203,7 +214,7 @@ const S = {
   cats: {} as Record<string, Category>,
   mobs: [] as MobRow[],
   /** npc -> the other mobs that join a fight at its spawns (data/fights.json) */
-  fights: {} as FightsFile,
+  fights: { mobs: {}, pulls: {} } as FightsFile,
   mobById: new Map<number, MobRow>(),
   house: null as Meta['houses'][number] | null,
   data: null as HouseFile | null,
@@ -220,6 +231,8 @@ const S = {
   msort: null as Sort | null,
   mob: 0,
   dps: DEFAULT_DPS,
+  /** how much damage the character can take in one pull */
+  health: DEFAULT_HEALTH,
   /** Grinding's travel speed between spawn points, yards a second (7: on foot) */
   travel: DEFAULT_TRAVEL,
   /** Dungeons: the group's damage per second together */
@@ -415,29 +428,46 @@ function buildMobRows(): void {
     const gap = spawns > 1 ? (gap0 || S.typical.gap) * Math.sqrt(Math.max(1, spawns / Math.max(live, 1))) : 0;
     const secs = hp / S.dps + runSecs(gap) + LOOT_SECS;
     const kph = Math.min(3600 / secs, cap);
-    return { id, m, name, min, max, rank, place, kind, spawns, respawn, live, cap, hp, gap, secs, fight: 0, joinGold: 0, joined: false, kph, perHour: (per100 / 100) * kph, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top, skin100,
+    return { id, m, name, min, max, rank, place, kind, spawns, respawn, live, cap, hp, gap, secs, fight: 0, joinGold: 0, joined: false, points: 0, unsafe: 0, worst: 0, kph, perHour: (per100 / 100) * kph, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top, skin100,
       spike: (data().loot === version().hash && data().spikes?.[id]) || null,
       thin: (data().loot === version().hash && data().thin?.[id]) || null };
   });
-  // The other mobs that join in at its spawns. Elites cost half a minute each. Normal ones are killed and looted: their
-  // time always comes off this mob's kills, and their loot is counted, but never lifts the gold above what this mob
-  // would earn with nothing joining (another mob's loot doesn't make this one a better farm).
+  // Its pulls: a spawn point whose pull would overwhelm the character is skipped (fewer spawns to farm, further apart);
+  // at the others, the mobs that come too are fought and looted. Their time always comes off this mob's kills; their
+  // loot is counted but never lifts the gold above what this mob would earn with nothing else there (another mob's loot
+  // doesn't make this one a better farm).
   const per100Of = new Map(S.mobRows.map((r) => [r.id, r.per100]));
+  const mobs = S.fights.mobs ?? {}, pulls = S.fights.pulls ?? {};
   for (const r of S.mobRows) {
-    const f = S.fights[r.id];
-    if (!f || !r.cap) continue;
-    const [elites, others] = f;
-    const back = r.spawns > 0 && r.kph > 0 ? Math.min(1, (r.spawns * 3600) / r.kph / JOIN_RESPAWN) : 1;
-    const eliteSecs = back * elites * JOIN_ELITE_SECS;
-    const otherSecs = back * (others.reduce((v, [, n, hp]) => v + n * hp, 0) / S.dps);
-    const otherGold = back * others.reduce((v, [npc, n]) => v + (n * (per100Of.get(npc) ?? 0)) / 100, 0);
-    const kph1 = Math.min(3600 / (r.secs + eliteSecs), r.cap), kph2 = Math.min(3600 / (r.secs + eliteSecs + otherSecs), r.cap);
-    r.joined = otherSecs > 0;
-    r.fight = eliteSecs + otherSecs;
-    r.joinGold = otherGold;
-    r.secs += r.fight;
+    if (!r.cap) continue;
+    const self: [number, number] = [r.hp, r.m[17] ?? 0];
+    const [points = 0, groups = []] = pulls[r.id] ?? [];
+    const classes: [number, [number, number][]][] = [...groups, [Math.max(0, points - groups.reduce((s, [n]) => s + n, 0)) || (points ? 0 : 1), []]];
+    let safe = 0, worst = 0, otherSecs = 0, otherGold = 0;
+    for (const [n, list] of classes) {
+      if (!n) continue;
+      const others = list.flatMap(([npc, k]): [number, number, number][] => { const s = mobs[npc]; return s ? Array<[number, number, number]>(k).fill([s[0], s[1], npc]) : []; });
+      const dmg = pullDamage([self, ...others.map(([hp, dps]): [number, number] => [hp, dps])]);
+      if (dmg > S.health) { worst = Math.max(worst, dmg); continue; }
+      safe += n;
+      otherSecs += n * others.reduce((v, [hp]) => v + hp / S.dps + LOOT_SECS, 0);
+      otherGold += n * others.reduce((v, [, , npc]) => v + (per100Of.get(npc) ?? 0) / 100, 0);
+    }
+    const all = points || 1;
+    r.points = points; r.unsafe = all - safe; r.worst = worst;
+    if (!safe) { r.kph = 0; r.perHour = 0; r.cap = 0; continue; }
+    const share = safe / all;
+    // Fewer spawns to farm: the cap shrinks, and the next safe one is further away.
+    if (share < 1) { r.cap *= share; r.secs = r.hp / S.dps + runSecs(r.gap / Math.sqrt(share)) + LOOT_SECS; r.kph = Math.min(3600 / r.secs, r.cap); }
+    const back = r.spawns > 0 && r.kph > 0 ? Math.min(1, (r.spawns * share * 3600) / r.kph / JOIN_RESPAWN) : 1;
+    const secs = (back * otherSecs) / safe, gold = (back * otherGold) / safe;
+    const kph1 = Math.min(3600 / r.secs, r.cap), kph2 = Math.min(3600 / (r.secs + secs), r.cap);
+    r.joined = secs > 0;
+    r.fight = secs;
+    r.joinGold = gold;
+    r.secs += secs;
     r.kph = kph2;
-    r.perHour = Math.min((r.per100 / 100 + otherGold) * kph2, (r.per100 / 100) * kph1);
+    r.perHour = Math.min((r.per100 / 100 + gold) * kph2, (r.per100 / 100) * kph1);
   }
   if (dungeonOn()) void renderDungeons();
 }
@@ -787,13 +817,13 @@ interface LootLine { id: number; pct: number; per: number; f: number; value: num
 function lootRows(list: LootLine[], risk: Map<number, string>, perHour: number): string {
   return list.map((x) => {
     const r = itemRef(x.id);
-    const tag = x.f & 1 ? '<span class="badge b-quest">Quest</span>'
-      : x.f & 2 ? '<span class="badge b-dim" title="Listed as a drop by Forever databases, but nobody has recorded one yet, so the chance is unknown">rate?</span>'
-        : x.f & 32 ? '<span class="badge b-dim" title="Measured from fewer than 10 looted corpses: a rough figure for now">rough</span>' : '';
+    const note = x.f & 1 ? 'A quest item: only drops while on the quest'
+      : x.f & 2 ? 'Listed as a drop by Forever databases, but nobody has recorded one yet, so the chance is unknown'
+        : x.f & 32 ? 'Measured from fewer than 10 looted corpses: a rough figure for now' : '';
     const why = risk.get(x.id);
-    const tip = [why, x.cut ? `Under your Minimum Drop Percent (${pct(S.cut)}): not counted in gold per hour` : ''].filter(Boolean).join('\n');
+    const tip = [note, why, x.cut ? `Under your Minimum Drop Percent (${pct(S.cut)}): not counted in gold per hour` : ''].filter(Boolean).join('\n');
     return `<div class="lr${x.value < 1 || x.cut ? ' dim' : ''}${why ? ' at-risk' : ''}" data-item="${x.id}"${tip ? ` title="${esc(tip)}"` : ''}>
-      <span class="li">${icon(x.id, 22)}<b class="q-${r.q}">${esc(itemName(x.id))}</b>${tag}</span>
+      <span class="li">${icon(x.id, 22)}<b class="q-${r.q}">${esc(itemName(x.id))}</b></span>
       <span>${pct(x.pct)}</span>
       <span>${r.sold ? fmtInt(r.sold) : '<span class="flat">—</span>'}</span>
       <span class="gold">${x.f & 1 ? '<span class="flat">—</span>' : (perHour ? money(x.value * perHour) : '<span class="flat">—</span>')}${x.f & 1 || x.ah ? '' : `<small>${S.items[x.id]?.[4] ? 'vendor' : 'no vendor price'}</small>`}</span></div>`;
@@ -860,13 +890,19 @@ function riskItems(m: MobView): Map<number, string> {
 
 /** What the other mobs near its spawns cost a kill, and add. */
 function joinText(m: MobView): string {
-  const [elites = 0, others = []] = S.fights[m.id] ?? [];
-  const names = others.slice(0, 3).map(([npc]) => { const r = S.mobById.get(npc); return r ? mobName(r) : ''; }).filter(Boolean);
-  const parts = [
-    m.joined && names.length ? `${esc(names.join(', '))}${others.length > names.length ? ' and others' : ''} join in (killed and looted too${m.joinGold > 0 ? `, +${money(m.joinGold)} a kill` : ''})` : '',
-    elites >= 0.05 ? `elites stand in reach (${+elites.toFixed(1)} a spawn point, half a minute each to slip away from)` : '',
-  ].filter(Boolean);
-  return `About ${durText(m.fight)} of each kill is other mobs near its spawns: ${parts.join('; ')}. Counted at ${fmtInt(S.dps)} DPS, and they respawn in about 5 minutes.`;
+  const at = `at ${fmtInt(S.dps)} DPS and ${fmtInt(S.health)} health`;
+  const dmg = (d: number): string => (d > 10 * S.health ? 'far more damage than you can take' : `about ${fmtInt(d)} damage`);
+  if (m.unsafe && m.unsafe >= (m.points || 1)) return `Too dangerous ${at}: every pull here would do ${dmg(m.worst)} before you've killed it all.`;
+  const out: string[] = [];
+  if (m.unsafe) out.push(`${fmtInt(m.unsafe)} of its ${fmtInt(m.points)} spawn points pull more than you can take ${at} (${dmg(m.worst)} before it's all dead), so they're skipped.`);
+  if (m.fight >= 1) {
+    const ids = new Map<number, number>();
+    for (const [n, list] of S.fights.pulls?.[m.id]?.[1] ?? []) for (const [npc, k] of list) ids.set(npc, (ids.get(npc) ?? 0) + n * k);
+    const names = [...ids].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([npc]) => { const r = S.mobById.get(npc); return r ? mobName(r) : ''; }).filter(Boolean);
+    const elites = [...ids.keys()].some((npc) => S.fights.mobs?.[npc]?.[2]);
+    out.push(`About ${durText(m.fight)} of each kill is other mobs that come too${names.length ? `: ${esc(names.join(', '))}${ids.size > names.length ? ' and others' : ''}` : ''}${elites ? ', elites included' : ''} (killed and looted${m.joinGold > 0 ? `, +${money(m.joinGold)} a kill` : ''}; they respawn in about 5 minutes).`);
+  }
+  return out.join(' ');
 }
 async function openMob(id: number, push = true): Promise<void> {
   const m = S.mobRows.find((x) => x.id === id);
@@ -883,7 +919,7 @@ async function openMob(id: number, push = true): Promise<void> {
     <div class="d-price"><span>${m.cap ? money(m.perHour) : '<span class="flat">—</span>'}</span><span class="d-chg flat">gold per hour</span><span></span></div>
     <div class="d-price"><span>${m.cap ? kphText(m.kph) : '<span class="flat">—</span>'}</span><span class="d-chg flat">kills per hour</span><span></span></div>
     </div>
-    ${m.fight >= 1 ? `<p class="d-note">${joinText(m)}</p>` : ''}
+    ${m.fight >= 1 || m.unsafe ? `<p class="d-note">${joinText(m)}</p>` : ''}
     <div id="spawnmap"></div>
     <h3 class="d-h">Loot Table <span class="tools">
       <input id="loot-q" type="search" placeholder="Filter items…" value="${esc(S.loot.q)}">
@@ -1020,10 +1056,10 @@ function openRouteNamed(name: string): void {
   else H.want = name;
 }
 window.addEventListener('popstate', () => { if (S.meta) show(readPath(location.pathname)); });
-interface Saved { h?: string; lang?: string; mf?: string[]; d?: number; c?: number; ly?: number; tr?: number; gd?: number; db?: string; dg?: string }
+interface Saved { h?: string; lang?: string; mf?: string[]; d?: number; c?: number; ly?: number; tr?: number; gd?: number; db?: string; dg?: string; hl?: number }
 function save(): void {
   try {
-    const s: Saved = { h: S.house?.key, lang: S.lang, mf: [...S.mfilters], d: S.dps, c: S.cut, ly: S.hops, tr: S.travel, gd: S.gdps, db: $<HTMLSelectElement>('#dboxes').value, dg: $<HTMLSelectElement>('#dgather').value };
+    const s: Saved = { h: S.house?.key, lang: S.lang, mf: [...S.mfilters], d: S.dps, c: S.cut, ly: S.hops, tr: S.travel, hl: S.health, gd: S.gdps, db: $<HTMLSelectElement>('#dboxes').value, dg: $<HTMLSelectElement>('#dgather').value };
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch { /* storage unavailable: preferences just aren't remembered */ }
 }
@@ -1806,6 +1842,19 @@ document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
   if (t.id === 'hq') { H.q = t.value.trim(); renderHerbTable(); return; }
   if (t.id === 'dq') { D.q = t.value.trim(); renderDungeonTable(); return; }
+  if (t.id === 'health') {
+    clearTimeout(dpsTyping);
+    dpsTyping = setTimeout(() => {
+      const h = parseFloat(t.value);
+      if (!Number.isFinite(h) || h < 1 || h === S.health) return;
+      S.health = Math.min(1e6, h);
+      save();
+      buildMobRows();
+      renderTable();
+      if (S.mob) void openMob(S.mob, false);
+    }, 400);
+    return;
+  }
   if (t.id === 'gdps') {
     clearTimeout(dpsTyping);
     dpsTyping = setTimeout(() => { const d = parseFloat(t.value); if (!Number.isFinite(d) || d < 1) return; S.gdps = Math.min(500000, d); save(); void renderDungeons(); }, 400);
@@ -1904,6 +1953,8 @@ void (async function boot() {
   if (typeof saved.d === 'number' && saved.d >= 1) S.dps = saved.d;
   if (typeof saved.tr === 'number' && TRAVELS.includes(saved.tr)) S.travel = saved.tr;
   if (typeof saved.gd === 'number' && saved.gd >= 1) S.gdps = saved.gd;
+  if (typeof saved.hl === 'number' && saved.hl >= 1) S.health = saved.hl;
+  $<HTMLInputElement>('#health').value = String(S.health);
   $<HTMLInputElement>('#gdps').value = String(S.gdps);
   if (saved.db === '0' || saved.db === '1') $<HTMLSelectElement>('#dboxes').value = saved.db;
   if (saved.dg !== undefined && ['', 'h', 'o', 'ho'].includes(saved.dg)) $<HTMLSelectElement>('#dgather').value = saved.dg;
@@ -1922,7 +1973,7 @@ void (async function boot() {
     S.version = v;
     for (const c of m.categories) S.cats[c.key] = c;
     const [items, mobs, icons, fights] = await Promise.all([
-      get<Items>('data/loot/items.json'), get<MobRow[]>('data/loot/mobs.json'), get<Icons>('data/icons.json').catch(() => S.icons), get<FightsFile>('data/fights.json').catch((): FightsFile => ({})), loadLang(S.lang),
+      get<Items>('data/loot/items.json'), get<MobRow[]>('data/loot/mobs.json'), get<Icons>('data/icons.json').catch(() => S.icons), get<FightsFile>('data/fights.json').catch((): FightsFile => ({ mobs: {}, pulls: {} })), loadLang(S.lang),
     ]);
     S.fights = fights;
     S.items = items;

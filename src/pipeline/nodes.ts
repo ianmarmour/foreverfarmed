@@ -14,7 +14,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import type { FightsFile, HostileFile, Maps, NodesFile } from '../shared/types.d.ts';
-import { loadClassic, type ClassicNode } from './lib/classic.ts';
+import { dpsByLevel, loadClassic, type ClassicNode } from './lib/classic.ts';
 import { aggroRadius } from './lib/paths.ts';
 import { Sources, parseCsv } from './lib/sources.ts';
 import { OUT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
@@ -237,7 +237,7 @@ const hostile: HostileFile = {};
 let hostiles = 0;
 // The same mobs in every zone with a map, with their NPC, for Grinding's fights (below): [x yd, y yd, radius, hp, elite, npc]
 const attackers = new Map<string, [number, number, number, number, number, number][]>();
-const hpOf = new Map<number, number>();
+const hpOf = new Map<number, number>(), eliteOf = new Map<number, number>(), levelOf = new Map<number, number>();
 const yardsOf = (zone: string): [number, number] | null => {
   const where = boxOf.get(String(maps[zone]?.[0] ?? ''));
   if (!where) return null;
@@ -256,6 +256,8 @@ for (const id of new Set([...Q.npc.keys(), ...N.keys()])) {
   const elite = isElite(q?.rank || x?.rank || 0);
   const hp = q?.hp || typicalHp(hi, elite);
   hpOf.set(id, hp);
+  eliteOf.set(id, elite);
+  levelOf.set(id, level);
   for (const [zone, pts] of Object.entries(spawns)) {
     const yd = attacks(template, zone) ? yardsOf(zone) : null;
     if (yd) for (const [px, py] of pts) if (px !== undefined && py !== undefined && px >= 0) (attackers.get(zone) ?? attackers.set(zone, []).get(zone)!).push([px * yd[0], py * yd[1], aggroRadius(level), hp, elite, id]);
@@ -267,10 +269,12 @@ for (const list of Object.values(hostile)) list.sort((a, b) => a[0] - b[0] || a[
 writeJson(path.join(STATE, 'terrain', 'hostile.json'), hostile);
 log(`${hostiles} hostile mob spawns (level 48+) in ${Object.keys(hostile).length} gathering zones`);
 
-// Grinding's fights (public/data/fights.json): farming a mob, you stand at its spawn points, and the other mobs that
-// attack a level 60 within their aggro radius of a spawn point join in. Per mob, averaged over its spawn points: how
-// many elites join (slipped away from or fought, as on the gathering routes), and which other mobs (killed and looted
-// too). The page turns these into seconds and gold a kill at its DPS and prices.
+// Grinding's pulls (public/data/fights.json): farming a mob, you fight it at its spawn points, and the other mobs that
+// attack a level 60 within their aggro radius of a spawn point come too. Per mob: its spawn points, and for those where
+// others come, which and how many (points with the same company grouped). The page works out at its DPS whether a pull
+// would overwhelm the character (more damage than its health before they're all dead: that spawn point is skipped),
+// and otherwise what fighting and looting the extra mobs costs and gives. Each mob that comes: [health, melee damage a
+// second, elite].
 const CELL = 25; // yards: wider than any aggro radius
 const grid = new Map<string, Map<string, number[]>>();
 for (const [zone, list] of attackers) {
@@ -278,12 +282,13 @@ for (const [zone, list] of attackers) {
   list.forEach((a, i) => { const k = `${Math.floor(a[0] / CELL)},${Math.floor(a[1] / CELL)}`; (g.get(k) ?? g.set(k, []).get(k)!).push(i); });
   grid.set(zone, g);
 }
-const fights: FightsFile = {};
+const dpsOf = dpsByLevel(C);
+const fights: FightsFile = { mobs: {}, pulls: {} };
 for (const id of new Set([...Q.npc.keys(), ...N.keys()])) {
   const q = Q.npc.get(id), x = N.get(id);
   const spawns = Object.keys(q?.spawns ?? {}).length ? q!.spawns : x?.spawns ?? {};
-  let points = 0, elites = 0;
-  const join = new Map<number, number>();
+  let points = 0;
+  const groups = new Map<string, number>();
   for (const [zone, pts] of Object.entries(spawns)) {
     const yd = yardsOf(zone), list = attackers.get(zone), g = grid.get(zone);
     if (!yd) continue;
@@ -292,19 +297,28 @@ for (const id of new Set([...Q.npc.keys(), ...N.keys()])) {
       points++;
       if (!list || !g) continue;
       const sx = px * yd[0], sy = py * yd[1], cx = Math.floor(sx / CELL), cy = Math.floor(sy / CELL);
+      const come = new Map<number, number>();
       for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++)
         for (const k of g.get(`${i},${j}`) ?? []) {
           const a = list[k]!;
           if (a[5] === id || Math.hypot(a[0] - sx, a[1] - sy) > a[2]) continue;
-          if (a[4]) elites++; else join.set(a[5], (join.get(a[5]) ?? 0) + 1);
+          come.set(a[5], (come.get(a[5]) ?? 0) + 1);
         }
+      if (!come.size) continue;
+      const key = JSON.stringify([...come].sort((p, r) => p[0] - r[0]));
+      groups.set(key, (groups.get(key) ?? 0) + 1);
     }
   }
-  const others = [...join].map(([npc, n]): [number, number, number] => [npc, round(n / points, 2), hpOf.get(npc) ?? 0]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
-  if (points && (others.length || elites >= 0.01 * points)) fights[id] = [round(elites / points, 2), others];
+  if (!points || !groups.size) continue;
+  fights.pulls[id] = [points, [...groups].map(([key, n]): [number, [number, number][]] => [n, JSON.parse(key) as [number, number][]]).sort((p, r) => r[0] - p[0])];
+  for (const [, list] of fights.pulls[id]![1]) for (const [npc] of list) {
+    if (fights.mobs[npc]) continue;
+    const e = eliteOf.get(npc) ?? 0, lvl = levelOf.get(npc) ?? 60;
+    fights.mobs[npc] = [hpOf.get(npc) ?? 0, C.creatures[npc]?.dps ?? dpsOf(lvl, e === 1), e];
+  }
 }
 writeJson(path.join(OUT, 'fights.json'), fights);
-log(`${Object.keys(fights).length} mobs with other mobs joining their fights`);
+log(`${Object.keys(fights.pulls).length} mobs with other mobs coming into their pulls`);
 
 const sites = Object.values(out.zones).reduce((n, z) => n + z.sites.length, 0);
 const multi = Object.values(out.zones).reduce((n, z) => n + z.sites.filter((s) => s[2].length > 1).length, 0);

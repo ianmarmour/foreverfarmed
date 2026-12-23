@@ -21,6 +21,9 @@ export interface ClassicCreature {
   hp?: number;
   /** Typical yards from one spawn point to the nearest other one (the run between kills when all are up). */
   gap?: number;
+  /** Melee damage a second, and the level (the middle of its range). */
+  dps?: number;
+  level?: number;
   type: number;
   rank: number;
   event?: 1;
@@ -52,6 +55,18 @@ export interface Classic {
   fishing: Record<string, LootTable>;
   crafted: number[];
   vendor: number[];
+}
+
+/** A mob's melee damage a second when 1.12 has none for it (Forever's new mobs): the median of 1.12's mobs of its level
+ *  and kind (elite or not), the nearest level below that has a few. */
+export function dpsByLevel(c: Classic): (level: number, elite: boolean) => number {
+  const by = new Map<string, number[]>();
+  for (const x of Object.values(c.creatures)) if (x.dps && x.level) { const k = `${x.level}/${x.rank === 1 || x.rank === 2 || x.rank === 3 ? 1 : 0}`; (by.get(k) ?? by.set(k, []).get(k)!).push(x.dps); }
+  const median = (a: number[]): number => [...a].sort((x, y) => x - y)[a.length >> 1]!;
+  return (level, elite) => {
+    for (let l = Math.min(63, Math.max(1, level)); l > 0; l--) { const a = by.get(`${l}/${elite ? 1 : 0}`); if (a && a.length >= 5) return median(a); }
+    return elite ? 60 : 20;
+  };
 }
 
 export const CLASSIC_FILE = path.join(ROOT, 'source/classic.json.gz');

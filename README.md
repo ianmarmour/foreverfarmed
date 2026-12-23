@@ -24,16 +24,16 @@ plus:
   3 s to summon a mount, 1.5 s into travel form, so close spawns are walked) + 3 s to loot. That is capped by what the mob's spawns allow: spawns up at once × 3600 ÷ respawn time. A mob
   with 2 spawns can't feed you like one with 40. A rare that picks one of five spots counts once. Dungeons allow
   5 instances an hour, raids one clear per lockout. Spawn counts, respawn times and "up at once" are columns too.
-- **Other mobs in the way**: mobs that attack a level 60 (the gathering routes' hostile mobs, level 48 and up) standing
-  within their aggro radius of a mob's spawn points join its fights (`public/data/fights.json`, from `nodes.ts`). An elite
-  costs 30 s a kill, slipped away from or fought. Normal ones are killed too: their health at your DPS always comes off
-  the mob's kills an hour. Their loot (at this house) is counted, but never lifts a mob's gold per hour above what it
-  would earn with nothing joining: cheap mobs in the way make a worse farm, valuable ones don't make it a better one. They respawn in about 5 minutes, so circling back to a spawn point sooner meets only some of them.
-- **Layering**: each layer has its own copy of the open world's spawns, so every layer hop (up to 10 an hour, Layer Swaps under Settings
-  next to the pace; 10 to start, or no layering) finds that layer's set of the mob again, as much of it as has respawned
-  since: cap = own + hops × min(up at once, own), own = up at once × 3600 ÷ respawn. A normal mob is back within the hour,
-  so each hop adds a full set; a rare on a 12-hour timer adds 1/12 of a kill. Dungeons, raids and battlegrounds are not
-  layered.
+- **Other mobs in the way, and pulls you can't take**: farming a mob, you fight it at its spawn points, and the mobs
+  that attack a level 60 (level 48 and up) within their aggro radius of a spawn point come too (`public/data/fights.json`,
+  from `nodes.ts`). You kill a pull one mob at a time at your DPS, the most dangerous first, and each hits you until
+  it's dead (its 1.12 melee damage a second; Forever's new mobs the typical one for their level and rank). A pull that
+  would do more damage than your Character Health setting (5,000 to start) overwhelms you: that spawn point is skipped,
+  so the mob has fewer spawns to farm, further apart, and one too dangerous everywhere (alone or with company) isn't
+  ranked. At the others, every mob that comes, elites included, is fought (its health at your DPS, 3 s to loot) and
+  looted: its time always comes off the mob's kills an hour, and its loot (at this house) is counted but never lifts a
+  mob's gold per hour above what it would earn with nothing else there. They respawn in about 5 minutes, so circling
+  back to a spawn point sooner meets only some of them. Melee only: casters' spells aren't counted.
 - **Dungeons** (beta: `?beta=1`): each dungeon as a farm for a group of five clearing all of it: every mob and boss
   (their loot priced at your house, as in Grinding), every chest and crate and the loot lying on the ground (plans,
   books, parcels), and optionally the herb and ore nodes inside (`public/data/dungeons.json`, from `dungeons.ts`:
