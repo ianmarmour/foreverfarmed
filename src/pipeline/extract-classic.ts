@@ -355,8 +355,9 @@ async function main(): Promise<void> {
   for (const r of rows('creature')) {
     const map = num(r.map);
     if (map === 0 || map === 1) continue;
-    for (const id of num(r.id) ? [num(r.id)] : (spawnEntries.get(num(r.guid)) ?? []))
-      (inside[id] ??= []).push([map, round(num(r.position_x), 1), round(num(r.position_y), 1), round(num(r.position_z), 1)]);
+    // A spawn point that picks one of several creatures counts as that share of each.
+    const ids = num(r.id) ? [num(r.id)] : (spawnEntries.get(num(r.guid)) ?? []);
+    for (const id of ids) (inside[id] ??= []).push([map, round(num(r.position_x), 1), round(num(r.position_y), 1), round(num(r.position_z), 1), round(1 / ids.length, 3)]);
   }
 
   const out: Classic = {
