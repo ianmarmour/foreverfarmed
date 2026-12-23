@@ -173,6 +173,7 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 |---|---|
 | `src/shared/types.d.ts` | the data files' types, shared by the scripts and the page |
 | `src/web/app.ts` | the page (compiled to `public/app.js`) |
+| `src/pipeline/lookup.ts` | one-off lookups on Wowhead's WoW Forever database, run by hand with `npm run lookup -- item 272151` (an item's Contains table) or `npm run lookup -- npc 249225` (an NPC's Drops), for a gap no other source fills: saved to `source/lookups/` with the page and date. Never run by the hourly job; if Wowhead turns the request away it says so and saves nothing |
 | `src/pipeline/dungeons.ts` | the Dungeons tab's data: `public/data/dungeons.json` (each dungeon's mobs, and its lootable objects from the 1.12 tables) |
 | `src/pipeline/build-loot.ts` | the Forever loot database: `public/data/loot/`. A short list of player-reported facts (`REPORTED`: how many of a mob there are and its respawn) corrects mobs no source covers, such as one that walks about and so shows up at several NorgannonDB positions |
 | `src/pipeline/fetch-ah.ts` | every auction house: `public/data/h/`, `public/data/meta.json` |
