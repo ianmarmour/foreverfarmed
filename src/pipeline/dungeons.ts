@@ -56,7 +56,7 @@ function packWalk(points: [number, number, number][]): { packs: number; walk: nu
  *  stand (for its packs). */
 function entry(list: MobRow[], countOf: (m: MobRow) => number, spawns: [string, number][], points: [number, number, number][] = []): DungeonsFile[string] {
   // Levels: the middle 80% of its kills, so a stray level-1 critter or a level-63 summon doesn't stretch the range.
-  const levels = list.flatMap((m) => (m[3] > 0 ? Array<number[]>(Math.max(1, countOf(m))).fill([m[2] || m[3], m[3]]) : [])).sort((x, y) => x[0]! - y[0]!);
+  const levels = list.flatMap((m) => (m[3] > 0 ? Array<number[]>(Math.max(1, Math.round(countOf(m)))).fill([m[2] || m[3], m[3]]) : [])).sort((x, y) => x[0]! - y[0]!);
   const lo = levels[Math.floor(levels.length * 0.1)]?.[0] ?? 0;
   const hi = [...levels].sort((x, y) => x[1]! - y[1]!)[Math.min(levels.length - 1, Math.floor(levels.length * 0.9))]?.[1] ?? 0;
   // Lootable objects. Some spawn points share a pool that keeps only a few up: each counts in part.
@@ -86,55 +86,85 @@ function entry(list: MobRow[], countOf: (m: MobRow) => number, spawns: [string, 
 }
 const objectsOn = (map: number): [string, number][] => Object.entries(C.nodes).flatMap(([id, nodes]) => nodes.filter((n) => n[0] === map).map((n): [string, number] => [id, n[5]]));
 
-// Dire Maul is three instances, each its own run: East (Warpwood Quarter), North (Gordok Commons) and West (Capital
-// Gardens). AllTheThings files Dire Maul's creatures by wing; every spawn inside (1.12's positions) of a creature it
-// files goes to that wing, and every other spawn, and every chest and node, to the wing of the nearest filed spawns.
-const DIRE_MAUL = 'Dire Maul', DM_MAP = 429;
-function direMaulWings(list: MobRow[]): Map<string, DungeonsFile[string]> | null {
-  const file = path.join(STATE, 'src', 'att', '.contrib', '.db', 'forever', 'dungeons & raids', 'dire maul.lua');
+// Some dungeons are several instances, each its own run: Dire Maul's East, North and West, Stratholme's Live and Undead
+// sides, Scarlet Monastery's four wings, Lower and Upper Blackrock Spire (Upper for ten players). AllTheThings files each
+// one's creatures under its own section; every spawn inside (1.12's positions) of a creature it files goes to that run,
+// and every other spawn, and every chest and node, to the run of the nearest filed spawns.
+const AREA_YARDS = 40;
+interface Split { file: string; map: number; parts: { start: RegExp; name: string; group?: number }[] }
+const SPLITS: Record<string, Split> = {
+  'Dire Maul': { file: 'dire maul.lua', map: 429, parts: [
+    { start: /DIREMAUL_SUBMAP\(\d+, \w+, \{\s*--[^\n]*\(East\)/, name: 'Dire Maul East' },
+    { start: /DIREMAUL_SUBMAP\(\d+, \w+, \{\s*--[^\n]*\(North\)/, name: 'Dire Maul North' },
+    { start: /DIREMAUL_SUBMAP\(\d+, \w+, \{\s*--[^\n]*\(West\)/, name: 'Dire Maul West' },
+  ] },
+  Stratholme: { file: 'stratholme.lua', map: 329, parts: [
+    { start: /\bn\(MAIN_GATE, \{/, name: 'Stratholme Live' },
+    { start: /\bn\(SERVICE_ENTRANCE, \{/, name: 'Stratholme Undead' },
+  ] },
+  'Scarlet Monastery': { file: 'scarlet monastery.lua', map: 189, parts: [
+    { start: /\bn\(SCARLET_MONASTERY_GRAVEYARD_HEADER, \{/, name: 'Scarlet Monastery Graveyard' },
+    { start: /\bn\(SCARLET_MONASTERY_LIBRARY_HEADER, \{/, name: 'Scarlet Monastery Library' },
+    { start: /\bn\(SCARLET_MONASTERY_ARMORY_HEADER, \{/, name: 'Scarlet Monastery Armory' },
+    { start: /\bn\(SCARLET_MONASTERY_CATHEDRAL_HEADER, \{/, name: 'Scarlet Monastery Cathedral' },
+  ] },
+  'Blackrock Spire': { file: 'blackrock spire.lua', map: 229, parts: [
+    { start: /\bn\(LOWER_BLACKROCK_SPIRE, \{/, name: 'Lower Blackrock Spire' },
+    { start: /\bn\(UPPER_BLACKROCK_SPIRE, \{/, name: 'Upper Blackrock Spire', group: 10 },
+  ] },
+};
+function splitRuns(list: MobRow[], split: Split): Map<string, DungeonsFile[string]> | null {
+  const file = path.join(STATE, 'src', 'att', '.contrib', '.db', 'forever', 'dungeons & raids', split.file);
   if (!fs.existsSync(file)) return null;
   const text = fs.readFileSync(file, 'utf8');
-  const heads = [...text.matchAll(/DIREMAUL_SUBMAP\(\d+, \w+, \{\s*--[^(\n]*\((East|North|West)\)/g)];
+  const starts = split.parts.map((p) => ({ ...p, at: text.search(p.start) })).filter((p) => p.at >= 0).sort((x, y) => x.at - y.at);
+  if (starts.length < 2) return null;
   const votes = new Map<number, Map<string, number>>();
-  heads.forEach((h, i) => {
-    const part = text.slice(h.index!, heads[i + 1]?.index ?? text.length), wing = h[1]!;
+  starts.forEach((p, i) => {
+    const part = text.slice(p.at, starts[i + 1]?.at ?? text.length);
     for (const m of part.matchAll(/\bn\((\d+)|\bcrs?\s*=\s*\{([^}]*)\}|\b(?:cr|creatureID)\s*=\s*(\d+)/g))
       for (const id of m[2] !== undefined ? [...m[2].matchAll(/(\d+)/g)].map((x) => +x[1]!) : [+(m[1] ?? m[3])!]) {
         const v = votes.get(id) ?? new Map<string, number>();
-        v.set(wing, (v.get(wing) ?? 0) + 1);
+        v.set(p.name, (v.get(p.name) ?? 0) + 1);
         votes.set(id, v);
       }
   });
-  const wingOf = (id: number): string | undefined => [...(votes.get(id) ?? [])].sort((x, y) => y[1] - x[1])[0]?.[0];
-  const spawns = list.flatMap((m) => (C.inside[m[0]] ?? []).filter((p) => p[0] === DM_MAP).map((p) => ({ id: m[0], x: p[1], y: p[2], z: p[3], wing: wingOf(m[0]) })));
-  const filed = spawns.filter((p) => p.wing);
-  if (!filed.length) return null;
-  const nearest = (x: number, y: number, z: number): string => {
-    const near = filed.map((p) => [Math.hypot(p.x - x, p.y - y, (p.z - z) * 2), p.wing!] as const).sort((p, q) => p[0] - q[0]).slice(0, 5);
-    const tally = new Map<string, number>();
-    for (const [, w] of near) tally.set(w, (tally.get(w) ?? 0) + 1);
-    return [...tally].sort((p, q) => q[1] - p[1])[0]![0];
-  };
+  const partOf = (id: number): string | undefined => [...(votes.get(id) ?? [])].sort((x, y) => y[1] - x[1])[0]?.[0];
+  const spawns = list.flatMap((m) => (C.inside[m[0]] ?? []).filter((p) => p[0] === split.map).map((p) => ({ id: m[0], x: p[1], y: p[2], z: p[3], w: p[4], part: partOf(m[0]) })));
+  if (!spawns.some((p) => p.part)) return null;
+  // The runs are separate areas of the map: spawns within AREA_YARDS of each other chain into one area, and an area takes
+  // the run most of its filed spawns belong to (one with none, the nearest area's).
+  const gap = (p: { x: number; y: number; z: number }, x: number, y: number, z: number): number => Math.hypot(p.x - x, p.y - y, (p.z - z) * 2);
+  const parent = spawns.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  for (let i = 0; i < spawns.length; i++) for (let j = i + 1; j < spawns.length; j++) if (gap(spawns[i]!, spawns[j]!.x, spawns[j]!.y, spawns[j]!.z) <= AREA_YARDS) parent[find(i)] = find(j);
+  const tallies = new Map<number, Map<string, number>>();
+  spawns.forEach((p, i) => { if (!p.part) return; const t = tallies.get(find(i)) ?? new Map<string, number>(); t.set(p.part, (t.get(p.part) ?? 0) + 1); tallies.set(find(i), t); });
+  const areaRun = new Map([...tallies].map(([root, t]) => [root, [...t].sort((x, y) => y[1] - x[1])[0]![0]]));
+  const labelled = spawns.map((p, i) => ({ ...p, run: areaRun.get(find(i)) })).filter((p) => p.run);
+  const nearest = (x: number, y: number, z: number): string => labelled.reduce((best, p) => (gap(p, x, y, z) < best[0] ? [gap(p, x, y, z), p.run!] as [number, string] : best), [Infinity, labelled[0]!.run!] as [number, string])[1];
+  spawns.forEach((p, i) => { p.part = areaRun.get(find(i)) ?? nearest(p.x, p.y, p.z); });
   const counts = new Map<string, Map<number, number>>(), objects = new Map<string, [string, number][]>(), where = new Map<string, [number, number, number][]>();
   for (const p of spawns) {
-    const w = p.wing ?? nearest(p.x, p.y, p.z), c = counts.get(w) ?? new Map<number, number>();
-    c.set(p.id, (c.get(p.id) ?? 0) + 1); counts.set(w, c);
+    const w = p.part ?? nearest(p.x, p.y, p.z), c = counts.get(w) ?? new Map<number, number>();
+    c.set(p.id, (c.get(p.id) ?? 0) + p.w); counts.set(w, c);
     (where.get(w) ?? where.set(w, []).get(w)!).push([p.x, p.y, p.z]);
   }
-  for (const [id, nodes] of Object.entries(C.nodes)) for (const n of nodes) if (n[0] === DM_MAP) { const w = nearest(n[1], n[2], n[3]); (objects.get(w) ?? objects.set(w, []).get(w)!).push([id, n[5]]); }
+  for (const [id, nodes] of Object.entries(C.nodes)) for (const n of nodes) if (n[0] === split.map) { const w = nearest(n[1], n[2], n[3]); (objects.get(w) ?? objects.set(w, []).get(w)!).push([id, n[5]]); }
   const out = new Map<string, DungeonsFile[string]>();
-  for (const wing of ['East', 'North', 'West']) {
-    const c = counts.get(wing);
+  for (const p of split.parts) {
+    const c = counts.get(p.name);
     if (!c) continue;
     // Mobs with no spawn inside in 1.12 (summoned bosses, Forever's additions) go where AllTheThings files them.
-    const listed = list.filter((m) => c.has(m[0]) || (!C.inside[m[0]]?.some((p) => p[0] === DM_MAP) && wingOf(m[0]) === wing));
-    out.set(`${DIRE_MAUL} ${wing}`, entry(listed, (m) => c.get(m[0]) ?? Math.max(1, m[7]), objects.get(wing) ?? [], where.get(wing) ?? []));
+    const listed = list.filter((m) => c.has(m[0]) || (!C.inside[m[0]]?.some((q) => q[0] === split.map) && partOf(m[0]) === p.name));
+    const e = entry(listed, (m) => (c.has(m[0]) ? Math.round(c.get(m[0])! * 100) / 100 : Math.max(1, m[7])), objects.get(p.name) ?? [], where.get(p.name) ?? []);
+    out.set(p.name, p.group ? { ...e, group: p.group } : e);
   }
   return out;
 }
 
 for (const [place, list] of byPlace) {
-  const wings = place === DIRE_MAUL ? direMaulWings(list) : null;
+  const wings = SPLITS[place] ? splitRuns(list, SPLITS[place]!) : null;
   if (wings) { for (const [name, e] of wings) out[name] = e; continue; }
   // Its map: the one most of its mobs spawn on in 1.12 (none for Forever's new dungeons).
   const maps = new Map<number, number>();
