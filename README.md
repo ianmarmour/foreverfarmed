@@ -45,7 +45,7 @@ plus:
   corridors and stairs; Forever's new dungeons, with no positions, 25 yards a pack of three), looting (1 s a corpse:
   five loot at once), rolling (2 s a greed roll on each uncommon or better drop, mostly while the next pull goes on), drinking (15 s for each minute of fighting) and 3 s a
   chest, ground loot or node; at most 5 instances an hour. Each dungeon's panel shows where the gold comes from, its most valuable bosses (your share a kill, and the best
-  drop with your chance of it a run: its drop chance ÷ 5), its whole loot pool (every drop of its mobs combined: how many a run, how many sell a day, and your gold an hour from it, like a mob's loot table) and its chests. Forever's new dungeons have
+  drop with your chance of it a run: its drop chance ÷ 5), its boss pool and trash pool (every drop of its bosses, and of its trash, combined: how many a run, how many sell a day, and your gold an hour from it, like a mob's loot table) and its chests. Forever's new dungeons have
   only NorgannonDB's sightings (about one of each mob, no chests): they're marked "few records". Several dungeons are
   more than one run, each its own row: Dire Maul East, North and West; Stratholme Live (Main Gate) and Undead (Service
   Entrance); Scarlet Monastery's Graveyard, Library, Armory and Cathedral; Lower and Upper Blackrock Spire (Upper for ten
