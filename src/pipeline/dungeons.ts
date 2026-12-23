@@ -27,8 +27,34 @@ const CHEST = /chest|crate|box|coffer|cache|trunk|footlocker|lockbox|strongbox|b
 const out: DungeonsFile = {};
 const byPlace = new Map<string, MobRow[]>();
 for (const m of mobs) if (m[6] === 'd' && !(m[10] & 2)) byPlace.set(m[5], [...(byPlace.get(m[5]) ?? []), m]); // not event-only
-/** A dungeon's entry from its mobs (with how many of each) and the lootable objects spawned inside it. */
-function entry(list: MobRow[], countOf: (m: MobRow) => number, spawns: [string, number][]): DungeonsFile[string] {
+/** Its packs and the walk through them: spawns within PACK_YARDS of each other are one pull, and the group walks from
+ *  pack to pack, always to the nearest one left (straight lines; the page adds a share for corridors and stairs). */
+const PACK_YARDS = 15;
+function packWalk(points: [number, number, number][]): { packs: number; walk: number } | null {
+  if (points.length < 2) return null;
+  const parent = points.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  for (let i = 0; i < points.length; i++)
+    for (let j = i + 1; j < points.length; j++) {
+      const a = points[i]!, b = points[j]!;
+      if (Math.hypot(a[0] - b[0], a[1] - b[1], (a[2] - b[2]) * 2) <= PACK_YARDS) parent[find(i)] = find(j);
+    }
+  const groups = new Map<number, [number, number, number][]>();
+  points.forEach((p, i) => { const r = find(i); (groups.get(r) ?? groups.set(r, []).get(r)!).push(p); });
+  const centres = [...groups.values()].map((g) => g.reduce((s, p): [number, number, number] => [s[0] + p[0] / g.length, s[1] + p[1] / g.length, s[2] + p[2] / g.length], [0, 0, 0]));
+  const left = new Set(centres.keys());
+  let at = 0, walk = 0;
+  left.delete(0);
+  while (left.size) {
+    let next = -1, nd = Infinity;
+    for (const k of left) { const a = centres[at]!, b = centres[k]!; const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); if (d < nd) { nd = d; next = k; } }
+    walk += nd; at = next; left.delete(next);
+  }
+  return { packs: centres.length, walk: Math.round(walk) };
+}
+/** A dungeon's entry from its mobs (with how many of each), the lootable objects spawned inside it, and where its mobs
+ *  stand (for its packs). */
+function entry(list: MobRow[], countOf: (m: MobRow) => number, spawns: [string, number][], points: [number, number, number][] = []): DungeonsFile[string] {
   // Levels: the middle 80% of its kills, so a stray level-1 critter or a level-63 summon doesn't stretch the range.
   const levels = list.flatMap((m) => (m[3] > 0 ? Array<number[]>(Math.max(1, countOf(m))).fill([m[2] || m[3], m[3]]) : [])).sort((x, y) => x[0]! - y[0]!);
   const lo = levels[Math.floor(levels.length * 0.1)]?.[0] ?? 0;
@@ -55,7 +81,8 @@ function entry(list: MobRow[], countOf: (m: MobRow) => number, spawns: [string, 
   boxes.sort((x, y) => y[3] - x[3]);
   // Forever's new dungeons: only NorgannonDB's sightings (about one of each mob), no 1.12 data to count from.
   const known = list.some((m) => C.creatures[m[0]]);
-  return { lv: [lo, hi], mobs: list.map((m): [number, number] => [m[0], countOf(m)]).filter(([, n]) => n > 0), boxes, ...(known ? {} : { few: 1 as const }) };
+  const pw = packWalk(points);
+  return { lv: [lo, hi], mobs: list.map((m): [number, number] => [m[0], countOf(m)]).filter(([, n]) => n > 0), boxes, ...(pw ?? {}), ...(known ? {} : { few: 1 as const }) };
 }
 const objectsOn = (map: number): [string, number][] => Object.entries(C.nodes).flatMap(([id, nodes]) => nodes.filter((n) => n[0] === map).map((n): [string, number] => [id, n[5]]));
 
@@ -88,8 +115,12 @@ function direMaulWings(list: MobRow[]): Map<string, DungeonsFile[string]> | null
     for (const [, w] of near) tally.set(w, (tally.get(w) ?? 0) + 1);
     return [...tally].sort((p, q) => q[1] - p[1])[0]![0];
   };
-  const counts = new Map<string, Map<number, number>>(), objects = new Map<string, [string, number][]>();
-  for (const p of spawns) { const w = p.wing ?? nearest(p.x, p.y, p.z); const c = counts.get(w) ?? new Map<number, number>(); c.set(p.id, (c.get(p.id) ?? 0) + 1); counts.set(w, c); }
+  const counts = new Map<string, Map<number, number>>(), objects = new Map<string, [string, number][]>(), where = new Map<string, [number, number, number][]>();
+  for (const p of spawns) {
+    const w = p.wing ?? nearest(p.x, p.y, p.z), c = counts.get(w) ?? new Map<number, number>();
+    c.set(p.id, (c.get(p.id) ?? 0) + 1); counts.set(w, c);
+    (where.get(w) ?? where.set(w, []).get(w)!).push([p.x, p.y, p.z]);
+  }
   for (const [id, nodes] of Object.entries(C.nodes)) for (const n of nodes) if (n[0] === DM_MAP) { const w = nearest(n[1], n[2], n[3]); (objects.get(w) ?? objects.set(w, []).get(w)!).push([id, n[5]]); }
   const out = new Map<string, DungeonsFile[string]>();
   for (const wing of ['East', 'North', 'West']) {
@@ -97,7 +128,7 @@ function direMaulWings(list: MobRow[]): Map<string, DungeonsFile[string]> | null
     if (!c) continue;
     // Mobs with no spawn inside in 1.12 (summoned bosses, Forever's additions) go where AllTheThings files them.
     const listed = list.filter((m) => c.has(m[0]) || (!C.inside[m[0]]?.some((p) => p[0] === DM_MAP) && wingOf(m[0]) === wing));
-    out.set(`${DIRE_MAUL} ${wing}`, entry(listed, (m) => c.get(m[0]) ?? Math.max(1, m[7]), objects.get(wing) ?? []));
+    out.set(`${DIRE_MAUL} ${wing}`, entry(listed, (m) => c.get(m[0]) ?? Math.max(1, m[7]), objects.get(wing) ?? [], where.get(wing) ?? []));
   }
   return out;
 }
@@ -109,7 +140,8 @@ for (const [place, list] of byPlace) {
   const maps = new Map<number, number>();
   for (const m of list) { const mp = C.creatures[m[0]]?.map; if (mp !== undefined) maps.set(mp, (maps.get(mp) ?? 0) + 1); }
   const map = [...maps].sort((x, y) => y[1] - x[1])[0]?.[0];
-  out[place] = entry(list, (m) => Math.max(1, m[7]), map !== undefined ? objectsOn(map) : []);
+  const points = map === undefined ? [] : list.flatMap((m) => (C.inside[m[0]] ?? []).filter((p) => p[0] === map).map((p): [number, number, number] => [p[1], p[2], p[3]]));
+  out[place] = entry(list, (m) => Math.max(1, m[7]), map !== undefined ? objectsOn(map) : [], points);
 }
 writeJson(path.join(OUT, 'dungeons.json'), out);
 log(`${Object.keys(out).length} dungeons, ${Object.values(out).reduce((s, d) => s + d.boxes.length, 0)} kinds of lootable object in them`);

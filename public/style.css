@@ -75,6 +75,8 @@ main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
 /* The board before the script runs: the tab the page opened on (set in the page's head). */
 html.mode-herb #board { display: none; }
 html.mode-herb #herbs { display: block; }
+html.mode-dung #board { display: none; }
+html.mode-dung #dungeons { display: block; }
 .modes { display: flex; gap: 4px; align-self: stretch; align-items: stretch; margin: -16px 0 -16px 8px; }
 .modes button { display: flex; align-items: center; background: none; border: 0; border-bottom: 2px solid transparent; padding: 0 12px; color: var(--mute); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .modes button:hover { color: var(--ink2); }

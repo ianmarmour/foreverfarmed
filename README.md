@@ -34,14 +34,17 @@ plus:
   looted: its time always comes off the mob's kills an hour, and its loot (at this house) is counted but never lifts a
   mob's gold per hour above what it would earn with nothing else there. They respawn in about 5 minutes, so circling
   back to a spawn point sooner meets only some of them. Melee only: casters' spells aren't counted.
-- **Dungeons** (beta: `?beta=1`): each dungeon as a farm for a group of five clearing all of it: every mob and boss
+- **Dungeons** (beta, its own tab; Forever's new raids Hyjal Summit and Barrow Deeps aren't in it: `?beta=1`): each dungeon as a farm for a group of five clearing all of it: every mob and boss
   (their loot priced at your house, as in Grinding), every chest and crate and the loot lying on the ground (plans,
   books, parcels), and optionally the herb and ore nodes inside (`public/data/dungeons.json`, from `dungeons.ts`:
   the 1.12 tables' lootable objects on each dungeon's map, pooled spawns counted in part). Every drop is rolled with
   everyone on greed (common items round robin, coin split), so your share is a fifth of the run; bind-on-pickup items
-  count at the vendor. A run takes each mob's health ÷ the Group DPS setting (1,200 to start: about three damage
-  dealers at 350 and a tank) + 5 s to loot and walk on, + 3 s a chest, ground loot or node; at most 5 instances an
-  hour. Each dungeon's panel shows where the gold comes from, its most valuable bosses (your share a kill, and the best
+  count at the vendor. A run's time: fighting (each mob's health ÷ the Group DPS setting, 1,200 to start: about three
+  damage dealers at 350 and a tank), walking from pack to pack (1.12's spawn positions inside: mobs within 15 yards of
+  each other are one pack, and the group walks to the nearest pack left, on foot, the straight lines stretched by 30% for
+  corridors and stairs; Forever's new dungeons, with no positions, 25 yards a pack of three), looting (2 s a corpse),
+  rolling (5 s a greed roll on each uncommon or better drop), drinking (15 s for each minute of fighting) and 3 s a
+  chest, ground loot or node; at most 5 instances an hour. Each dungeon's panel shows where the gold comes from, its most valuable bosses (your share a kill, and the best
   drop with your chance of it a run: its drop chance ÷ 5), its ground loot and its chests. Forever's new dungeons have
   only NorgannonDB's sightings (about one of each mob, no chests): they're marked "few records". Dire Maul is three dungeons,
   East, North and West: AllTheThings files its creatures by wing, and every other spawn (1.12's positions inside the
