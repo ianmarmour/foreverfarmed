@@ -1587,6 +1587,9 @@ const D = {
   q: '',
   open: '',
   want: '',
+  /** the open dungeon's loot pool: sorted by value or by how many drop a run, and its search */
+  lootBy: 'value' as 'value' | 'chance',
+  lootQ: '',
 };
 interface DungeonBoss { id: number; n: number; perKill: number; best: [number, number] | null }
 interface DungeonBox { name: string; kind: 'c' | 'g' | 'h' | 'o'; n: number; perOpen: number }
@@ -1599,6 +1602,8 @@ interface DungeonRow {
   /** copper a run for the whole group, by where it comes from (trash and bosses: their items; coin: every mob's) */
   trash: number; boss: number; coin: number; chest: number; ground: number; gather: number;
   perRun: number; perHour: number; bosses: DungeonBoss[]; boxes: DungeonBox[]; top: number[];
+  /** runs an hour, and every drop of its mobs combined: [item, units a run] */
+  runs: number; pool: [number, number][];
 }
 const DUNGEON_SORT: Sort = ['perHour', -1];
 const DUNGEON_ASC = new Set(['name', 'secs']);
@@ -1621,7 +1626,7 @@ function computeDungeons(): void {
   D.rows = Object.entries(D.data).map(([name, d]): DungeonRow => {
     const group = d.group ?? GROUP, gdps = (S.gdps * group) / GROUP;
     let secs = 0, trash = 0, boss = 0, coin = 0, chest = 0, ground = 0, gather = 0, kills = 0, fight = 0, rolls = 0;
-    const bosses: DungeonBoss[] = [], drops = new Map<number, number>();
+    const bosses: DungeonBoss[] = [], drops = new Map<number, number>(), units = new Map<number, number>();
     for (const [id, n] of d.mobs) {
       const r = rowOf.get(id);
       if (!r) continue;
@@ -1635,6 +1640,7 @@ function computeDungeons(): void {
       coin += c * n;
       if (isBoss) boss += perKill - c; else trash += (perKill - c) * n;
       let best: [number, number] | null = null, bestV = 0;
+      for (const [item, , perKill2, f] of r.notable) if (!(f & 1)) units.set(item, (units.get(item) ?? 0) + perKill2 * n);
       for (const [item, pct, perKill2, f] of r.notable) {
         if (f & 1 || pct < S.cut) continue;
         const v = perKill2 * unitValue(item);
@@ -1666,6 +1672,7 @@ function computeDungeons(): void {
       name, lv: d.lv, few: !!d.few, kills, secs, group, time: { fight, walk, loot, drink, open }, trash, boss, coin, chest, ground, gather, perRun, perHour: (runs * perRun) / group,
       bosses: bosses.sort((a, b) => b.perKill - a.perKill), boxes: boxes.sort((a, b) => b.perOpen * b.n - a.perOpen * a.n),
       top: [...drops].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([item]) => item),
+      runs, pool: [...units],
     };
   }).filter((r) => r.kills > 0);
 }
@@ -1696,7 +1703,22 @@ function renderDungeonTable(): void {
       <td class="col-ah">${r.chest + r.ground ? share(r.chest + r.ground, r.group) : '<span class="flat">—</span>'}</td>
       <td class="col-drops l"><div class="chips-ic">${r.top.map((id) => `<span class="ic-q q-${itemRef(id).q}" title="${esc(itemName(id))}">${icon(id, 28)}</span>`).join('')}</div></td></tr>`).join('');
 }
-/** A dungeon's panel: your share of a run, where it comes from, its bosses, ground loot and chests. */
+/** Every drop of a dungeon's mobs combined, laid out like a mob's loot table: how many drop a run, how many sell a day,
+ *  and your share of its gold an hour (a greed roll in five: a fifth of it). */
+function dungeonPool(r: DungeonRow): string {
+  const q = norm(D.lootQ);
+  const rows = r.pool.map(([id, u]) => ({ id, u, v: u * unitValue(id) })).filter((x) => x.u >= 0.001 && (!q || norm(itemName(x.id)).includes(q)))
+    .sort((a, b) => (D.lootBy === 'chance' ? b.u - a.u : b.v - a.v) || b.v - a.v).slice(0, 60);
+  return `<div class="loot"><div class="lh"><span>Item</span><span>A Run</span><span>Sells / Day</span><span>Gold / Hour</span></div>${rows.map((x) => {
+    const ref = itemRef(x.id);
+    return `<div class="lr${x.v < 1 ? ' dim' : ''}" data-item="${x.id}">
+      <span class="li">${icon(x.id, 22)}<b class="q-${ref.q}">${esc(itemName(x.id))}</b></span>
+      <span>${x.u >= 10 ? fmtInt(x.u) : x.u >= 1 ? x.u.toFixed(1) : x.u >= 0.01 ? x.u.toFixed(2) : '<0.01'}</span>
+      <span>${ref.sold ? fmtInt(ref.sold) : '<span class="flat">—</span>'}</span>
+      <span class="gold">${x.v >= 1 ? money((x.v * r.runs) / r.group) : '<span class="flat">—</span>'}${ref.sold || !x.v ? '' : `<small>${S.items[x.id]?.[4] ? 'vendor' : 'no vendor price'}</small>`}</span></div>`;
+  }).join('') || '<div class="lr sub"><span>No item matches.</span></div>'}</div>`;
+}
+/** A dungeon's panel: your share of a run, where it comes from, its bosses, its whole loot pool and its chests. */
 function openDungeon(name: string): void {
   const r = D.rows.find((x) => x.name === name);
   if (!r) return;
@@ -1725,7 +1747,11 @@ function openDungeon(name: string): void {
     <h3 class="d-h">Most valuable bosses</h3>
     ${r.bosses.length ? `<div class="loot"><div class="lh dung boss"><span>Boss</span><span>Your Share</span><span title="The boss's most valuable drop, and your chance of getting it a run (its drop chance ÷ 5)">Your Chance · Best Drop</span></div>
       ${r.bosses.slice(0, 8).map((b) => { const m = S.mobById.get(b.id); return `<div class="lr dung boss" data-mob="${b.id}"><span class="li"><b>${esc(m ? mobName(m) : String(b.id))}</b></span><span class="gold">${share(b.perKill)}</span><span>${b.best ? `<span class="ic-q q-${itemRef(b.best[0]).q}" title="${esc(itemName(b.best[0]))}">${icon(b.best[0], 20)}</span> ${pct(b.best[1] / r.group)} · ${esc(itemName(b.best[0]))}` : '<span class="flat">—</span>'}</span></div>`; }).join('')}</div>` : '<p class="d-note">No bosses known here yet.</p>'}
-    ${list('Ground loot', 'g', 'Nothing known lying on the ground here.')}
+    <h3 class="d-h">Loot pool <span class="tools">
+      <input id="dloot-q" type="search" placeholder="Filter items…" value="${esc(D.lootQ)}">
+      <span class="seg"><button data-dlootby="value" aria-pressed="${D.lootBy === 'value'}">By value</button><button data-dlootby="chance" aria-pressed="${D.lootBy === 'chance'}">By chance</button></span>
+    </span></h3>
+    <div id="dloot">${dungeonPool(r)}</div>
     ${list('Chests &amp; crates', 'c', r.few ? 'Not known for Forever\'s new dungeons yet.' : 'No chests or crates known here.')}
     ${r.boxes.some((b) => b.kind === 'h' || b.kind === 'o') ? list('Herb &amp; ore nodes', 'ho', '') : ''}
     <p class="d-note">A full clear by ${r.group} players at ${fmtInt((S.gdps * r.group) / GROUP)} group DPS: ${durText(r.time.fight)} fighting (each mob's health ÷ that), ${durText(r.time.walk)} walking between packs${D.data?.[r.name]?.packs ? ` (${fmtInt(D.data[r.name]!.packs!)} packs)` : ''}, ${durText(r.time.loot)} looting and rolling (${LOOT_SECS_CORPSE} s a corpse, ${ROLL_SECS} s a greed roll on each uncommon or better drop), ${durText(r.time.drink)} drinking (${Math.round(DRINK_SHARE * 60)} s for each minute of fighting)${r.time.open >= 1 ? `, and ${durText(r.time.open)} opening chests and picking up loot (${OPEN_SECS} s each)` : ''}. Every drop is rolled with everyone on greed (common items go round robin, coin is split), so your share is ${r.group === 5 ? 'a fifth' : `a ${r.group}th`} of all of it; bind-on-pickup items count at their vendor price. Up to ${RESETS_PER_HOUR} instances an hour. Click a boss for its whole loot table.</p>`;
@@ -1772,7 +1798,7 @@ document.addEventListener('click', (e) => {
   if (target?.closest('#rreset')) { setPlaying(false); H.play.t = 0; placeRider(); return; }
   const zoom = target?.closest<HTMLElement>('[data-zoom]')?.dataset.zoom;
   if (zoom) { zoomAt(zoom === 'in' ? 2 : 0.5); return; }
-  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-hsort],[data-region],[data-faction],[data-lootby],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
+  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-hsort],[data-region],[data-faction],[data-lootby],[data-dlootby],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
   // The Settings popover: its button toggles it; a click anywhere else closes it.
   for (const id of ['settings', 'hsettings', 'dsettings']) {
     const pop = $(`#${id}`);
@@ -1800,6 +1826,7 @@ document.addEventListener('click', (e) => {
     const id = S.mob;
     return void pool(id).then((p) => p.m && renderSpawnMap(id, p.m));
   }
+  if (d.dlootby) { D.lootBy = d.dlootby === 'chance' ? 'chance' : 'value'; const r = D.rows.find((x) => x.name === D.open); if (r) { $('#dloot').innerHTML = dungeonPool(r); for (const x of document.querySelectorAll<HTMLElement>('[data-dlootby]')) x.setAttribute('aria-pressed', String(x.dataset.dlootby === D.lootBy)); } return; }
   if (d.lootby) { S.loot.by = d.lootby === 'chance' ? 'chance' : 'value'; return void refreshLoot(); }
   if (d.mfilter) { toggle(S.mfilters, d.mfilter); return refilter(); }
   if (d.unmfilter) { S.mfilters.delete(d.unmfilter); return refilter(); }
@@ -1811,7 +1838,7 @@ document.addEventListener('click', (e) => {
   if (d.item) {
     // Opened from a mob's loot table or a loop's herbs: remember which, so the item panel can go back to it.
     const scroll = $('#drawer').scrollTop;
-    S.back = S.mob ? { mob: S.mob, scroll, up: S.back } : H.open ? { route: H.open, scroll } : null;
+    S.back = S.mob ? { mob: S.mob, scroll, up: S.back } : H.open ? { route: H.open, scroll } : D.open ? { dungeon: D.open, scroll } : null;
     return openItem(+d.item);
   }
   if (d.region) return switchHouse({ region: d.region });
@@ -1902,6 +1929,7 @@ document.addEventListener('input', (e) => {
     return;
   }
   if (t.id === 'rscrub') { H.play.t = (+t.value / 1000) * H.play.total; placeRider(); return; }
+  if (t.id === 'dloot-q') { D.lootQ = t.value.trim(); const r = D.rows.find((x) => x.name === D.open); if (r) $('#dloot').innerHTML = dungeonPool(r); return; }
   if (t.id === 'loot-q') {
     clearTimeout(lootTyping);
     lootTyping = setTimeout(() => { S.loot.q = t.value.trim(); void refreshLoot(); }, 120);
