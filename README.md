@@ -34,6 +34,16 @@ plus:
   since: cap = own + hops × min(up at once, own), own = up at once × 3600 ÷ respawn. A normal mob is back within the hour,
   so each hop adds a full set; a rare on a 12-hour timer adds 1/12 of a kill. Dungeons, raids and battlegrounds are not
   layered.
+- **Dungeons** (beta: `?beta=1`): each dungeon as a farm for a group of five clearing all of it: every mob and boss
+  (their loot priced at your house, as in Grinding), every chest and crate and the loot lying on the ground (plans,
+  books, parcels), and optionally the herb and ore nodes inside (`public/data/dungeons.json`, from `dungeons.ts`:
+  the 1.12 tables' lootable objects on each dungeon's map, pooled spawns counted in part). Every drop is rolled with
+  everyone on greed (common items round robin, coin split), so your share is a fifth of the run; bind-on-pickup items
+  count at the vendor. A run takes each mob's health ÷ the Group DPS setting (1,200 to start: about three damage
+  dealers at 350 and a tank) + 5 s to loot and walk on, + 3 s a chest, ground loot or node; at most 5 instances an
+  hour. Each dungeon's panel shows where the gold comes from, its most valuable bosses (your share a kill, and the best
+  drop with your chance of it a run: its drop chance ÷ 5), its ground loot and its chests. Forever's new dungeons have
+  only NorgannonDB's sightings (about one of each mob, no chests): they're marked "few records".
 - **Rares and bosses** count once at a time, whichever spawn point they use. One 1.12 has no timer for is counted at
   12.5 hours, the median of the open-world rares it does have (other mobs: 5 minutes).
 - **Spawn map**: a mob's details show where it spawns in Forever (QuestieDB) on its zone's map, drawn from Forever's
@@ -152,6 +162,7 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 |---|---|
 | `src/shared/types.d.ts` | the data files' types, shared by the scripts and the page |
 | `src/web/app.ts` | the page (compiled to `public/app.js`) |
+| `src/pipeline/dungeons.ts` | the Dungeons tab's data: `public/data/dungeons.json` (each dungeon's mobs, and its lootable objects from the 1.12 tables) |
 | `src/pipeline/build-loot.ts` | the Forever loot database: `public/data/loot/`. A short list of player-reported facts (`REPORTED`: how many of a mob there are and its respawn) corrects mobs no source covers, such as one that walks about and so shows up at several NorgannonDB positions |
 | `src/pipeline/fetch-ah.ts` | every auction house: `public/data/h/`, `public/data/meta.json` |
 | `src/pipeline/icons.ts` | item icons as sprite sheets: `public/data/icons/` (one request per sheet instead of one per icon) |

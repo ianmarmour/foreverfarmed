@@ -194,3 +194,8 @@ export type HostileFile = Record<string, [number, number, number, number, number
 /** fights.json: npc -> [elites that join a fight at one of its spawn points, [other npc, how many of it join, its
  *  health][]], averaged over its spawn points (nodes.ts) */
 export type FightsFile = Record<string, [number, [number, number, number][]]>;
+/** dungeons.json (dungeons.ts): dungeon -> its levels (the middle of its kills), mobs ([npc, how many]), and the
+ *  objects inside that can be looted: [name, kind (c chest or crate, g loot on the ground, h herb, o ore), skill a node
+ *  needs, how many (pooled spawns count in part), [item, units one opening gives][]]; few: Forever's new dungeon, with
+ *  only a few sightings of each mob and no 1.12 data. */
+export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number, number][]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][]][]; few?: 1 }>;

@@ -226,7 +226,7 @@ log(`NorgannonDB: spawn points for ${filled} NPCs QuestieDB has none for`);
 // Summoned by a script, so no source has a spawn for them. A fixed list: these are 1.12 content and don't move.
 const SCRIPTED: Record<string, number[]> = {
   'Molten Core': [11502, 11663, 11664], 'Blackwing Lair': [11583], Naxxramas: [15989], "Onyxia's Lair": [12739],
-  "Zul'Gurub": [14988, 15068, 15082, 15083, 15084, 15085], 'Alterac Valley': [13256, 13419],
+  "Zul'Gurub": [14988, 15068, 15082, 15083, 15084, 15085, 15114], 'Alterac Valley': [13256, 13419],
   Silithus: [14435, 15740, 15741, 15742, 15215, 15286], 'Emerald Dragon portals': [14887, 14888, 14889, 14890],
 };
 const scriptedPlace = new Map(Object.entries(SCRIPTED).flatMap(([place, ids]) => ids.map((id): [number, string] => [id, place])));
@@ -234,6 +234,9 @@ const AV_UNIT = /^(Frostwolf|Stormpike|Winterax|Dun Baldar|Iceblood|Tower Point|
 
 /** Where a creature lives: [place name, kind]. */
 function placeOf(id: number): [string, Kind] {
+  // The fixed list first: a summoned boss's spawn data can point elsewhere (Gahz'ranka, fished up in Zul'Gurub, under Zul'Farrak).
+  const fixed = scriptedPlace.get(id);
+  if (fixed) return [fixed, INSTANCE_NAMES.has(fixed) ? kindOf(fixed, true) : 'w'];
   const q = Q.npc.get(id);
   const zones = Object.entries(q?.spawns ?? {}).sort((a, b) => b[1].length - a[1].length).map(([z]) => +z);
   if (q?.zone) zones.push(q.zone);
