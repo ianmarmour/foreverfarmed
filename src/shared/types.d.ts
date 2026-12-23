@@ -200,4 +200,4 @@ export interface FightsFile { mobs: Record<string, [number, number, number]>; pu
  *  objects inside that can be looted: [name, kind (c chest or crate, g loot on the ground, h herb, o ore), skill a node
  *  needs, how many (pooled spawns count in part), [item, units one opening gives][]]; few: Forever's new dungeon, with
  *  only a few sightings of each mob and no 1.12 data. */
-export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number, number][]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][]][]; few?: 1 }>;
+export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number, number][]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][]][]; packs?: number; walk?: number; few?: 1 }>;

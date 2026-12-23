@@ -196,7 +196,8 @@ const INSTANCE_MAPS: Record<number, string> = {
   533: 'Naxxramas',
 };
 const DUNGEONS = new Set(['Blackrock Spire', 'Blackrock Depths', 'Stratholme', 'Scholomance', 'Dire Maul']);
-const RAIDS = new Set(['Molten Core', 'Blackwing Lair', "Onyxia's Lair", "Zul'Gurub", "Ruins of Ahn'Qiraj", "Temple of Ahn'Qiraj", 'Naxxramas']);
+// Hyjal Summit and Barrow Deeps: Forever's new raids (AllTheThings marks them so).
+const RAIDS = new Set(['Molten Core', 'Blackwing Lair', "Onyxia's Lair", "Zul'Gurub", "Ruins of Ahn'Qiraj", "Temple of Ahn'Qiraj", 'Naxxramas', 'Hyjal Summit', 'Barrow Deeps']);
 const BGS = new Set(['Alterac Valley', 'Warsong Gulch', 'Arathi Basin']);
 const TOWNS = new Set(['Stormwind City', 'Orgrimmar', 'Ironforge', 'Thunder Bluff', 'Darnassus', 'Undercity', 'Deeprun Tram', "Champions' Hall", 'Hall of Legends']);
 const INSTANCE_NAMES = new Set(Object.values(INSTANCE_MAPS));

@@ -1568,7 +1568,17 @@ document.addEventListener('pointercancel', endDrag);
 // pickup items count at the vendor (they can't be sold on the auction house).
 const GROUP = 5;
 const DEFAULT_GROUP_DPS = 1200; // about three damage dealers at 350 and a tank
-const KILL_SECS = 5; // a kill's looting and the walk to the next pull
+// A run's time: fighting (each mob's health ÷ group DPS), walking from pack to pack (dungeons.json's route through its
+// packs, on foot, plus a share for corridors and stairs; a dungeon with no positions, an average gap a pack), looting
+// every corpse, a greed roll for every uncommon-or-better drop, drinking (healer and casters, for a share of the
+// fighting), and opening chests, ground loot and nodes.
+const WALK_SPEED = 7; // yards a second: no mounts inside
+const WALK_DETOUR = 1.3; // the route's straight lines, stretched for corridors, stairs and doors
+const PACK_GAP = 25; // yards between packs where a dungeon has no positions
+const MOBS_A_PACK = 3; // and how many mobs a pack, there
+const LOOT_SECS_CORPSE = 2; // looting a corpse
+const ROLL_SECS = 5; // a greed roll on an uncommon-or-better drop
+const DRINK_SHARE = 0.25; // seconds of drinking for each second of fighting (15 s a minute)
 const OPEN_SECS = 3; // opening a chest or picking up loot on the ground, or gathering a node
 const D = {
   data: null as DungeonsFile | null,
@@ -1582,6 +1592,8 @@ interface DungeonBoss { id: number; n: number; perKill: number; best: [number, n
 interface DungeonBox { name: string; kind: 'c' | 'g' | 'h' | 'o'; n: number; perOpen: number }
 interface DungeonRow {
   name: string; lv: [number, number]; few: boolean; kills: number; secs: number;
+  /** the run's time by what it's spent on */
+  time: { fight: number; walk: number; loot: number; drink: number; open: number };
   /** copper a run for the whole group, by where it comes from (trash and bosses: their items; coin: every mob's) */
   trash: number; boss: number; coin: number; chest: number; ground: number; gather: number;
   perRun: number; perHour: number; bosses: DungeonBoss[]; boxes: DungeonBox[]; top: number[];
@@ -1605,13 +1617,13 @@ function computeDungeons(): void {
   const rowOf = new Map(S.mobRows.map((r) => [r.id, r]));
   const boxesOn = $<HTMLSelectElement>('#dboxes').value !== '0', gatherOn = $<HTMLSelectElement>('#dgather').value;
   D.rows = Object.entries(D.data).map(([name, d]): DungeonRow => {
-    let secs = 0, trash = 0, boss = 0, coin = 0, chest = 0, ground = 0, gather = 0, kills = 0;
+    let secs = 0, trash = 0, boss = 0, coin = 0, chest = 0, ground = 0, gather = 0, kills = 0, fight = 0, rolls = 0;
     const bosses: DungeonBoss[] = [], drops = new Map<number, number>();
     for (const [id, n] of d.mobs) {
       const r = rowOf.get(id);
       if (!r) continue;
       kills += n;
-      secs += n * ((r.hp || 0) / S.gdps + KILL_SECS);
+      fight += n * ((r.hp || 0) / S.gdps);
       const perKill = r.per100 / 100;
       // A boss: a one-off elite or rare. The rest is trash.
       const isBoss = n === 1 && r.rank >= 1;
@@ -1623,6 +1635,7 @@ function computeDungeons(): void {
       for (const [item, pct, perKill2, f] of r.notable) {
         if (f & 1 || pct < S.cut) continue;
         const v = perKill2 * unitValue(item);
+        if (itemRef(item).q !== 'poor' && itemRef(item).q !== 'common') rolls += (n * pct) / 100;
         drops.set(item, (drops.get(item) ?? 0) + v * n);
         if (v > bestV) { bestV = v; best = [item, pct]; }
       }
@@ -1639,11 +1652,15 @@ function computeDungeons(): void {
       if (kind === 'c') chest += v; else if (kind === 'g') ground += v; else gather += v;
       for (const [item, u] of loot) drops.set(item, (drops.get(item) ?? 0) + u * unitValue(item) * n);
     }
+    const open = secs; // chests, ground loot and nodes (added above)
+    const walk = ((d.walk ?? (Math.max(1, (d.packs ?? Math.ceil(kills / MOBS_A_PACK)) - 1) * PACK_GAP)) * (d.walk ? WALK_DETOUR : 1)) / WALK_SPEED;
+    const loot = kills * LOOT_SECS_CORPSE + rolls * ROLL_SECS, drink = fight * DRINK_SHARE;
+    secs = fight + walk + loot + drink + open;
     const perRun = trash + boss + coin + chest + ground + gather;
     // At most 5 instances an hour; a run that takes longer gets fewer.
     const runs = secs > 0 ? Math.min(RESETS_PER_HOUR, 3600 / secs) : 0;
     return {
-      name, lv: d.lv, few: !!d.few, kills, secs, trash, boss, coin, chest, ground, gather, perRun, perHour: (runs * perRun) / GROUP,
+      name, lv: d.lv, few: !!d.few, kills, secs, time: { fight, walk, loot, drink, open }, trash, boss, coin, chest, ground, gather, perRun, perHour: (runs * perRun) / GROUP,
       bosses: bosses.sort((a, b) => b.perKill - a.perKill), boxes: boxes.sort((a, b) => b.perOpen * b.n - a.perOpen * a.n),
       top: [...drops].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([item]) => item),
     };
@@ -1708,7 +1725,7 @@ function openDungeon(name: string): void {
     ${list('Ground loot', 'g', 'Nothing known lying on the ground here.')}
     ${list('Chests &amp; crates', 'c', r.few ? 'Not known for Forever\'s new dungeons yet.' : 'No chests or crates known here.')}
     ${r.boxes.some((b) => b.kind === 'h' || b.kind === 'o') ? list('Herb &amp; ore nodes', 'ho', '') : ''}
-    <p class="d-note">A full clear by five players at ${fmtInt(S.gdps)} group DPS: each mob's health ÷ that, plus ${KILL_SECS} s to loot and walk to the next pull, and ${OPEN_SECS} s a chest, ground loot or node. Every drop is rolled with everyone on greed (common items go round robin, coin is split), so your share is a fifth of all of it; bind-on-pickup items count at their vendor price. Up to ${RESETS_PER_HOUR} instances an hour. Click a boss for its whole loot table.</p>`;
+    <p class="d-note">A full clear by five players at ${fmtInt(S.gdps)} group DPS: ${durText(r.time.fight)} fighting (each mob's health ÷ that), ${durText(r.time.walk)} walking between packs${D.data?.[r.name]?.packs ? ` (${fmtInt(D.data[r.name]!.packs!)} packs)` : ''}, ${durText(r.time.loot)} looting and rolling (${LOOT_SECS_CORPSE} s a corpse, ${ROLL_SECS} s a greed roll on each uncommon or better drop), ${durText(r.time.drink)} drinking (${Math.round(DRINK_SHARE * 60)} s for each minute of fighting)${r.time.open >= 1 ? `, and ${durText(r.time.open)} opening chests and picking up loot (${OPEN_SECS} s each)` : ''}. Every drop is rolled with everyone on greed (common items go round robin, coin is split), so your share is a fifth of all of it; bind-on-pickup items count at their vendor price. Up to ${RESETS_PER_HOUR} instances an hour. Click a boss for its whole loot table.</p>`;
   showDrawer();
   sync();
 }
@@ -1717,7 +1734,8 @@ const BETA = document.documentElement.classList.contains('beta');
 function setMode(mode: string): void {
   const tab: 'grind' | Gather | 'dung' = mode === 'herb' ? 'herb' : mode === 'mine' ? 'mine' : mode === 'dung' && BETA ? 'dung' : 'grind';
   const gather = tab === 'herb' || tab === 'mine';
-  document.documentElement.classList.toggle('mode-herb', gather || tab === 'dung');
+  document.documentElement.classList.toggle('mode-herb', gather);
+  document.documentElement.classList.toggle('mode-dung', tab === 'dung');
   $('#board').hidden = tab !== 'grind';
   $('#herbs').hidden = !gather;
   $('#dungeons').hidden = tab !== 'dung';
