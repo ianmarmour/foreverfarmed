@@ -8,7 +8,7 @@
 // of that herb's spots its pools keep up (public/data/nodes.json); a lap shorter than the respawn finds the spots it
 // picked last time not back yet. Mobs cost time: riding past them (the seconds the paths file gives each leg: fights
 // worked out at its reference damage a second), and fighting the ones in reach of a site when stopping there (their
-// health at the character's damage a second; an elite a fixed half minute, slipped away from or fought).
+// health at the character's damage a second, elites the same; a site where that pull would overwhelm the gatherer is skipped).
 //
 // Layering: every layer has its own copy of the nodes. A lap ridden right after a layer swap finds every spot as if
 // unpicked (at its full share up), not only the ones respawned since the last lap; a swap is free (you ride on while
@@ -73,7 +73,6 @@ export interface Route {
 
 const SWIM = 4.72; // yards a second
 const RESPAWN = 300; // seconds, the usual herb timer
-const ELITE_SECS = 30; // seconds an elite in reach of a site costs a stop
 
 /** A site: its chance of a node up, what a visit earns and yields, and the seconds a visit stops for (on average). */
 interface Site { i: number; chance: number; value: number; stop: number; respawn: number; items: [number, number][]; hp: number }
@@ -102,8 +101,9 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
       }
     }
     // Stopping (only when a node is up) brings the mobs in reach.
-    const [fightHp, elites] = paths.fight?.[i] ?? [0, 0];
-    stop += chance * (fightHp / s.dps + elites * ELITE_SECS);
+    const [fightHp, overwhelms] = paths.fight?.[i] ?? [0, 0];
+    if (overwhelms) return; // a pull there would overwhelm the gatherer: not a spot to stop at
+    stop += chance * (fightHp / s.dps);
     if (chance > 0 && i in legs) sites.push({ i, chance, value, stop, respawn, items: [...items], hp: chance * fightHp });
   });
   if (!sites.length) return null;

@@ -235,6 +235,7 @@ const typicalHp = (level: number, elite: number): number => {
 };
 const hostile: HostileFile = {};
 let hostiles = 0;
+const dpsOf = dpsByLevel(C);
 // The same mobs in every zone with a map, with their NPC, for Grinding's fights (below): [x yd, y yd, radius, hp, elite, npc]
 const attackers = new Map<string, [number, number, number, number, number, number][]>();
 const hpOf = new Map<number, number>(), eliteOf = new Map<number, number>(), levelOf = new Map<number, number>();
@@ -262,7 +263,7 @@ for (const id of new Set([...Q.npc.keys(), ...N.keys()])) {
     const yd = attacks(template, zone) ? yardsOf(zone) : null;
     if (yd) for (const [px, py] of pts) if (px !== undefined && py !== undefined && px >= 0) (attackers.get(zone) ?? attackers.set(zone, []).get(zone)!).push([px * yd[0], py * yd[1], aggroRadius(level), hp, elite, id]);
     if (!out.zones[zone] || !attacks(template, zone)) continue;
-    for (const [px, py] of pts) if (px !== undefined && py !== undefined && px >= 0) { (hostile[zone] ??= []).push([round(px, 2), round(py, 2), level, hp, elite]); hostiles++; }
+    for (const [px, py] of pts) if (px !== undefined && py !== undefined && px >= 0) { (hostile[zone] ??= []).push([round(px, 2), round(py, 2), level, hp, elite, C.creatures[id]?.dps ?? dpsOf(level, elite === 1)]); hostiles++; }
   }
 }
 for (const list of Object.values(hostile)) list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -282,7 +283,6 @@ for (const [zone, list] of attackers) {
   list.forEach((a, i) => { const k = `${Math.floor(a[0] / CELL)},${Math.floor(a[1] / CELL)}`; (g.get(k) ?? g.set(k, []).get(k)!).push(i); });
   grid.set(zone, g);
 }
-const dpsOf = dpsByLevel(C);
 const fights: FightsFile = { mobs: {}, pulls: {} };
 for (const id of new Set([...Q.npc.keys(), ...N.keys()])) {
   const q = Q.npc.get(id), x = N.get(id);
