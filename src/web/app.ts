@@ -2,7 +2,7 @@
 // data/h/<region>-<house>.json (one auction house, refreshed hourly). Compiled to public/app.js by `npm run web`.
 // Views live in the URL hash as plain names: #us-110, #us-110-items, #us-110-mob-1837, #us-110-item-2589.
 import type {
-  Category, HouseFile, Icons, ItemRow, Items, Kind, Maps, Meta, MobRow, MobSource, Names, NodesFile, PoolChunk, PoolEntry, RouteLines, RoutesIndex, RouteSummary, Source, SourceKind, Version,
+  Category, FightsFile, HouseFile, Icons, ItemRow, Items, Kind, Maps, Meta, MobRow, MobSource, Names, NodesFile, PoolChunk, PoolEntry, RouteLines, RoutesIndex, RouteSummary, Source, SourceKind, Version,
 } from '../shared/types.d.ts';
 
 /* ---------- helpers ---------- */
@@ -92,8 +92,13 @@ interface MobView {
   /** Health (1.12, or a typical one for its rank and level) and the run to the next spawn, in yards. */
   hp: number;
   gap: number;
-  /** Seconds a kill takes you: health / DPS + the run to the next spawn + looting. */
+  /** Seconds a kill takes you: health / DPS + the run to the next spawn + looting + the other mobs that join in. */
   secs: number;
+  /** Of those, seconds the other mobs that join in take (fights.json), and the copper their loot adds a kill (0 when
+   *  only the elites count: the normal ones are worth as much as this mob, so farming them is no loss). */
+  fight: number;
+  joinGold: number;
+  joined: boolean;
   /** Kills an hour at your speed, capped by the spawns. */
   kph: number;
   perHour: number;
@@ -161,6 +166,11 @@ const AH_CUT = 0.95; // the auction house keeps 5% of each sale
 const DEFAULT_DPS = 350; // about the median of the classes at level 60
 const RUN_SPEED = 7; // yards a second on foot
 const LOOT_SECS = 3; // looting and pulling the next one
+// Other mobs near a mob's spawns that join in (fights.json): a normal one is killed and looted too; an elite costs
+// half a minute, slipped away from or fought (as on the gathering routes). Killed ones are back after about 5 minutes,
+// so circling back to a spawn point sooner meets only some of them.
+const JOIN_ELITE_SECS = 30;
+const JOIN_RESPAWN = 300;
 // Layering: every layer has its own copy of the open world's spawns, and you can hop up to 10 times an hour.
 // Each hop lands you among a fresh set of the mob (up at once), on top of what respawns where you are.
 const LAYER_HOPS = [0, 1, 2, 3, 4, 5, 6, 8, 10];
@@ -184,6 +194,8 @@ const S = {
   items: {} as Items,
   cats: {} as Record<string, Category>,
   mobs: [] as MobRow[],
+  /** npc -> the other mobs that join a fight at its spawns (data/fights.json) */
+  fights: {} as FightsFile,
   mobById: new Map<number, MobRow>(),
   house: null as Meta['houses'][number] | null,
   data: null as HouseFile | null,
@@ -391,10 +403,30 @@ function buildMobRows(): void {
     const gap = spawns > 1 ? (gap0 || S.typical.gap) * Math.sqrt(Math.max(1, spawns / Math.max(live, 1))) : 0;
     const secs = hp / S.dps + gap / RUN_SPEED + LOOT_SECS;
     const kph = Math.min(3600 / secs, cap);
-    return { id, m, name, min, max, rank, place, kind, spawns, respawn, live, cap, hp, gap, secs, kph, perHour: (per100 / 100) * kph, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top, skin100,
+    return { id, m, name, min, max, rank, place, kind, spawns, respawn, live, cap, hp, gap, secs, fight: 0, joinGold: 0, joined: false, kph, perHour: (per100 / 100) * kph, coin, kills, flags, notable, pool, per100, ah, ahShare: per100 ? ah / per100 : 0, top, skin100,
       spike: (data().loot === version().hash && data().spikes?.[id]) || null,
       thin: (data().loot === version().hash && data().thin?.[id]) || null };
   });
+  // The other mobs that join in at its spawns. Elites cost half a minute each. Normal ones are killed and looted
+  // too, which only counts when it makes the mob a worse farm (cheap mobs in the way): ones worth as much leave
+  // the pace as it was, rather than lending this mob their loot.
+  const per100Of = new Map(S.mobRows.map((r) => [r.id, r.per100]));
+  for (const r of S.mobRows) {
+    const f = S.fights[r.id];
+    if (!f || !r.cap) continue;
+    const [elites, others] = f;
+    const back = r.spawns > 0 && r.kph > 0 ? Math.min(1, (r.spawns * 3600) / r.kph / JOIN_RESPAWN) : 1;
+    const eliteSecs = back * elites * JOIN_ELITE_SECS;
+    const otherSecs = back * (others.reduce((v, [, n, hp]) => v + n * hp, 0) / S.dps);
+    const otherGold = back * others.reduce((v, [npc, n]) => v + (n * (per100Of.get(npc) ?? 0)) / 100, 0);
+    const kph1 = Math.min(3600 / (r.secs + eliteSecs), r.cap), kph2 = Math.min(3600 / (r.secs + eliteSecs + otherSecs), r.cap);
+    r.joined = otherSecs > 0 && (r.per100 / 100 + otherGold) * kph2 < (r.per100 / 100) * kph1;
+    r.fight = eliteSecs + (r.joined ? otherSecs : 0);
+    r.joinGold = r.joined ? otherGold : 0;
+    r.secs += r.fight;
+    r.kph = r.joined ? kph2 : kph1;
+    r.perHour = (r.per100 / 100 + r.joinGold) * r.kph;
+  }
 }
 
 /** Kills an hour a mob's spawns allow (0: nowhere to find it). */
@@ -813,6 +845,16 @@ function riskItems(m: MobView): Map<number, string> {
   return out;
 }
 
+/** What the other mobs near its spawns cost a kill, and add. */
+function joinText(m: MobView): string {
+  const [elites = 0, others = []] = S.fights[m.id] ?? [];
+  const names = others.slice(0, 3).map(([npc]) => { const r = S.mobById.get(npc); return r ? mobName(r) : ''; }).filter(Boolean);
+  const parts = [
+    m.joined && names.length ? `${esc(names.join(', '))}${others.length > names.length ? ' and others' : ''} join in (killed and looted too, +${money(m.joinGold)} a kill)` : '',
+    elites >= 0.05 ? `elites stand in reach (${+elites.toFixed(1)} a spawn point, half a minute each to slip away from)` : '',
+  ].filter(Boolean);
+  return `About ${durText(m.fight)} of each kill is other mobs near its spawns: ${parts.join('; ')}. Counted at ${fmtInt(S.dps)} DPS, and they respawn in about 5 minutes.`;
+}
 async function openMob(id: number, push = true): Promise<void> {
   const m = S.mobRows.find((x) => x.id === id);
   if (!m) return closeItem();
@@ -828,6 +870,7 @@ async function openMob(id: number, push = true): Promise<void> {
     <div class="d-price"><span>${m.cap ? money(m.perHour) : '<span class="flat">—</span>'}</span><span class="d-chg flat">gold per hour</span><span></span></div>
     <div class="d-price"><span>${m.cap ? kphText(m.kph) : '<span class="flat">—</span>'}</span><span class="d-chg flat">kills per hour</span><span></span></div>
     </div>
+    ${m.fight >= 1 ? `<p class="d-note">${joinText(m)}</p>` : ''}
     <div id="spawnmap"></div>
     <h3 class="d-h">Loot Table <span class="tools">
       <input id="loot-q" type="search" placeholder="Filter items…" value="${esc(S.loot.q)}">
@@ -1679,9 +1722,10 @@ void (async function boot() {
     S.meta = m;
     S.version = v;
     for (const c of m.categories) S.cats[c.key] = c;
-    const [items, mobs, icons] = await Promise.all([
-      get<Items>('data/loot/items.json'), get<MobRow[]>('data/loot/mobs.json'), get<Icons>('data/icons.json').catch(() => S.icons), loadLang(S.lang),
+    const [items, mobs, icons, fights] = await Promise.all([
+      get<Items>('data/loot/items.json'), get<MobRow[]>('data/loot/mobs.json'), get<Icons>('data/icons.json').catch(() => S.icons), get<FightsFile>('data/fights.json').catch((): FightsFile => ({})), loadLang(S.lang),
     ]);
+    S.fights = fights;
     S.items = items;
     S.mobs = mobs;
     S.icons = icons;

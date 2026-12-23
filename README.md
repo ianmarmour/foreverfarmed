@@ -23,6 +23,11 @@ plus:
   its 1.12 spawn points, at 7 yards a second) + 3 s to loot. That is capped by what the mob's spawns allow: spawns up at once × 3600 ÷ respawn time. A mob
   with 2 spawns can't feed you like one with 40. A rare that picks one of five spots counts once. Dungeons allow
   5 instances an hour, raids one clear per lockout. Spawn counts, respawn times and "up at once" are columns too.
+- **Other mobs in the way**: mobs that attack a level 60 (the gathering routes' hostile mobs, level 48 and up) standing
+  within their aggro radius of a mob's spawn points join its fights (`public/data/fights.json`, from `nodes.ts`). An elite
+  costs 30 s a kill, slipped away from or fought. Normal ones are killed and looted too (their health at your DPS, their
+  loot at this house), which counts only when it makes the mob a worse farm: other mobs never raise a mob's gold per
+  hour. They respawn in about 5 minutes, so circling back to a spawn point sooner meets only some of them.
 - **Layering**: each layer has its own copy of the open world's spawns, so every layer hop (up to 10 an hour, Layer Swaps under Settings
   next to the pace; 10 to start, or no layering) finds that layer's set of the mob again, as much of it as has respawned
   since: cap = own + hops × min(up at once, own), own = up at once × 3600 ÷ respawn. A normal mob is back within the hour,

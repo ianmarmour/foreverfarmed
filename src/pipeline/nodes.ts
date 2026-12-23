@@ -13,8 +13,9 @@
 //   zone map % <-> world yards: the client's UiMapAssignment (state/maps, saved by npm run maps).
 import path from 'node:path';
 import fs from 'node:fs';
-import type { HostileFile, Maps, NodesFile } from '../shared/types.d.ts';
+import type { FightsFile, HostileFile, Maps, NodesFile } from '../shared/types.d.ts';
 import { loadClassic, type ClassicNode } from './lib/classic.ts';
+import { aggroRadius } from './lib/paths.ts';
 import { Sources, parseCsv } from './lib/sources.ts';
 import { OUT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
@@ -234,6 +235,15 @@ const typicalHp = (level: number, elite: number): number => {
 };
 const hostile: HostileFile = {};
 let hostiles = 0;
+// The same mobs in every zone with a map, with their NPC, for Grinding's fights (below): [x yd, y yd, radius, hp, elite, npc]
+const attackers = new Map<string, [number, number, number, number, number, number][]>();
+const hpOf = new Map<number, number>();
+const yardsOf = (zone: string): [number, number] | null => {
+  const where = boxOf.get(String(maps[zone]?.[0] ?? ''));
+  if (!where) return null;
+  const [minX, minY, maxX, maxY] = where.box;
+  return [(maxY - minY) / 100, (maxX - minX) / 100]; // yards per % across and down
+};
 for (const id of new Set([...Q.npc.keys(), ...N.keys()])) {
   const q = Q.npc.get(id), x = N.get(id);
   const spawns = Object.keys(q?.spawns ?? {}).length ? q!.spawns : x?.spawns ?? {};
@@ -245,7 +255,10 @@ for (const id of new Set([...Q.npc.keys(), ...N.keys()])) {
   if (level < 48 || hi > 63) continue; // (63+: raid bosses NorgannonDB saw outside their raid)
   const elite = isElite(q?.rank || x?.rank || 0);
   const hp = q?.hp || typicalHp(hi, elite);
+  hpOf.set(id, hp);
   for (const [zone, pts] of Object.entries(spawns)) {
+    const yd = attacks(template, zone) ? yardsOf(zone) : null;
+    if (yd) for (const [px, py] of pts) if (px !== undefined && py !== undefined && px >= 0) (attackers.get(zone) ?? attackers.set(zone, []).get(zone)!).push([px * yd[0], py * yd[1], aggroRadius(level), hp, elite, id]);
     if (!out.zones[zone] || !attacks(template, zone)) continue;
     for (const [px, py] of pts) if (px !== undefined && py !== undefined && px >= 0) { (hostile[zone] ??= []).push([round(px, 2), round(py, 2), level, hp, elite]); hostiles++; }
   }
@@ -253,6 +266,45 @@ for (const id of new Set([...Q.npc.keys(), ...N.keys()])) {
 for (const list of Object.values(hostile)) list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 writeJson(path.join(STATE, 'terrain', 'hostile.json'), hostile);
 log(`${hostiles} hostile mob spawns (level 48+) in ${Object.keys(hostile).length} gathering zones`);
+
+// Grinding's fights (public/data/fights.json): farming a mob, you stand at its spawn points, and the other mobs that
+// attack a level 60 within their aggro radius of a spawn point join in. Per mob, averaged over its spawn points: how
+// many elites join (slipped away from or fought, as on the gathering routes), and which other mobs (killed and looted
+// too). The page turns these into seconds and gold a kill at its DPS and prices.
+const CELL = 25; // yards: wider than any aggro radius
+const grid = new Map<string, Map<string, number[]>>();
+for (const [zone, list] of attackers) {
+  const g = new Map<string, number[]>();
+  list.forEach((a, i) => { const k = `${Math.floor(a[0] / CELL)},${Math.floor(a[1] / CELL)}`; (g.get(k) ?? g.set(k, []).get(k)!).push(i); });
+  grid.set(zone, g);
+}
+const fights: FightsFile = {};
+for (const id of new Set([...Q.npc.keys(), ...N.keys()])) {
+  const q = Q.npc.get(id), x = N.get(id);
+  const spawns = Object.keys(q?.spawns ?? {}).length ? q!.spawns : x?.spawns ?? {};
+  let points = 0, elites = 0;
+  const join = new Map<number, number>();
+  for (const [zone, pts] of Object.entries(spawns)) {
+    const yd = yardsOf(zone), list = attackers.get(zone), g = grid.get(zone);
+    if (!yd) continue;
+    for (const [px, py] of pts) {
+      if (px === undefined || py === undefined || px < 0) continue;
+      points++;
+      if (!list || !g) continue;
+      const sx = px * yd[0], sy = py * yd[1], cx = Math.floor(sx / CELL), cy = Math.floor(sy / CELL);
+      for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++)
+        for (const k of g.get(`${i},${j}`) ?? []) {
+          const a = list[k]!;
+          if (a[5] === id || Math.hypot(a[0] - sx, a[1] - sy) > a[2]) continue;
+          if (a[4]) elites++; else join.set(a[5], (join.get(a[5]) ?? 0) + 1);
+        }
+    }
+  }
+  const others = [...join].map(([npc, n]): [number, number, number] => [npc, round(n / points, 2), hpOf.get(npc) ?? 0]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  if (points && (others.length || elites >= 0.01 * points)) fights[id] = [round(elites / points, 2), others];
+}
+writeJson(path.join(OUT, 'fights.json'), fights);
+log(`${Object.keys(fights).length} mobs with other mobs joining their fights`);
 
 const sites = Object.values(out.zones).reduce((n, z) => n + z.sites.length, 0);
 const multi = Object.values(out.zones).reduce((n, z) => n + z.sites.filter((s) => s[2].length > 1).length, 0);

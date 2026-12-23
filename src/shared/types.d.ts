@@ -191,3 +191,6 @@ export type RouteLines = [number, number, number, number[]][][];
 /** Mobs that attack a level-60 gatherer, per zone (state/terrain/hostile.json, made by nodes.ts for paths.ts):
  *  [x %, y % of the zone map, level, health, elite (1) or not (0)]. */
 export type HostileFile = Record<string, [number, number, number, number, number][]>;
+/** fights.json: npc -> [elites that join a fight at one of its spawn points, [other npc, how many of it join, its
+ *  health][]], averaged over its spawn points (nodes.ts) */
+export type FightsFile = Record<string, [number, [number, number, number][]]>;
