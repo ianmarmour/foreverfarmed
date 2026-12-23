@@ -5,11 +5,13 @@
 //   npm run lookup -- item 272151            an item's "Contains" table (a crate, a satchel)
 //   npm run lookup -- npc 249225             an NPC's "Drops" table
 //   npm run lookup -- object 179564 contains a chest's contents
+//   npm run lookup -- item 272151 --from page.html   the same, from a page you saved in your browser (File, Save Page As)
 //
-// It opens the page in a plain headless browser (Playwright, which must be installed where it runs) and reads the table
-// the page itself carries. If Wowhead turns the request away, it says so and saves nothing: it doesn't try to get round
-// that.
+// It opens the page in a plain headless browser (Playwright, which must be installed where it runs), or reads a page
+// you saved, and reads the table the page itself carries. If Wowhead turns the headless browser away, it says so and
+// saves nothing: it doesn't try to get round that (save the page from your own browser instead).
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { Lookup } from '../shared/types.d.ts';
 import { ROOT, logger } from './lib/util.ts';
@@ -50,40 +52,51 @@ export function readTable(html: string, tab: string): { total: number; rows: Loo
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const [type, idText, tabArg] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const fromAt = args.indexOf('--from'), from = fromAt >= 0 ? args[fromAt + 1] : undefined;
+  if (fromAt >= 0) args.splice(fromAt, 2);
+  const [type, idText, tabArg] = args;
   const id = Number(idText);
   if (!type || !(type in TYPES) || !Number.isInteger(id) || id <= 0) {
-    console.error('usage: npm run lookup -- <item|npc|object> <id> [tab: contains, drops, ...]');
+    console.error('usage: npm run lookup -- <item|npc|object> <id> [tab: contains, drops, ...] [--from saved-page.html]');
     process.exit(2);
   }
   const tab = tabArg ?? TYPES[type as Type];
   const url = `https://www.wowhead.com/forever/${type}=${id}`;
-  let chromium: { launch(): Promise<{ newPage(): Promise<{ goto(u: string, o: object): Promise<{ status(): number } | null>; waitForTimeout(ms: number): Promise<void>; content(): Promise<string> }>; close(): Promise<void> }> };
-  try {
-    const name = 'playwright'; // not a dependency of the site: only this tool, run by hand, needs it
-    ({ chromium } = (await import(name)) as { chromium: typeof chromium });
-  } catch {
-    console.error('Playwright is needed for lookups: install it where you run this (npm i -g playwright).');
-    process.exit(1);
-  }
-  const browser = await chromium.launch();
-  try {
-    const page = await browser.newPage();
-    const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-    await page.waitForTimeout(3000);
-    const status = res?.status() ?? 0;
-    const table = readTable(await page.content(), tab);
-    if (!table) {
-      console.error(`${url}: no "${tab}" table (HTTP ${status}). Wowhead may have turned the request away, or the page has no such tab: nothing saved.`);
-      process.exitCode = 1;
-    } else {
-      const out: Lookup = { url, tab, fetched: new Date().toISOString(), total: table.total, rows: table.rows };
-      const file = path.join(ROOT, 'source', 'lookups', `${type}-${id}.${tab}.json`);
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, JSON.stringify(out, null, 1) + '\n');
-      log(`${url} ${tab}: ${table.rows.length} entries from ${table.total} -> ${path.relative(ROOT, file)}`);
+  // The page: one saved from a browser (File, Save Page As), or loaded here in a plain headless browser.
+  let html: string, how: string;
+  if (from) {
+    html = fs.readFileSync(from, 'utf8');
+    how = `saved page ${from}`;
+  } else {
+    let chromium: { launch(): Promise<{ newPage(): Promise<{ goto(u: string, o: object): Promise<{ status(): number } | null>; waitForTimeout(ms: number): Promise<void>; content(): Promise<string> }>; close(): Promise<void> }> };
+    try {
+      // Not a dependency of the site: only this tool, run by hand, needs it (a global install is found too).
+      ({ chromium } = createRequire(import.meta.url)('playwright') as { chromium: typeof chromium });
+    } catch {
+      console.error('Playwright is needed to load the page here: install it (npm i -g playwright), or save the page from your browser and pass it with --from.');
+      process.exit(1);
     }
-  } finally {
-    await browser.close();
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+      await page.waitForTimeout(3000);
+      html = await page.content();
+      how = `HTTP ${res?.status() ?? 0}`;
+    } finally {
+      await browser.close();
+    }
+  }
+  const table = readTable(html, tab);
+  if (!table) {
+    console.error(`${url}: no "${tab}" table (${how}). Wowhead may have turned the request away (save the page from your browser and pass it with --from), or the page has no such tab: nothing saved.`);
+    process.exitCode = 1;
+  } else {
+    const out: Lookup = { url, tab, fetched: new Date().toISOString(), total: table.total, rows: table.rows };
+    const file = path.join(ROOT, 'source', 'lookups', `${type}-${id}.${tab}.json`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(out, null, 1) + '\n');
+    log(`${url} ${tab}: ${table.rows.length} entries from ${table.total} (${how}) -> ${path.relative(ROOT, file)}`);
   }
 }
