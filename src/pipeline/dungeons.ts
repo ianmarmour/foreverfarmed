@@ -2,8 +2,9 @@
 // (public/data/loot/mobs.json: their loot and value come from there, priced by the page), and what else can be looted
 // inside: chests and crates, loot lying on the ground (plans, books, parcels) and herb and ore nodes. Those come from
 // the 1.12 tables (every lootable object's spawns, with its map, and its loot table): Forever's new dungeons have none.
+import fs from 'node:fs';
 import path from 'node:path';
-import type { DungeonsFile, MobRow } from '../shared/types.d.ts';
+import type { DungeonsFile, MobRow, RealsFile } from '../shared/types.d.ts';
 import { loadClassic } from './lib/classic.ts';
 import { Sources } from './lib/sources.ts';
 import { OUT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
@@ -22,6 +23,25 @@ for (const r of W.Lock)
     if (r[`Type_${j}`] === '2' && (idx === '2' || idx === '3')) { lockSkill.set(+(r.ID ?? 0), [idx === '2' ? 'h' : 'o', +(r[`Skill_${j}`] ?? 0)]); break; }
   }
 const CHEST = /chest|crate|box|coffer|cache|trunk|footlocker|lockbox|strongbox|barrel|sack|basket|stash|urn|reliquary|hoard/i;
+
+// Tarnished Undermine Reals (Forever's currency): AllTheThings' Undermine Trader file lists each dungeon's bosses that
+// award one, once a day, and the crates Pix Xizzix in Booty Bay sells for them (the price, and what can be inside).
+const REAL = 226404;
+const ATT_NAMES: Record<string, string> = { "The Temple of Atal'hakkar": 'Sunken Temple' };
+const realBosses = new Map<string, number[]>();
+const reals: RealsFile = { real: REAL, crates: [] };
+const traderFile = path.join(STATE, 'src', 'att', '.contrib', '.db', 'forever', 'expansion features', 'undermine trader.lua');
+if (fs.existsSync(traderFile)) {
+  const text = fs.readFileSync(traderFile, 'utf8');
+  for (const m of text.matchAll(/inst\(\d+, \{\s*-- ([^\n]+)\n([\s\S]*?)\n\t{5}\}\),/g)) {
+    const name = m[1]!.trim(), npcs = [...m[2]!.matchAll(/name\(HEADERS\.NPC, (\d+)\)/g)].map((x) => +x[1]!);
+    if (npcs.length) realBosses.set(ATT_NAMES[name] ?? name, npcs);
+  }
+  for (const m of text.matchAll(/tur\((\d+), i\((\d+), \{[\s\S]*?"itemID",([\s\S]*?)\}\}/g))
+    reals.crates.push({ id: +m[2]!, cost: +m[1]!, items: [...m[3]!.matchAll(/(\d+),/g)].map((x) => +x[1]!) });
+} else log('no AllTheThings Undermine Trader file: no Reals');
+writeJson(path.join(OUT, 'reals.json'), reals);
+log(`Reals: ${[...realBosses.values()].reduce((s, l) => s + l.length, 0)} daily bosses in ${realBosses.size} dungeons, ${reals.crates.length} crate(s) for them`);
 
 const out: DungeonsFile = {};
 const byPlace = new Map<string, MobRow[]>();
@@ -61,7 +81,8 @@ for (const [place, list] of byPlace) {
   }
   // Forever's new dungeons: only NorgannonDB's sightings (about one of each mob), no 1.12 data to count from.
   const known = list.some((m) => C.creatures[m[0]]);
-  out[place] = { lv: [lo, hi], mobs: list.map((m) => [m[0], Math.max(1, m[7])]), boxes, ...(known ? {} : { few: 1 as const }) };
+  const daily = realBosses.get(place);
+  out[place] = { lv: [lo, hi], mobs: list.map((m) => [m[0], Math.max(1, m[7])]), boxes, ...(daily ? { reals: daily } : {}), ...(known ? {} : { few: 1 as const }) };
 }
 writeJson(path.join(OUT, 'dungeons.json'), out);
 log(`${Object.keys(out).length} dungeons, ${Object.values(out).reduce((s, d) => s + d.boxes.length, 0)} kinds of lootable object in them`);

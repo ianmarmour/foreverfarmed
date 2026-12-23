@@ -198,4 +198,7 @@ export type FightsFile = Record<string, [number, [number, number, number][]]>;
  *  objects inside that can be looted: [name, kind (c chest or crate, g loot on the ground, h herb, o ore), skill a node
  *  needs, how many (pooled spawns count in part), [item, units one opening gives][]]; few: Forever's new dungeon, with
  *  only a few sightings of each mob and no 1.12 data. */
-export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number, number][]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][]][]; few?: 1 }>;
+export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number, number][]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][]][]; reals?: number[]; few?: 1 }>;
+/** reals.json (dungeons.ts): Tarnished Undermine Reals, a Real a day from each of a dungeon's bosses in DungeonsFile's
+ *  reals; the crates Booty Bay's Undermine Trader sells for them: [crate item, Reals it costs, what can be inside]. */
+export interface RealsFile { real: number; crates: { id: number; cost: number; items: number[] }[] }
