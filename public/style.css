@@ -136,7 +136,6 @@ html.beta .beta-tag { display: inline-flex !important; }
 .lr.dung.boss > span:last-child small { color: var(--mute); margin-left: 6px; }
 .lr.dung.boss .ic-q { vertical-align: middle; }
 .lh.dung span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.few { color: #f2b33d; }
 .board-head { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
 .filters { position: relative; flex: 1; min-width: 280px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
