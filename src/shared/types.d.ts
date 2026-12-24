@@ -146,8 +146,9 @@ export interface NodesFile {
   types: Record<string, [string, 'h' | 'o', number, [number, number, number][], number, number]>;
   /** zone (area id) -> its map in world yards (box [minX, minY, maxX, maxY]; x runs north, y west), every node site
    *  [x %, y % on the zone map, the nodes that can grow there, height in world yards when known], and per node the share
-   *  of its sites up at once */
-  zones: Record<string, { map: number; box: [number, number, number, number]; sites: [number, number, number[], number?][]; up: Record<string, number> }>;
+   *  of its sites up at once. pools: which of a node's pools each of its sites is in, in the sites' order, when there are
+   *  several: a picked node comes back somewhere in its own */
+  zones: Record<string, { map: number; box: [number, number, number, number]; sites: [number, number, number[], number?][]; up: Record<string, number>; pools?: Record<string, number[]> }>;
 }
 
 /** Travel between one zone's herb sites over its terrain (public/data/paths/<zone>.json). */
@@ -181,14 +182,15 @@ export interface RoutesIndex {
   skills: number[];
   /** damage a second the fights are in the loops' lap times at */
   dps: number;
+  /** the nodes on the loops, as in nodes.json: what a gather yields, respawn seconds, gathers a node */
+  types: Record<string, [[number, number, number][], number, number]>;
   /** zone (area id) -> per combination: the loop's index in the zone's file (routes/<zone>.json), or -1 for none */
   zones: Record<string, { name: string; combos: number[]; loops: RouteSummary[] }>;
 }
-/** [seconds a lap, seconds riding, herb spots, herbs gathered a lap, highest skill on it, [item, units a lap, units a lap
- *  with every spot up][], health of the mobs fought a lap (in the lap's seconds at the reference damage a second,
- *  routes.ts's DPS), herbs a lap with every spot up]. "With every spot up" is a lap just after a layer swap; the rest
- *  is without layer swaps. */
-export type RouteSummary = [number, number, number, number, number, [number, number, number?][], number, number?];
+/** What an hour of a loop is worked out from (web/picks.ts): [seconds riding a lap, spots, highest skill on it, health of the
+ *  mobs fought on the way (in the riding seconds, at the reference damage a second, routes.ts's DPS), per pool of a node:
+ *  [node, how many it keeps up, the share of its spots on the loop, health of the mobs fought at one of its nodes][]]. */
+export type RouteSummary = [number, number, number, number, [number, number, number, number][]];
 /** One zone's loops (public/data/routes/<zone>.json), to draw: per loop, stop by stop: [site, seconds at the stop,
  *  seconds riding to the next stop, the line ridden (x, y pairs in hundredths of a percent of the zone map)]. */
 export type RouteLines = [number, number, number, number[]][][];

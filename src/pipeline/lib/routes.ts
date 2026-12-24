@@ -4,15 +4,15 @@
 //
 // A loop is ridden over and over. Each lap: ride every leg (terrain paths from public/data/paths, ground and swim
 // yards), and stop at each site that has a node up (gathering, then remounting; an ore vein takes several swings, each
-// with its own loot). A site has a herb up with the share
-// of that herb's spots its pools keep up (public/data/nodes.json); a lap shorter than the respawn finds the spots it
-// picked last time not back yet. Mobs cost time: riding past them (the seconds the paths file gives each leg: fights
+// with its own loot). How many an hour finds is src/web/picks.ts: a node's pools keep a share of its spots up
+// (public/data/nodes.json), and a picked one comes back after its respawn anywhere in its pool, on the loop or off it.
+// Mobs cost time: riding past them (the seconds the paths file gives each leg: fights
 // worked out at its reference damage a second), and fighting the ones in reach of a site when stopping there (their
 // health at the character's damage a second, elites the same; a site where that pull would overwhelm the gatherer is skipped).
 //
-// Layering: every layer has its own copy of the nodes. A lap ridden right after a layer swap finds every spot as if
-// unpicked (at its full share up), not only the ones respawned since the last lap; a swap is free (you ride on while
-// it goes through), and up to one a lap counts.
+// Layering: every layer has its own copy of the nodes, so after a layer swap every pool is full again; a swap is free (you
+// ride on while it goes through).
+import { found, hourOf, type Patch } from '../../web/picks.ts';
 import type { NodesFile, PathsFile } from '../../shared/types.d.ts';
 
 export interface RouteSettings {
@@ -46,6 +46,8 @@ export interface RouteInput {
   /** loops to start from as well (site indices, as Route.order): ones found for nearby settings, so a setting that can
    *  ride them never ends up with a worse loop */
   tries?: number[][];
+  /** kept between calls for a zone: the travel times between its sites, by travel settings and sites */
+  times?: Map<string, Float64Array[]>;
 }
 
 export interface Route {
@@ -53,18 +55,14 @@ export interface Route {
   order: number[];
   lapSecs: number;
   rideSecs: number;
-  /** expected herbs gathered a lap (layer swaps included) and gold (copper) an hour */
-  nodesPerLap: number;
-  /** herbs a lap without layer swaps, and on a lap with every spot up (just after a swap) */
-  plainPerLap: number;
-  freshPerLap: number;
+  /** what an hour earns (copper) */
   perHour: number;
-  /** health of the mobs fought a lap, on average, at stops and on the way (part of lapSecs: at the settings' dps at stops,
-   *  at the paths file's reference dps on the way, which the settings' dps should match) */
-  hpPerLap: number;
-  /** per herb item, without layer swaps (as plainPerLap): [item, units an hour, copper an hour, units an hour if
-   *  every lap found every spot up (as freshPerLap)] */
-  items: [number, number, number, number][];
+  /** health of the mobs fought on the way a lap (in rideSecs at the paths file's reference damage a second, which the
+   *  settings' dps should match) */
+  roadHp: number;
+  /** per pool of a node: [node, how many it keeps up, the share of its spots on the loop, health of the mobs fought at one
+   *  of its nodes] */
+  pools: [number, number, number, number][];
   /** the loop to draw and animate, stop by stop in riding order: the site, the seconds spent there on average
    *  (gathering and remounting when a herb is up), then the line ridden to the next stop (x, y pairs in hundredths of a
    *  percent of the zone map) and the seconds that ride takes */
@@ -74,37 +72,36 @@ export interface Route {
 const SWIM = 4.72; // yards a second
 const RESPAWN = 300; // seconds, the usual herb timer
 
-/** A site: its chance of a node up, what a visit earns and yields, and the seconds a visit stops for (on average). */
-interface Site { i: number; chance: number; value: number; stop: number; respawn: number; items: [number, number][]; hp: number }
+/** A pool of one kind of node: how many it keeps up, respawn seconds, what a node of it earns. */
+interface Pool { type: number; up: number; respawn: number; value: number }
+/** A site: its chance of a node up from each of the pools it's in, the seconds that takes when it is, and what a visit earns
+ *  with every pool full; the health of the mobs in reach. */
+interface Site { i: number; nodes: { pool: number; chance: number; secs: number }[]; value: number; hp: number }
 
 /** The best loop for these settings, or null when no herb in the zone is gatherable. */
 export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   const { zone, types, paths, valueOf } = input;
   const legs = paths.legs[s.fall] ?? paths.legs[0] ?? {};
 
-  // What each site is worth a visit: each herb that can grow there, at its share up, split among the nodes it can be.
-  const sites: Site[] = [];
+  // The pools, and each site's chance of a node from them: the node's share up, split among the nodes the site can be. A
+  // pool's nodes also come up at spots that can't be on a loop.
+  const pools: Pool[] = [], poolNo = new Map<string, number>(), nth = new Map<number, number>(), sites: Site[] = [];
   zone.sites.forEach(([, , ids], i) => {
-    let chance = 0, value = 0, stop = 0, respawn = 0;
-    const items = new Map<number, number>();
+    const nodes: Site['nodes'] = [], [fightHp, overwhelms] = paths.fight?.[i] ?? [0, 0]; // stopping brings the mobs in reach
+    let value = 0;
     for (const id of ids) {
-      const t = types[id];
+      const k = nth.get(id) ?? 0, t = types[id];
+      nth.set(id, k + 1);
       if (!t || t[1] !== s.kind || t[2] > s.skill) continue;
-      const p = (zone.up[id] ?? 0) / ids.length, uses = t[5] || 1;
-      chance += p;
-      stop += p * (s.remountSecs + s.gatherSecs * uses);
-      respawn = Math.max(respawn, t[4] || RESPAWN);
-      for (const [item, pct, n] of t[3]) {
-        const units = p * (pct / 100) * n * uses;
-        items.set(item, (items.get(item) ?? 0) + units);
-        value += units * valueOf(item);
-      }
+      const name = `${id}/${zone.pools?.[id]?.[k] ?? 0}`, uses = t[5] || 1, chance = (zone.up[id] ?? 0) / ids.length;
+      let pool = poolNo.get(name);
+      if (pool === undefined) { poolNo.set(name, (pool = pools.length)); pools.push({ type: id, up: 0, respawn: t[4] || RESPAWN, value: t[3].reduce((v, [item, pct, n]) => v + (pct / 100) * n * uses * valueOf(item), 0) }); }
+      pools[pool]!.up += chance;
+      if (chance <= 0) continue;
+      nodes.push({ pool, chance, secs: s.remountSecs + s.gatherSecs * uses + fightHp / s.dps });
+      value += chance * pools[pool]!.value;
     }
-    // Stopping (only when a node is up) brings the mobs in reach.
-    const [fightHp, overwhelms] = paths.fight?.[i] ?? [0, 0];
-    if (overwhelms) return; // a pull there would overwhelm the gatherer: not a spot to stop at
-    stop += chance * (fightHp / s.dps);
-    if (chance > 0 && i in legs) sites.push({ i, chance, value, stop, respawn, items: [...items], hp: chance * fightHp });
+    if (nodes.length && !overwhelms && i in legs) sites.push({ i, nodes, value, hp: fightHp }); // a pull that would overwhelm the gatherer: not a spot to stop at
   });
   if (!sites.length) return null;
 
@@ -118,7 +115,8 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   }
   const idx = new Map(sites.map((x, k) => [x.i, k]));
   const n = sites.length;
-  const T = sites.map((x) => fromOne(x.i, adj, idx, n));
+  const timesOf = `${s.speed}|${s.fall}|${sites.map((x) => x.i)}`, T = input.times?.get(timesOf) ?? sites.map((x) => fromOne(x.i, adj, idx, n));
+  input.times?.set(timesOf, T);
 
   // Keep the largest set of sites that can all reach each other (a pocket you can't ride out of can't be on a loop).
   const group = strongGroups(T);
@@ -152,7 +150,7 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   let tour: number[] = [], bestRate = -1;
   for (const set of starts) {
     const t = trim(twoOpt(nearestTour(set, sym), sym, closest));
-    const rate = lapValue(t) / lapTime(t);
+    const rate = hour(t).value;
     if (rate > bestRate) { bestRate = rate; tour = t; }
   }
   // The loops given to try, in their own riding order (less any site this setting can't use).
@@ -161,7 +159,7 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
     const own = order.map((i) => idx.get(i)).filter((k): k is number => k !== undefined && kept.has(k));
     if (own.length < 3) continue;
     const t = trim(twoOpt(own, sym, closest));
-    const rate = lapValue(t) / lapTime(t);
+    const rate = hour(t).value;
     if (rate > bestRate) { bestRate = rate; tour = t; }
   }
   // Polish the winner: local moves until none helps, then shake it up and retry a while, keeping any shorter loop.
@@ -174,94 +172,78 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   if (!Number.isFinite(ride(tour))) return null;
 
   const rideSecs = ride(tour);
-  const lapSecs = lapTime(tour);
-  const items = new Map<number, number>(), freshItems = new Map<number, number>();
-  let nodes = 0, plain = 0, fresh = 0, hp = 0;
-  for (const k of tour) {
-    const x = sites[k]!, f = Math.min(1, lapSecs / x.respawn), g = upShare(f, lapSecs);
-    nodes += x.chance * g;
-    plain += x.chance * f;
-    fresh += x.chance;
-    hp += x.hp;
-    for (const [item, u] of x.items) { items.set(item, (items.get(item) ?? 0) + u * f); freshItems.set(item, (freshItems.get(item) ?? 0) + u); }
-  }
-  const laps = 3600 / lapSecs;
+  const best = hour(tour, rideSecs);
+  let roadHp = 0;
   // The line of each ride: the legs from one stop to the next (a ride may pass other herb spots on the way).
   const drawn = tour.map((k, at) => {
     const a = sites[k]!.i, b = sites[tour[(at + 1) % tour.length]!]!.i;
     const line: number[] = [];
     const hops = chain(a, b, adj);
     hops.forEach(([x, y]) => {
-      hp += hpOf.get(`${x}>${y}`) ?? 0; // the mobs fought on the way
+      roadHp += hpOf.get(`${x}>${y}`) ?? 0;
       const pts = input.shapes?.[shapeOf.get(`${x}>${y}`) ?? -1] ?? [];
       line.push(...(line.length ? pts.slice(2) : pts)); // the joins are shared
     });
-    return { site: a, stop: sites[k]!.stop, line, secs: T[k]![tour[(at + 1) % tour.length]!]! };
+    return { site: a, stop: stopSecs(sites[k]!, best.share), line, secs: T[k]![tour[(at + 1) % tour.length]!]! };
   });
   return {
     legs: drawn,
     order: tour.map((k) => sites[k]!.i),
-    lapSecs, rideSecs, nodesPerLap: nodes, plainPerLap: plain, freshPerLap: fresh, hpPerLap: hp,
-    perHour: lapValue(tour) * laps,
-    items: [...items].map(([item, u]): [number, number, number, number] => [item, u * laps, u * laps * valueOf(item), (freshItems.get(item) ?? 0) * laps]).sort((a, b) => b[2] - a[2]),
+    lapSecs: best.lap, rideSecs, perHour: best.value, roadHp,
+    pools: best.on.flatMap((on, p): [number, number, number, number][] => (on > 0 ? [[pools[p]!.type, pools[p]!.up, Math.min(1, on), tour.reduce((h, k) => h + sites[k]!.hp * chanceOf(sites[k]!, p), 0) / (on * pools[p]!.up)]] : [])),
   };
 
+  function chanceOf(x: Site, pool: number): number { return x.nodes.find((n) => n.pool === pool)?.chance ?? 0; }
+  /** Seconds a visit stops for, with a share of each pool's nodes on the loop up. */
+  function stopSecs(x: Site, share: number[]): number { return x.nodes.reduce((t, n) => t + n.chance * n.secs * share[n.pool]!, 0); }
+  /** An hour of a loop: what it earns, a lap's seconds, and per pool the share of its spots on it and the share of those up. */
+  function hour(t: number[], rideSecs = t.reduce((sum, k, at) => sum + sym(k, t[(at + 1) % t.length]!), 0)): { value: number; lap: number; on: number[]; share: number[] } {
+    const on = pools.map(() => 0), secs = pools.map(() => 0);
+    for (const k of t) for (const n of sites[k]!.nodes) { on[n.pool]! += n.chance; secs[n.pool]! += n.chance * n.secs; }
+    const patches = pools.map((p, i): Patch => ({ up: p.up, on: p.up ? Math.min(1, on[i]! / p.up) : 0, respawn: p.respawn, secs: on[i] ? secs[i]! / on[i]! : 0 }));
+    const { lap, nodes } = hourOf(rideSecs, patches, s.hops);
+    return { value: nodes.reduce((v, n, i) => v + n * pools[i]!.value, 0), lap, on: patches.map((p) => p.on), share: nodes.map((n, i) => (on[i] ? (n * lap) / 3600 / on[i]! : 0)) };
+  }
+
   // Drop what doesn't pay: a run of consecutive spots (one spot, or a whole side valley ridden in and back out) whose
-  // removal makes the loop earn more an hour: its value against the ride and stops it saves, counting that a shorter
-  // lap finds fewer spots back (and, with layer swaps, more of its laps on a fresh layer). Repeat until no run's removal
-  // helps, re-tidying the loop as it shrinks. Spots are summed by respawn, so a removal is weighed without a pass over
-  // the loop.
+  // removal makes the loop earn more an hour: its nodes against the ride and stops it saves. Repeat until no run's removal
+  // helps, re-tidying the loop as it shrinks. To weigh a removal without a pass over the loop, an hour is looked up: what a
+  // pool gives by the share of its spots on the loop, for laps as long as now and a fifth shorter.
   function trim(start: number[]): number[] {
-    const timers = [...new Set(sites.map((x) => x.respawn))], C = timers.length;
-    const cls = sites.map((x) => timers.indexOf(x.respawn));
-    const earn = (sum: Float64Array, run: Float64Array, lap: number): number => {
-      if (lap <= 0) return -Infinity;
-      let v = 0;
-      for (let c = 0; c < C; c++) v += (sum[c]! - run[c]!) * upShare(Math.min(1, lap / timers[c]!), lap);
-      return v / lap;
-    };
-    const sum = new Float64Array(C), run = new Float64Array(C), none = new Float64Array(C);
-    let tour = start;
+    const timers = [...new Set(pools.map((p) => p.respawn))], cls = pools.map((p) => timers.indexOf(p.respawn)), GRID = 64;
+    let tour = start, was = hour(tour);
     for (let round = 0; round < 200 && tour.length > 3; round++) {
-      const n = tour.length, lap = lapTime(tour);
-      sum.fill(0);
-      for (const k of tour) sum[cls[k]!]! += sites[k]!.value;
-      let best: [number, number] | null = null, bestRate = earn(sum, none, lap) * (1 + 1e-9);
+      const n = tour.length, tables = [1, 0.8].map((f) => timers.map((r) => Float64Array.from({ length: GRID + 2 }, (_, q) => found(Math.min(1, q / GRID), r, was.lap * f, s.hops))));
+      const earns = (at: 0 | 1, pool: number, on: number): number => { const q = Math.max(0, on) * GRID, i = Math.floor(q), t = tables[at]![cls[pool]!]!; return pools[pool]!.up * pools[pool]!.value * (t[i]! + (q - i) * (t[i + 1]! - t[i]!)); };
+      const now = [0, 1].map((at) => was.on.reduce((v, on, p) => v + earns(at as 0 | 1, p, on), 0)), stop = tour.map((k) => stopSecs(sites[k]!, was.share)), left = [...was.on];
+      let best: [number, number] | null = null, bestRate = now[0]! * (1 + 1e-9);
       for (let at = 0; at < n; at++) {
-        const before = tour[(at - 1 + n) % n]!;
-        let inside = 0, stops = 0;
-        run.fill(0);
+        const before = tour[(at - 1 + n) % n]!, touched = new Set<number>();
+        let inside = 0, stops = 0, v0 = now[0]!, v1 = now[1]!;
         for (let len = 1; len <= Math.min(40, n - 3); len++) {
           const k = tour[(at + len - 1) % n]!;
-          run[cls[k]!]! += sites[k]!.value;
-          stops += sites[k]!.stop;
+          for (const { pool, chance } of sites[k]!.nodes) {
+            const on = left[pool]!, less = on - chance / pools[pool]!.up;
+            v0 += earns(0, pool, less) - earns(0, pool, on); v1 += earns(1, pool, less) - earns(1, pool, on);
+            left[pool] = less; touched.add(pool);
+          }
+          stops += stop[(at + len - 1) % n]!;
           if (len > 1) inside += sym(tour[(at + len - 2) % n]!, k);
           const after = tour[(at + len) % n]!;
-          const saved = sym(before, tour[at]!) + inside + sym(k, after) - sym(before, after) + stops;
-          const rate = earn(sum, run, lap - saved);
+          const saved = sym(before, tour[at]!) + inside + sym(k, after) - sym(before, after) + stops, rate = v0 + (v1 - v0) * Math.min(3, saved / (0.2 * was.lap));
           if (rate > bestRate) { bestRate = rate; best = [at, len]; }
         }
+        for (const p of touched) left[p] = was.on[p]!;
       }
       if (!best) break;
       const [at, len] = best;
-      tour = tour.filter((_, i) => (i - at + n) % n >= len);
-      if (round % 10 === 9) tour = twoOpt(tour, sym, closest);
+      let next = tour.filter((_, i) => (i - at + n) % n >= len);
+      if (round % 10 === 9) next = twoOpt(next, sym, closest);
+      const is = hour(next);
+      if (is.value <= was.value) break;
+      tour = next; was = is;
     }
     return twoOpt(tour, sym, closest);
-  }
-
-  function lapTime(t: number[]): number {
-    return t.reduce((sum, k, at) => sum + sym(k, t[(at + 1) % t.length]!) + sites[k]!.stop, 0);
-  }
-  // A site picked a lap ago is back only if the lap took longer than its respawn, or a layer swap came between.
-  function lapValue(t: number[]): number {
-    const lap = lapTime(t);
-    return t.reduce((v, k) => v + sites[k]!.value * upShare(Math.min(1, lap / sites[k]!.respawn), lap), 0);
-  }
-  /** The share of a spot's chance a lap finds, on average: back since last lap (f), or all of it on a lap after a swap. */
-  function upShare(f: number, lap: number): number {
-    const swapped = Math.min(1, (s.hops * lap) / 3600);
-    return f + swapped * (1 - f);
   }
 }
 

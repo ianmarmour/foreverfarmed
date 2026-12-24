@@ -438,6 +438,7 @@ button.lr.unfold:hover { background: var(--panel2); }
   .droute { display: block; height: auto; }
   .dm { height: min(62vh, 125vw); min-height: 380px; }
   .dm-list { max-height: 420px; margin-top: 10px; }
+  .dm-parts { left: 8px; top: 48px; transform: none; }
 }
 .dm .rplay input { flex: 1; min-width: 0; accent-color: var(--gold); }
 .dm-tip small { display: block; margin-top: 2px; font-size: 12.5px; }

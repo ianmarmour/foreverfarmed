@@ -278,6 +278,36 @@ for (const z of Object.values(out.zones))
       if (spots) z.up[id] = round(Math.min(z.up[id]!, 1 / spots), 3);
     }
 
+// Which pool each spot is in: a picked node comes back somewhere in its own. 1.12's, by the nearest spawn of the node (the
+// pool with a limit, or the one over it); where 1.12 has none, a zone's spots are halved until they're about the size of
+// a typical pool, as pools are local: a spawn's nearest neighbor is in its own pool 88% of the time, 31% by chance.
+const poolOf = (s: ClassicNode): number => { const [max = 0, mom = 0] = C.pools[s[5]] ?? []; return mom && C.pools[mom]?.[0] ? mom : max ? s[5] : 0; };
+const poolSize = new Map<number, number>();
+for (const s of Object.values(C.nodes).flat()) if (poolOf(s)) poolSize.set(poolOf(s), (poolSize.get(poolOf(s)) ?? 0) + 1);
+const typicalPool = median([...poolSize.values()].flatMap((n) => Array<number>(n).fill(n)));
+for (const z of Object.values(out.zones)) {
+  const [minX, minY, maxX, maxY] = z.box, at = (s: [number, number, ...unknown[]]): [number, number] => [maxX - (s[1] / 100) * (maxX - minX), maxY - (s[0] / 100) * (maxY - minY)];
+  for (const id of Object.keys(z.up)) {
+    const spots = z.sites.filter((s) => s[2].includes(+id)).map(at), pool = Array<number>(spots.length).fill(0);
+    const spawns = (C.nodes[id] ?? []).filter((s) => s[0] === z.map && poolOf(s) && s[1] >= minX && s[1] <= maxX && s[2] >= minY && s[2] <= maxY);
+    if ((out.types[id]?.[4] ?? 0) >= 3600) continue; // one up per zone
+    if (spawns.length) spots.forEach(([x, y], i) => { pool[i] = poolOf(spawns.reduce((a, b) => (Math.hypot(b[1] - x, b[2] - y) < Math.hypot(a[1] - x, a[2] - y) ? b : a))); });
+    else {
+      let next = 0;
+      const halve = (list: number[]): void => {
+        if (list.length < typicalPool * 1.5) { next++; for (const i of list) pool[i] = next; return; }
+        const wide = (k: 0 | 1): number => Math.max(...list.map((i) => spots[i]![k])) - Math.min(...list.map((i) => spots[i]![k])), k = wide(0) > wide(1) ? 0 : 1;
+        const by = [...list].sort((a, b) => spots[a]![k] - spots[b]![k]);
+        halve(by.slice(0, by.length >> 1)); halve(by.slice(by.length >> 1));
+      };
+      halve(spots.map((_, i) => i));
+    }
+    const names = [...new Set(pool)];
+    if (names.length > 1) (z.pools ??= {})[id] = pool.map((p) => names.indexOf(p));
+  }
+}
+log(`pools: ${poolSize.size} with a limit, ${typicalPool} spots in a typical one`);
+
 // Mobs that attack a level-60 gatherer, for paths that keep clear of them (paths.ts). Spawns: QuestieDB's, and
 // NorgannonDB's for the NPCs QuestieDB has none for (Forever's new zones). A mob attacks when its faction template
 // (the client's FactionTemplate) is an enemy of every player (or of both Alliance and Horde), or isn't known (most of the new
