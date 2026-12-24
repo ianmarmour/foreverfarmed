@@ -214,7 +214,7 @@ export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number,
 export interface DungeonSpawns { missed: number; runs: Record<string, { map: number; place: string; calm: number[]; mobs: [number, number, number, number, number][]; things: [number, number, number, number, number][] }> }
 /** dungeon-runs.json (dungeon-routes.ts): the quickest run of each dungeon through its bosses, with what's in the way.
  *  mobs: [npc, how many killed][]; boxes: how many of each of its lootable objects are near the way (in dungeons.json's
- *  order); walk: yards on foot; map: its map and route, dungeon-maps/<map>.json (absent for Forever's new dungeons:
+ *  order); walk: yards on foot; map: its map and route, dungeon-maps/<map>.json (absent for most of Forever's new dungeons:
  *  where their mobs stand isn't known, and they lose the share of their trash groups leave elsewhere). */
 export interface DungeonRun { mobs: [number, number][]; boxes: number[]; walk?: number; map?: string }
 export type DungeonRuns = Record<string, DungeonRun>;

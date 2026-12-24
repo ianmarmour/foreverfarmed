@@ -31,7 +31,7 @@ const byPlace = new Map<string, MobRow[]>();
 // (Some are listed in a dungeon but all stand outside its portal, such as the trolls in the building over Sunken Temple.)
 const outside = (id: number): boolean => (C.creatures[id]?.spawns ?? 0) > 0 && !C.inside[id];
 for (const m of mobs) if (m[6] === 'd' && !(m[10] & 2) && !outside(m[0])) byPlace.set(m[5], [...(byPlace.get(m[5]) ?? []), m]); // not event-only
-const attOf = (place: string): AttDungeon => attDungeon(path.join(STATE, 'src'), place);
+const attOf = (place: string): AttDungeon => attDungeon(path.join(STATE, 'src'), place, (id) => (lootedOf(id) >= 100 ? new Set(Object.keys(WH[`npc:${id}`]!.drops!.items).map(Number)) : null));
 // Forever's new dungeons have no 1.12 spawns to count. Drop Tables has their kills: every run kills each boss once, so
 // a mob's kills over a boss's are how many a run has (a boss recorded less often is one not every run has). Trash is
 // recorded far less fully than bosses, which all five players loot: missedTrash is how many times over, measured on
@@ -71,11 +71,11 @@ function newDungeon(place: string, list: MobRow[], missedTrash: number, missedWo
   const byWowhead = missedWowhead > 0 && covered(here);
   const count = byWowhead ? lootedOf : killsOf, missed = byWowhead ? missedWowhead : missedTrash, once = middle(here.map(count).filter((k) => k > 0));
   if (!level || here.length < 3 || !once) return null;
-  // A rare is a boss some runs have, looted by all five like one.
-  const boss = new Set([...here, ...list.filter((m) => m[4] === 2 || m[4] === 4).map((m) => m[0])]);
+  // A rare is a boss some runs have, looted by all five like one; the others are there every run, if not always killed.
+  const rare = new Set(list.filter((m) => m[4] === 2 || m[4] === 4).map((m) => m[0])), boss = new Set([...here, ...rare]);
   const rows = list.map((m): [number, number] => {
     const n = count(m[0]) / once;
-    return [m[0], round(boss.has(m[0]) ? (n >= SURE ? 1 : n) : n * missed, 2)];
+    return [m[0], round(boss.has(m[0]) ? (n >= SURE || (n > 0 && !rare.has(m[0])) ? 1 : n) : n * missed, 2)];
   }).filter(([, n]) => n > 0);
   for (const m of list) estimate(m, level, typicalHp(level, boss.has(m[0])), boss.has(m[0]));
   return { lv: [level, level], mobs: rows, bosses: rows.map(([id]) => id).filter((id) => boss.has(id)), boxes: [], few: 1 };
@@ -290,6 +290,18 @@ const crates = [...traderText.matchAll(/\btur\((\d+), i\((\d+)/g)].flatMap((m): 
   return held ? [{ crate: +m[2]!, cost: +m[1]!, opened: held.of, items: Object.entries(held.items).map(([i, [n, stack = 1]]): [number, number] => [+i, round((n / held.of) * stack, 4)]) }] : [];
 });
 for (const [place, list] of fresh) out[place] = newDungeon(place, list, missedTrash, missedWowhead) ?? entry(place, -1, list, (m) => Math.max(1, m[7]));
+/** Forever's new dungeons have no recorded spawns. A dungeon's bosses, where two written guides (Warcraft Tavern's and
+ *  forg.gg's, read in December 2026) agree they are, put on the landmarks of the client's own map: its pond, waterfalls,
+ *  gates, crystals and tar. Its trash stays without a place. */
+const GUIDED: Record<string, { map: number; bosses: [number, number, number, number][] }> = {
+  "The Shaper's Terrace": { map: 3001, bosses: [
+    [261974, -5888, -871.8, 111], [253201, -5639.1, -887.5, 20], [262297, -5457.1, -796.4, 20], // Cinder, Titanosaur, Snowtalon
+    [261811, -5607.8, -1494.8, 40], [272561, -5538.1, -1341.2, 32], [262127, -5815.5, -1763.6, 18], // Tor'Rel, Vitrix, Direhorn Matriarch
+    [261812, -5926.4, -1496.2, 3], [261813, -5886.6, -1190.4, 2], [262081, -5919.3, -1251.6, 9], // Thunderhoof, Venomridge, Bolt
+    [261809, -5845.3, -1597.2, 37], [261993, -6097.1, -1900.1, 53], // Nanaya, King Op
+  ] },
+};
+for (const [place, { map, bosses }] of Object.entries(GUIDED)) { const here = new Set(out[place]?.bosses); if (here.size) spawned[place] = { map, place, calm: [], mobs: bosses.filter(([id]) => here.has(id)).map(([id, x, y, z]) => [id, x, y, z, 1]), things: [] }; }
 for (const d of Object.values(out)) { const reals = d.mobs.map(([id]) => id).filter((id) => realBosses.has(id)); if (reals.length) d.reals = reals; }
 writeJson(path.join(OUT, 'dungeons.json'), out);
 if (crates[0]) writeJson(path.join(OUT, 'reals.json'), crates[0]);

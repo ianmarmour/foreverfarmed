@@ -411,11 +411,17 @@ const dungeonFile = (stateDir: string, place: string): string => {
   const file = path.join(stateDir, 'att/.contrib/.db/forever/dungeons & raids', `${DUNGEON_FILES[place] ?? place.toLowerCase().replace(': ', ' - ')}.lua`);
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 };
-export function attDungeon(stateDir: string, place: string): AttDungeon {
+export function attDungeon(stateDir: string, place: string, drops: (id: number) => Set<number> | null = () => null): AttDungeon {
   const text = dungeonFile(stateDir, place);
   if (!text) return { level: 0, bosses: [] };
   const bosses = [...text.matchAll(/\be\(\d+, \{[^\n]*\n\s*(?:creatureID|crs?)\s*=\s*(?:\{([^}]*)\}|(\d+))/g)]
-    .flatMap((m) => (m[2] ? [+m[2]] : [...m[1]!.matchAll(/(\d+)\s*,/g)].map((x) => +x[1]!)));
+    .flatMap((m) => {
+      if (m[2]) return [+m[2]];
+      // A fight listed with several mobs: those known to drop none of its items, when another does, are its trash.
+      const ids = [...m[1]!.matchAll(/(\d+)\s*,/g)].map((x) => +x[1]!), items = [...text.slice(m.index).split(/^\t\t\}\)/m)[0]!.matchAll(/\bi\((\d+)/g)].map((x) => +x[1]!);
+      const gives = ids.filter((id) => { const d = drops(id); return d && items.some((i) => d.has(i)); });
+      return gives.length ? ids.filter((id) => gives.includes(id) || !drops(id)) : ids;
+    });
   if (!bosses.length) bosses.push(...[...text.matchAll(/^\t\tn\((\d+), \{/gm)].map((m) => +m[1]!));
   return { level: Number(/^\t(?:--\s*)?lvl = (\d+)/m.exec(text)?.[1] ?? 0), bosses: [...new Set(bosses)] };
 }

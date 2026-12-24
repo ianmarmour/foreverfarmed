@@ -40,6 +40,7 @@ const DOORS: Record<string, Point> = {
   'Scarlet Monastery Graveyard': [1687.27, 1050.09, 18.68], 'Scarlet Monastery Library': [253.67, -206.62, 18.68], 'Scarlet Monastery Armory': [1608.1, -318.92, 18.67], 'Scarlet Monastery Cathedral': [853.18, 1319.18, 18.67],
   'Lower Blackrock Spire': [78.35, -226.84, 49.77], 'Upper Blackrock Spire': [78.35, -226.84, 49.77], 'Blackrock Depths': [456.93, 34.09, -68.09], Scholomance: [190.82, 126.33, 137.23],
   'Stratholme Live': [3392.84, -3364.44, 142.97], 'Stratholme Undead': [3590.87, -3643.22, 138.49], Maraudon: [755.08, -617.7, -32.92],
+  "The Shaper's Terrace": [-5908.3, -998.3, 8.6], // by the pond everyone jumps into
   'Dire Maul East': [47.45, -153.67, -2.71], 'Dire Maul West': [-65.66, 159.56, -3.46], 'Dire Maul North': [254.92, -19.46, -2.56],
 };
 /** Where a script brings a boss (or moves him before he's fought), from CMaNGOS' scripts and summon tables; for one that
@@ -75,11 +76,12 @@ const GATES: { dungeon: string; before: number; mobs: number[]; need?: number; n
   { dungeon: 'Upper Blackrock Spire', before: 9816, mobs: [10316] }, // who holds Emberseer
   { dungeon: 'Razorfen Kraul', before: 4422, mobs: [4625] }, // the ward keepers: Agathelos' ward
   { dungeon: 'Uldaman', before: 2748, mobs: [4857] }, // the stone keepers: the way to Archaedas
+  { dungeon: "The Shaper's Terrace", before: 261809, mobs: [261974, 262297, 272561, 262081] }, // the four panels' raptors: Nanaya's
 ];
 /** Bosses only there, or only fought, once another is dead: Zul'Farrak's pyramid (the Executioner's key opens the cages, the
  *  waves end with Sezz'ziz and Nekrum, then Bly turns on the group), Gizrul (Halycon's death calls him), Magmus (his way is
- *  through the Seven). */
-const AFTER: Record<number, number> = { 7275: 7274, 7796: 7274, 7604: 7275, 10268: 10220, 9938: 9039 };
+ *  through the Seven), Vitrix (Tor'Rel patrols the path by his gate). */
+const AFTER: Record<number, number> = { 7275: 7274, 7796: 7274, 7604: 7275, 10268: 10220, 9938: 9039, 272561: 261811 };
 /** The client's order of a dungeon's fights, put right: Balnazzar's, last of the living side, starts with Dathrohan, and the
  *  Unforgiven by the gate is numbered after him; Eranikus only wakes when Jammal'an is dead. */
 const ORDER: Record<number, number> = { 10812: 6600, 10516: 1500, 5709: 8000 };
@@ -120,7 +122,7 @@ function runOf(name: string): { run: Run; ordered: (id: number) => boolean; rate
   // Corpses a kind of mob would leave to loot if every run (of every part of the map it stands in) killed all of it.
   const wings = Object.keys(S!.runs).filter((n) => S!.runs[n]!.map === map);
   const all = (id: number): number => total(wings.map((n) => (standing.get(n)!.get(id) ?? 0) * often.get(n)!)) / 5;
-  const seen = [...here.keys()].filter((id) => !bosses.has(id) && looted(id) !== undefined), usual = Math.min(1, total(seen.map((id) => looted(id)!)) / Math.max(1, total(seen.map(all))));
+  const seen = [...here.keys()].filter((id) => !bosses.has(id) && looted(id) !== undefined), usual = seen.length ? Math.min(1, total(seen.map((id) => looted(id)!)) / Math.max(1, total(seen.map(all)))) : Math.min(1, 5 / (S!.missed || 5));
   const rate = (id: number): number => (looted(id) === undefined || !all(id) ? usual || 1 : Math.min(1, (looted(id)! + 5 * usual) / (all(id) + 5)));
   const n = new Map(d.mobs), sum = (id: number): number => here.get(id) ?? 0;
   const want = (id: number): number => (bosses.has(id) ? 0 : (here.get(id) ?? 0) * rate(id));
@@ -232,7 +234,10 @@ log(`${worked} dungeons worked out${later ? `, ${later} left for the next run (o
 const runs: DungeonRuns = {};
 for (const [name, d] of Object.entries(D)) {
   const m = readJson<DungeonMap | null>(path.join(outDir, `${slug(name)}.json`), null), boss = new Set(d.bosses);
-  runs[name] = m?.run ?? { mobs: d.mobs.map(([id, n]) => [id, boss.has(id) ? n : round(n * Math.min(1, 5 / (S.missed || 5)), 2)]), boxes: d.boxes.map((b) => b[3]) };
+  // Without a map: a boss as often as groups kill it next to the others.
+  const kills = (d.bosses ?? []).map((id) => looted(id) ?? 0).filter((k) => k > 0).sort((a, b) => a - b), usual = kills[kills.length >> 1] ?? 0;
+  const killed = (id: number): number => { const share = looted(id) && usual ? looted(id)! / usual : 1; return share >= SURE ? 1 : share; };
+  runs[name] = m?.run ?? { mobs: d.mobs.map(([id, n]) => [id, boss.has(id) ? round(n * (n < 1 ? 1 : killed(id)), 2) : round(n * Math.min(1, 5 / (S.missed || 5)), 2)]), boxes: d.boxes.map((b) => b[3]) };
 }
 writeJson(path.join(OUT, 'dungeon-runs.json'), runs);
 const tables: PoolChunk = {};
