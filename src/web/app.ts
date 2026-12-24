@@ -849,6 +849,11 @@ function lootRows(list: LootLine[], risk: Map<number, string>, perHour: number):
   }).join('') || `<div class="lr sub"><span>No item matches.</span></div>`;
 }
 
+/** Whether an item answers a list's filter: every word is in its name, its English name or its kind ("recipe mooncloth"). */
+function itemMatches(id: number, query: string): boolean {
+  const x = S.items[id], text = norm(`${itemName(id)} ${x?.[0] ?? ''} ${x?.[2] ?? ''}`);
+  return norm(query).split(/\s+/).every((w) => text.includes(w));
+}
 function renderLoot(m: MobView, p: PoolChunk[string]): string {
   const L = S.loot;
   const value = (list: PoolEntry[]): LootLine[] => list.map(([id, pc, per, f]) => {
@@ -856,8 +861,7 @@ function renderLoot(m: MobView, p: PoolChunk[string]): string {
     return { id, pct: pc, per, f, value: e.total, ah: e.ah, cut: !(f & 1) && pc < S.cut };
   });
   let rows = value(p.l);
-  const q = norm(L.q);
-  if (q) rows = rows.filter((x) => norm(itemName(x.id)).includes(q) || norm(S.items[x.id]?.[0] ?? '').includes(q));
+  if (L.q) rows = rows.filter((x) => itemMatches(x.id, L.q));
   const list = rows;
   list.sort(L.by === 'chance' ? (a, b) => b.pct - a.pct || b.value - a.value : (a, b) => b.value - a.value || b.pct - a.pct);
   const skins = value(p.s).sort((a, b) => b.value - a.value);
@@ -1612,6 +1616,10 @@ const D = {
   /** the open dungeon's loot pool: sorted by value or by how many drop a run, and its search */
   lootBy: 'value' as 'value' | 'chance',
   lootQ: '',
+  /** the lists shown whole: the pools, the bosses */
+  more: new Set<string>(),
+  /** the dungeon those are for */
+  panel: '',
 };
 interface DungeonBoss { id: number; n: number; perKill: number; best: [number, number] | null }
 interface DungeonBox { name: string; kind: 'c' | 'g' | 'h' | 'o'; n: number; perOpen: number }
@@ -1769,15 +1777,17 @@ function renderDungeonTable(): void {
       <td class="col-ah">${share(picked(r), r.group)}</td>
       <td class="col-drops l"><div class="chips-ic">${r.top.map((id) => `<span class="ic-q q-${itemRef(id).q}" title="${esc(itemName(id))}">${icon(id, 28)}</span>`).join('')}</div></td></tr>`).join('');
 }
-const POOL_ROWS = 60;
+const POOL_ROWS = 60, BOSS_ROWS = 8;
+/** The row under a list that's been cut short: shows the others, or folds them away again. */
+const moreRow = (key: string, count: number, what: string, gold = ''): string => (count > 0
+  ? `<button class="lr total more" data-more="${key}"><span class="li">${D.more.has(key) ? 'Show fewer' : `Show ${fmtInt(count)} more ${what}`}</span>${gold && !D.more.has(key) ? `<span></span><span></span><span class="gold">${gold}</span>` : ''}</button>` : '');
 /** Every drop of a dungeon's bosses (or its trash) combined, laid out like a mob's loot table: how many drop a run, how many sell a day,
  *  and your share of its gold an hour (a greed roll in five: a fifth of it). */
 function dungeonPool(r: DungeonRow, which: 'boss' | 'trash'): string {
-  const q = norm(D.lootQ);
-  const all = r.pools[which].map(([id, u]) => ({ id, u, v: u * unitValue(id) })).filter((x) => (!q || norm(itemName(x.id)).includes(q)))
+  const all = r.pools[which].map(([id, u]) => ({ id, u, v: u * unitValue(id) })).filter((x) => itemMatches(x.id, D.lootQ))
     .sort((a, b) => (D.lootBy === 'chance' ? b.u - a.u : b.v - a.v) || b.v - a.v);
   // The likeliest or most valuable ones, and what the others add up to.
-  const rows = all.slice(0, POOL_ROWS), rest = all.slice(POOL_ROWS).reduce((v, x) => v + x.v, 0);
+  const rows = D.more.has(which) ? all : all.slice(0, POOL_ROWS), rest = all.slice(POOL_ROWS).reduce((v, x) => v + x.v, 0);
   return `<div class="loot"><div class="lh"><span>Item</span><span>A Run</span><span>Sells / Day</span><span>Gold / Hour</span></div>${rows.map((x) => {
     const ref = itemRef(x.id);
     return `<div class="lr${x.v < 1 ? ' dim' : ''}" data-item="${x.id}">
@@ -1785,9 +1795,16 @@ function dungeonPool(r: DungeonRow, which: 'boss' | 'trash'): string {
       <span>${x.u >= 10 ? fmtInt(x.u) : x.u >= 1 ? x.u.toFixed(1) : x.u >= 0.01 ? x.u.toFixed(2) : '<0.01'}</span>
       <span>${ref.sold ? fmtInt(ref.sold) : '<span class="flat">—</span>'}</span>
       <span class="gold">${x.v >= 1 ? money((x.v * r.runs) / r.group) : '<span class="flat">—</span>'}${ref.sold || !x.v ? '' : `<small>${S.items[x.id]?.[4] ? 'vendor' : 'no vendor price'}</small>`}</span></div>`;
-  }).join('') || '<div class="lr sub"><span>No item matches.</span></div>'}${all.length > POOL_ROWS ? `<div class="lr total"><span class="li">${fmtInt(all.length - POOL_ROWS)} more items</span><span></span><span></span><span class="gold">${money((rest * r.runs) / r.group)}</span></div>` : ''}</div>`;
+  }).join('') || '<div class="lr sub"><span>No item matches.</span></div>'}${moreRow(which, all.length - POOL_ROWS, 'items', money((rest * r.runs) / r.group))}</div>`;
+}
+/** What each of a dungeon's bosses is worth, the best first. */
+function bossList(r: DungeonRow): string {
+  const share = (c: number): string => money(c / r.group);
+  return r.bosses.length ? `<div class="loot"><div class="lh dung boss"><span>Boss</span><span title="What this boss is worth to each player a run, on average: its coin split, its items rolled for. A rare or summoned boss counts for as many runs as have it">Avg Gold</span><span title="The boss's most valuable drop, and your chance of winning it a run (its drop chance, shared by the group's greed rolls)">Best Drop</span></div>
+      ${(D.more.has('bosses') ? r.bosses : r.bosses.slice(0, BOSS_ROWS)).map((b) => { const m = S.mobById.get(b.id); return `<div class="lr dung boss" data-mob="${b.id}"><span class="li"><b>${esc(m ? mobName(m) : String(b.id))}</b>${b.n < 0.95 ? ` <small class="flat">${pct(b.n * 100)} of runs</small>` : ''}</span><span class="gold">${share(b.perKill * b.n)}</span><span>${b.best ? `<span class="ic-q q-${itemRef(b.best[0]).q}" title="${esc(itemName(b.best[0]))}">${icon(b.best[0], 20)}</span> <b class="q-${itemRef(b.best[0]).q}">${esc(itemName(b.best[0]))}</b><small>${pct((b.best[1] * b.n) / r.group)} a run</small>` : '<span class="flat">—</span>'}</span></div>`; }).join('')}${moreRow('bosses', r.bosses.length - BOSS_ROWS, 'bosses')}</div>` : '<p class="d-note">No bosses known here yet.</p>';
 }
 function renderPools(r: DungeonRow): void {
+  $('#dbosses').innerHTML = bossList(r);
   $('#dloot-boss').innerHTML = dungeonPool(r, 'boss');
   $('#dloot-trash').innerHTML = dungeonPool(r, 'trash');
 }
@@ -1853,6 +1870,7 @@ function openDungeon(name: string): void {
   const r = D.rows.find((x) => x.name === name);
   if (!r) return;
   S.mob = 0; S.item = 0; S.back = null; H.open = '';
+  if (D.panel !== name) { D.more.clear(); D.panel = name; }
   D.open = name;
   const share = (c: number): string => money(c / r.group);
   const parts: [string, number, string][] = [['Trash items', r.trash, '#8a94a6'], ['Boss items', r.boss, '#e9b949'], ['Coin', r.coin, '#c9a227'], ['Chests & crates', r.chest, '#7aa2f7'], ['Ground loot', r.ground, '#9ece6a'], ['Gathering', r.gather, '#bb9af7'], ['Undermine Reals', r.real, '#2ac3a2']];
@@ -1877,8 +1895,7 @@ function openDungeon(name: string): void {
     <div class="dbar">${shown.map(([, v, c]) => `<i style="width:${(v / r.perRun) * 100}%;background:${c}"></i>`).join('')}</div>
     <div class="dkey">${shown.map(([n, v, c]) => `<span><b style="color:${c}">●</b> ${n} ${share(v)}</span>`).join('')}</div>
     <h3 class="d-h">Boss value</h3>
-    ${r.bosses.length ? `<div class="loot"><div class="lh dung boss"><span>Boss</span><span title="What this boss is worth to each player a run, on average: its coin split, its items rolled for. A rare or summoned boss counts for as many runs as have it">Avg Gold</span><span title="The boss's most valuable drop, and your chance of winning it a run (its drop chance, shared by the group's greed rolls)">Best Drop</span></div>
-      ${r.bosses.slice(0, 8).map((b) => { const m = S.mobById.get(b.id); return `<div class="lr dung boss" data-mob="${b.id}"><span class="li"><b>${esc(m ? mobName(m) : String(b.id))}</b>${b.n < 0.95 ? ` <small class="flat">${pct(b.n * 100)} of runs</small>` : ''}</span><span class="gold">${share(b.perKill * b.n)}</span><span>${b.best ? `<span class="ic-q q-${itemRef(b.best[0]).q}" title="${esc(itemName(b.best[0]))}">${icon(b.best[0], 20)}</span> <b class="q-${itemRef(b.best[0]).q}">${esc(itemName(b.best[0]))}</b><small>${pct((b.best[1] * b.n) / r.group)} a run</small>` : '<span class="flat">—</span>'}</span></div>`; }).join('')}</div>` : '<p class="d-note">No bosses known here yet.</p>'}
+    <div id="dbosses">${bossList(r)}</div>
     <h3 class="d-h">Boss pool <span class="tools">
       <input id="dloot-q" type="search" placeholder="Filter items…" value="${esc(D.lootQ)}">
       <span class="seg"><button data-dlootby="value" aria-pressed="${D.lootBy === 'value'}">By value</button><button data-dlootby="chance" aria-pressed="${D.lootBy === 'chance'}">By chance</button></span>
@@ -1936,7 +1953,7 @@ document.addEventListener('click', (e) => {
   if (target?.closest('#rreset')) { setPlaying(false); H.play.t = 0; placeRider(); return; }
   const zoom = target?.closest<HTMLElement>('[data-zoom]')?.dataset.zoom;
   if (zoom) { zoomAt(zoom === 'in' ? 2 : 0.5); return; }
-  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-hsort],[data-region],[data-faction],[data-lootby],[data-dlootby],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
+  const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-hsort],[data-region],[data-faction],[data-lootby],[data-dlootby],[data-more],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
   // The Settings popover: its button toggles it; a click anywhere else closes it.
   for (const id of ['settings', 'hsettings', 'dsettings']) {
     const pop = $(`#${id}`);
@@ -1964,6 +1981,7 @@ document.addEventListener('click', (e) => {
     const id = S.mob;
     return void pool(id).then((p) => p.m && renderSpawnMap(id, p.m));
   }
+  if (d.more) { if (!D.more.delete(d.more)) D.more.add(d.more); const r = D.rows.find((x) => x.name === D.open); if (r) renderPools(r); return; }
   if (d.dlootby) { D.lootBy = d.dlootby === 'chance' ? 'chance' : 'value'; const r = D.rows.find((x) => x.name === D.open); if (r) { renderPools(r); for (const x of document.querySelectorAll<HTMLElement>('[data-dlootby]')) x.setAttribute('aria-pressed', String(x.dataset.dlootby === D.lootBy)); } return; }
   if (d.lootby) { S.loot.by = d.lootby === 'chance' ? 'chance' : 'value'; return void refreshLoot(); }
   if (d.mfilter) { toggle(S.mfilters, d.mfilter); return refilter(); }
