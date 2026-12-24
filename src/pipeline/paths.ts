@@ -29,9 +29,9 @@ const outDir = path.join(OUT, 'paths');
 fs.mkdirSync(outDir, { recursive: true });
 
 const nodes = readJson<NodesFile | null>(path.join(OUT, 'nodes.json'), null);
-if (!nodes) throw new Error('public/data/nodes.json is missing: run npm run nodes first');
+if (!nodes) throw new Error('public/data/nodes.json is missing: run npm run pipeline -- nodes first');
 const hostile = readJson<HostileFile | null>(path.join(dir, 'hostile.json'), null);
-if (!hostile) throw new Error('state/terrain/hostile.json is missing: run npm run nodes first');
+if (!hostile) throw new Error('state/terrain/hostile.json is missing: run npm run pipeline -- nodes first');
 
 // Each continent's tiles; the index is read again when the build changes.
 const tilesOf = new Map<number, [number, number, number][]>();

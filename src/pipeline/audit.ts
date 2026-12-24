@@ -22,7 +22,7 @@ const mobs = readJson<MobRow[]>(path.join(loot, 'mobs.json'), []);
 const version = readJson<Version | null>(path.join(loot, 'version.json'), null);
 const dt = readJson<{ mobs: Record<string, DropMob> }>(path.join(STATE, 'src/droptables/shared.json'), { mobs: {} }).mobs;
 const questItems = new Set(readJson<{ items: number[] }>(path.join(STATE, 'src/droptables/quest-items.json'), { items: [] }).items);
-if (!version || !mobs.length) throw new Error('no loot data: run npm run loot first');
+if (!version || !mobs.length) throw new Error('no loot data: run npm run pipeline -- loot first');
 
 const pools = new Map<number, PoolChunk>();
 const pool = (id: number) => {

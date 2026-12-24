@@ -24,7 +24,7 @@ const VERSION = 24; // bump when the rules change, to work every dungeon out aga
 const log = logger('dungeon-routes');
 const dir = path.join(STATE, 'dungeons'), outDir = path.join(OUT, 'dungeon-maps');
 const D = readJson<DungeonsFile | null>(path.join(OUT, 'dungeons.json'), null), S = readJson<DungeonSpawns | null>(path.join(dir, 'spawns.json'), null);
-if (!D || !S) throw new Error('public/data/dungeons.json or state/dungeons/spawns.json is missing: run npm run dungeons first');
+if (!D || !S) throw new Error('public/data/dungeons.json or state/dungeons/spawns.json is missing: run npm run pipeline -- dungeons first');
 const mobs = new Map(readJson<MobRow[]>(path.join(OUT, 'loot', 'mobs.json'), []).map((m) => [m[0], m]));
 const WH = readJson<WowheadFile>(path.join(ROOT, 'source', 'wowhead.json'), {});
 const C = loadClassic(), names = attDungeonNames(path.join(STATE, 'src'));

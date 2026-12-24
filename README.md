@@ -158,6 +158,9 @@ npm ci
 npm run update
 ```
 
+That compiles the page and runs every step of the data refresh. `npm run pipeline -- nodes routes` runs only the steps it
+names: `loot`, `auctions`, `icons`, `tips`, `maps`, `nodes`, `dungeons`, `dungeon-routes`, `paths`, `minimap`, and `routes`.
+
 ```bash
 npm run serve
 ```
@@ -230,7 +233,8 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 | `src/web/dungeon-map.ts` | the map in a dungeon's panel, loaded when one is opened |
 | `src/web/picks.ts` | what an hour of riding a herb or ore loop finds |
 | `src/pipeline/build-loot.ts` | the Forever loot database: `public/data/loot/`. A short list of player-reported facts (`REPORTED`: how many of a mob there are and its respawn) corrects mobs no source covers, such as one that walks about and so shows up at several NorgannonDB positions |
-| `src/pipeline/fetch-ah.ts` | every auction house: `public/data/h/`, `public/data/meta.json` |
+| `src/pipeline/run.ts`, `step.ts` | runs the steps of the data refresh in order |
+| `src/pipeline/auctions/` | every auction house: `public/data/h/`, `public/data/meta.json`. `snapshot.ts` finds prices and what sold between two snapshots, `history.ts` keeps two days of both, and `warnings.ts` finds mobs whose gold rests on one unusual drop |
 | `src/pipeline/icons.ts` | item icons as sprite sheets: `public/data/icons/` (one request per sheet instead of one per icon) |
 | `src/pipeline/tips.ts` | every item's in-game tooltip in each language (slot, damage, armor, stats, effects), worked out from the client's tables as the game does it (`lib/tooltip.ts`): `public/data/tips/`. The tables are looked at once a day and the texts rebuilt when one changed |
 | `src/pipeline/maps.ts` | zone map images from the client: `public/data/maps/` |

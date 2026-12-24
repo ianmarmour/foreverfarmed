@@ -25,9 +25,10 @@
 // When no input changed since the last build it exits early. Usage: node src/pipeline/build-loot.ts [--force]
 import fs from 'node:fs';
 import path from 'node:path';
+import { z } from 'zod';
 import type { WowheadTable, Category, Items, Kind, MobRow, PoolChunk, PoolEntry, Quality, Source, Sources as ItemSources, Version } from '../shared/types.d.ts';
 import { attDungeon, attDungeonNames, loadAtt } from './lib/att.ts';
-import { api, token, type LocalizedName } from './lib/blizzard.ts';
+import { fetchBlizzard, fetchToken, localizedNameSchema } from './blizzard.ts';
 import { CLASSIC_FILE, dpsByLevel, loadClassic, type LootTable } from './lib/classic.ts';
 import { FOREVER_NODES, WH, gathersOf } from './lib/gathers.ts';
 import { LANGS, type Lang, Sources } from './lib/sources.ts';
@@ -121,31 +122,33 @@ async function blizzardLookups(mobIds: string[], itemIds: string[]): Promise<voi
   if (!mobIds.length && !itemIds.length) return;
   let tok: string;
   try {
-    tok = await token();
+    tok = await fetchToken();
   } catch (e) {
     log(`Blizzard API unavailable (${e instanceof Error ? e.message : e}): ${mobIds.length} new mobs and ${itemIds.length} new items wait for the next run`);
     return;
   }
-  const names = (n: LocalizedName = {}): CreatureNames => ({
+  const names = (n: z.output<typeof localizedNameSchema> = {}): CreatureNames => ({
     en: n.en_US, de: n.de_DE, es: n.es_ES, fr: n.fr_FR, pt: n.pt_BR, ru: n.ru_RU, ko: n.ko_KR, zh: n.zh_CN, tw: n.zh_TW,
   });
   // Forever's static namespace lags behind the game: items it doesn't have yet are often shared with Classic Era.
-  const get = async <T>(kind: string, id: string): Promise<T | Miss> => {
+  const get = async <T>(kind: string, id: string, schema: z.ZodType<T>): Promise<T | Miss> => {
     for (const ns of ['static-forever-us', 'static-classic1x-us']) {
-      const r = await api<T>(tok, 'us', `/data/wow/${kind}/${id}?namespace=${ns}`, 2, null);
+      const r = await fetchBlizzard(tok, { region: 'us', path: `/data/wow/${kind}/${id}`, namespace: ns }, schema);
       if (r) return r.body;
     }
     return { miss: Math.floor(Date.now() / 1000) }; // not found: try again in a few days
   };
-  interface ApiItemBody {
-    name?: LocalizedName; quality?: { type?: string }; sell_price?: number; required_level?: number;
-    preview_item?: { binding?: { type?: string } }; item_class?: { id?: number }; item_subclass?: { id?: number };
-  }
+  const creatureSchema = z.object({ name: localizedNameSchema.optional() });
+  const itemSchema = z.object({
+    name: localizedNameSchema.optional(), quality: z.object({ type: z.string().optional() }).optional(), sell_price: z.number().optional(), required_level: z.number().optional(),
+    preview_item: z.object({ binding: z.object({ type: z.string().optional() }).optional() }).optional(),
+    item_class: z.object({ id: z.number().optional() }).optional(), item_subclass: z.object({ id: z.number().optional() }).optional(),
+  });
   let budget = 600, mobs = 0, items = 0;
   for (const id of mobIds) {
     if (budget-- <= 0) break;
     try {
-      const j = await get<{ name?: LocalizedName }>('creature', id);
+      const j = await get('creature', id, creatureSchema);
       creatures[id] = isMiss(j) ? j : names(j.name);
       mobs++;
     } catch { /* try again next run */ }
@@ -153,7 +156,7 @@ async function blizzardLookups(mobIds: string[], itemIds: string[]): Promise<voi
   for (const id of itemIds) {
     if (budget-- <= 0) break;
     try {
-      const j = await get<ApiItemBody>('item', id);
+      const j = await get('item', id, itemSchema);
       apiItems[id] = isMiss(j) ? j : {
         n: names(j.name), q: ['POOR', 'COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'LEGENDARY', 'ARTIFACT', 'HEIRLOOM'].indexOf(j.quality?.type ?? ''),
         s: j.sell_price ?? 0, b: j.preview_item?.binding?.type === 'ON_ACQUIRE' ? 1 : 0, r: j.required_level ?? 0,

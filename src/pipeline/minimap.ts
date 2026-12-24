@@ -15,7 +15,7 @@ const log = logger('minimap');
 const rawDir = path.join(STATE, 'terrain', 'raw');
 const outDir = path.join(OUT, 'minimap');
 const nodes = readJson<NodesFile | null>(path.join(OUT, 'nodes.json'), null);
-if (!nodes) throw new Error('public/data/nodes.json is missing: run npm run nodes first');
+if (!nodes) throw new Error('public/data/nodes.json is missing: run npm run pipeline -- nodes first');
 const doneFile = path.join(STATE, 'terrain', 'minimap.json');
 const done = readJson<Record<string, number>>(doneFile, {});
 
@@ -23,7 +23,7 @@ let made = 0, kept = 0;
 const want = new Set<string>();
 for (const m of new Set(Object.values(nodes.zones).map((z) => z.map))) {
   const wdt = path.join(rawDir, `wdt-${m}.bin`);
-  if (!fs.existsSync(wdt)) { log(`map ${m}: no WDT (run npm run paths first)`); continue; }
+  if (!fs.existsSync(wdt)) { log(`map ${m}: no WDT (run npm run pipeline -- paths first)`); continue; }
   const tiles = readMinimaps(fs.readFileSync(wdt));
   const boxes = Object.values(nodes.zones).filter((z) => z.map === m).map((z) => z.box);
   fs.mkdirSync(path.join(outDir, String(m)), { recursive: true });

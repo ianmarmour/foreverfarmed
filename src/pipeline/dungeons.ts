@@ -17,7 +17,7 @@ const log = logger('dungeons');
 const C = loadClassic();
 const W = await new Sources(path.join(STATE, 'src')).wago();
 const mobs = readJson<MobRow[]>(path.join(OUT, 'loot', 'mobs.json'), []);
-if (!mobs.length) throw new Error('public/data/loot/mobs.json is missing: run npm run loot first');
+if (!mobs.length) throw new Error('public/data/loot/mobs.json is missing: run npm run pipeline -- loot first');
 
 const N = readJson<NodesFile>(path.join(OUT, 'nodes.json'), { types: {}, zones: {} }); // what a herb or ore node gives (nodes.ts)
 // Which objects are herb or ore nodes, and the skill each needs (the client's Lock table, as in nodes.ts).
