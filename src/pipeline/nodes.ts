@@ -171,14 +171,16 @@ const ESTIMATED: Record<string, NodesFile['types'][string]> = {
   ...(rich ? { '-4201': ['Heavy Thorium Vein', 'o', 300, rich[3].map(([item, p, n]): [number, number, number] => [item === 10620 ? 248815 : item, p, n]), rich[4], rich[5]] as NodesFile['types'][string] } : {}),
 };
 // Blizzard's December 17, 2026 hotfix, which 1.12's loot and Wowhead's record come before: "the average number of herbs
-// harvested per node has been increased by 100%", scarce resources and ones special to a zone or quest aside; and the
+// harvested per node has been increased by 100%", but not "special resources that are specific to a zone": the nodes that grow only
+// in Mount Hyjal (Demonsage, Marefoil) give what they did, and so do scarce extras; and the
 // high-level herbs "have a 1-3% chance to also contain 1 bonus Black Lotus". Doubled: the herbs a node is picked for (what
 // most gathers give), not the rare extras in it. https://worldofwarcraft.blizzard.com/en-gb/news/24315281
 const BLACK_LOTUS = 13468;
+const ONE_ZONE = new Set(['Demonsage', 'Marefoil']);
 const LOTUS_BONUS = new Set(['Gromsblood', 'Golden Sansam', 'Dreamfoil', 'Mountain Silversage', 'Plaguebloom', 'Icecap', 'Black Lotus', 'Demonsage', 'Marefoil']);
 function hotfixed(t: NodesFile['types'][string]): NodesFile['types'][string] {
   if (t[1] !== 'h') return t;
-  const y = t[3].map(([item, p, n]): [number, number, number] => [item, p, p >= 50 && item !== BLACK_LOTUS ? round(n * 2, 3) : n]);
+  const y = t[3].map(([item, p, n]): [number, number, number] => [item, p, p >= 50 && item !== BLACK_LOTUS && !ONE_ZONE.has(t[0]) ? round(n * 2, 3) : n]);
   if (LOTUS_BONUS.has(t[0])) { const own = y.find(([item]) => item === BLACK_LOTUS); if (own) own[2] = round(own[2] + 0.02, 3); else y.push([BLACK_LOTUS, 2, 0.02]); }
   return [t[0], t[1], t[2], y, t[4], t[5]];
 }
