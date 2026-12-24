@@ -1,5 +1,5 @@
-// What an hour of riding a gathering loop over and over finds, alone in the zone. Used by the page and by the route finder
-// (src/pipeline/lib/routes.ts), so that both say the same.
+// What an hour of riding a gathering loop over and over finds, alone in the zone. The pipeline works it out in the same way in
+// src/domain/loop.ts.
 //
 // A zone's nodes of a kind belong to pools: a pool keeps a few nodes up over many spots, and one that's picked comes back
 // after its respawn at any of the pool's spots. So a loop finds it again only as often as the pool's spots are on the loop

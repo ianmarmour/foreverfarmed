@@ -203,5 +203,5 @@ const createRider = (floors: ZoneFloors, mobCost: MobCost): ((trip: Trip) => Rid
   };
 };
 
-export { RIDE_SPEED, createRider };
+export { RIDE_SPEED, SWIM_SPEED, createRider };
 export type { Ride, RideCost, Trip };

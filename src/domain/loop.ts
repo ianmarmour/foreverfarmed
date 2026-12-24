@@ -100,14 +100,17 @@ const DEATH_LOTUS = { itemId: 248_822, zoneId: 616, perNode: 0.07 };
 
 const clamp = (value: number): number => Math.max(0, Math.min(1, value));
 
-/** Nodes an hour from a pool that keeps one node up. */
-const countFinds = ({ shareInSight, respawnSeconds }: Patch, lapSeconds: number, layerSwaps: number): number => {
+/** Counts the nodes found an hour in a pool that keeps one node up. */
+const countFinds = ({ shareInSight, respawnSeconds }: Pick<Patch, 'shareInSight' | 'respawnSeconds'>, lapSeconds: number, layerSwaps: number): number => {
   const layerSeconds = HOUR / (layerSwaps + 1);
   let finds = 0;
+  /** The chance that the next node is in sight, and every one before it was. */
+  let chance = shareInSight;
   for (let find = 1; (find - 1) * respawnSeconds < layerSeconds && find < MOST_FINDS; find += 1) {
     // The nth find comes after n - 1 respawns, and after n waits of about half a lap for the gatherer to pass.
     const waitSeconds = (find - 1) * respawnSeconds + (find * lapSeconds) / 2;
-    finds += shareInSight ** find * clamp(0.5 + (layerSeconds - waitSeconds) / (Math.sqrt(find) * lapSeconds));
+    finds += chance * clamp(0.5 + (layerSeconds - waitSeconds) / (Math.sqrt(find) * lapSeconds));
+    chance *= shareInSight;
   }
   return finds * (layerSwaps + 1);
 };
@@ -206,5 +209,5 @@ const findBestLoop = (zoneId: number, zone: ZoneLoops, index: LoopIndex, book: P
 const findBestLoops = (index: LoopIndex, book: PriceBook, settings: GatherSettings): GatherLoop[] =>
   [...index.zones].flatMap(([zoneId, zone]) => findBestLoop(zoneId, zone, index, book, settings) ?? []);
 
-export { calculateLapPace, findBestLoops, findCombinations, findSkill };
+export { GATHER_SECONDS, calculateLapPace, countFinds, findBestLoops, findCombinations, findSkill };
 export type { GatherLoop, GatherSettings, GatheringGloves, LapPace, LoopHour, LoopItem, Patch };

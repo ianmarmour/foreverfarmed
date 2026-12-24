@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { createItem, createListing } from '../../tst/samples.ts';
 import type { Item } from '../schema/item.ts';
 import type { Listing } from '../schema/market.ts';
-import { calculateEarnings, findUnitPrice, findUsualPrice } from './price.ts';
+import { calculateEarnings, findSalePrice, findUnitPrice, findUsualPrice } from './price.ts';
 
 const createBook = (item: Partial<Item> = {}, listing: Partial<Listing> = {}) => ({
   items: new Map([[1, createItem(item)]]),
   listings: new Map([[1, createListing(listing)]]),
+});
+
+describe('findSalePrice', () => {
+  it('is known only for what sells', () => {
+    expect([createListing(), createListing({ unitsSoldPerDay: 4 }), createListing({ price: null }), undefined].map(findSalePrice)).toEqual([950, null, null, null]);
+  });
 });
 
 describe('findUnitPrice', () => {
