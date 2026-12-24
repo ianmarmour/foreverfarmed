@@ -1,0 +1,87 @@
+Address: /herbing
+Grinding
+Dungeons
+Herbing
+Mining
+BETA
+EU
+US
+PvP
+Alliance
+English
+Deutsch
+Español
+Français
+Português
+Русский
+한국어
+简体中文
+繁體中文
+Auction Data: 14:14 UTC (38 min ago)
+Drop Data: 14:37 UTC (16 min ago)
+Settings
+Herbalism
+Travel
+Walking
+Travel Form (+40%)
+Mount (+60%)
+Epic Mount (+100%)
+Max Fall Damage
+None
+Half Health
+90% of Health
+Glove Enchant
+None
++2 Skill
++5 Skill
+Lotus Claw
+Bountiful Harvest
+None
+Rank 1
+Rank 2
+Rank 3
+Rank 4
+Rank 5
+Character DPS
+Layer Swaps
+Off
+1
+2
+3
+4
+5
+6
+8
+10
+Search
+/
+#	LOCATION	GOLD / HOUR	PLANTS / HOUR	LAP DURATION	TOP HERBS	SKILL
+1
+Blasted Lands
+67 spawns
+	76	119	6 min
+	250
+2
+Burning Steppes
+19 spawns
+	13	50	5 min
+	230
+
+Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
+
+Forever Farmed is a fan project, not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and related names are trademarks of Blizzard Entertainment, Inc.
+
+Sponsor this project
+Hover texts:
+Beta mode: early features are on. Visit ?beta=0 to turn it off.
+Loot tables for Forever 1.60.1.71619
+Your skill: loops only count nodes you can gather.
+How you get around between herbs.
+The most of your health a fall may cost: routes drop off ledges up to this height.
+One enchant fits on gloves: more skill, or (herbs) Lotus Claw's chance of Death Lotus from any herb in Mount Hyjal.
+The Legacy perk: 20% more likely a rank to find Scarce materials (such as Stranglevine) when gathering.
+Your damage per second on one target, for the mobs near the spots that attack while you gather (the route rides around camps where that's quicker). The same setting as Grinding's. About 350 is the median class at level 60.
+Layer swaps an hour. Every layer has its own nodes, so a lap after a swap finds every spot up, not only the ones back since your last lap. The same setting as Grinding's.
+Gromsblood
+Firebloom
+Sungrass

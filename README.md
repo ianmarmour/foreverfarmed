@@ -126,8 +126,8 @@ Everything is TypeScript: a static page (no framework, no server code) and a few
    saves it. Without them the page is built from the saved data alone;
 4. with the Cloudflare secrets set, `npx cf deploy ./public` deploys the site.
 
-`.github/workflows/ci.yml` checks every pull request and every push to `main`: lint, unit tests, the build, and a trial
-packaging of the site (`cf deploy --dry-run`). It needs no secrets.
+`.github/workflows/ci.yml` checks every pull request and every push to `main`: lint, unit tests, the build, a trial
+packaging of the site (`cf deploy --dry-run`), and the text of 40 views against `tst/golden`. It needs no secrets.
 
 Set these in the repository (Settings → Secrets and variables → Actions):
 
@@ -162,7 +162,9 @@ npm run update
 npm run serve
 ```
 
-Then open <http://localhost:8080>. `npm run lint`, `npm test` and `npm run build` check a change.
+Then open <http://localhost:8080>. `npm run lint`, `npm test`, `npm run build` and `npm run integ` check a
+change. After a change to what the pages say, `npm run integ -- --update` records their text again, and
+`node tst/compare.ts <page before> <page after>` compares two builds of the page by text and by pixel.
 
 ## Where the loot data comes from
 
@@ -219,6 +221,7 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 
 | File | What |
 |---|---|
+| `tst/` | the integration tests: `views.ts` lists the views, `fixture/` is real data cut down by `tools/make-fixture.ts`, `golden/` is the text each view shows |
 | `src/shared/types.d.ts` | the data files' types, shared by the scripts and the page |
 | `src/web/app.ts` | the page (compiled to `public/app.js`) |
 | `src/pipeline/wowhead.ts` | files what the wowhead tool in ianmarmour/loot-ledger read on Wowhead's WoW Forever database (`npm run wowhead -- report.json`, or a folder of reports) in `source/wowhead.json`: drops of the mobs our own sources have few kills of, and what crates hold. Run by hand, never by the hourly job |

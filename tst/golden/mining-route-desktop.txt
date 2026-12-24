@@ -1,0 +1,124 @@
+Address: /mining/burning-steppes
+Grinding
+Dungeons
+Herbing
+Mining
+BETA
+EU
+US
+PvP
+Alliance
+English
+Deutsch
+Español
+Français
+Português
+Русский
+한국어
+简体中文
+繁體中文
+Auction Data: 14:14 UTC (38 min ago)
+Drop Data: 14:37 UTC (16 min ago)
+Settings
+Search
+/
+#	LOCATION	GOLD / HOUR	VEINS / HOUR	LAP DURATION	TOP ORE	SKILL
+1
+Burning Steppes
+65 spawns
+	90	92	7 min
+	275
+2
+Blasted Lands
+35 spawns
+	44	74	5 min
+	245
+✕
+Burning Steppes
+Mining 300 · EU PvP Alliance
+9085
+gold per hour
+11
+veins per loop
+7.1 min
+per loop
+ROUTE
++
+−
+0:00 / 7:03
+ORE
+ITEM
+PER HOUR
+GOLD / HOUR
+Arcane Crystal
+4.3
+3334
+Thorium Ore
+72 veins × 2.2
+154
+2347
+Blue Sapphire
+1.2
+1038
+Dense Stone
+124
+811
+Dark Iron Ore
+4.3 veins × 3
+13
+461
+Truesilver Ore
+5.9 veins × 3
+18
+292
+Gold Ore
+5.3 veins × 3
+16
+184
+Mithril Ore
+5.2 veins × 3
+16
+153
+Huge Emerald
+1.2
+124
+Azerothian Diamond
+1.1
+124
+Large Opal
+1.2
+8230
+Star Ruby
+1.5
+7865
+Solid Stone
+16
+2797
+Black Vitriol
+0.9
+886
+Tainted Vitriol
+56 veins × 1
+55
+55
+
+Ride the line and watch the minimap: a vein up within 100 yards shows there. Turn off for those at the marked spots, and ride past the spots with nothing up. That's 5 min on the line and 2 min turning off and mining a lap, fights included (2 s a swing, several swings a vein, 3 s to remount). About 12 s of each lap is fighting mobs, ones you ride past and ones by the spots (at 350 DPS); the route rides around their camps where that's quicker. A picked vein comes back about 5 minutes later somewhere in its part of the zone, often out of sight of this loop; each of 8 layer swaps an hour finds them all back. Grey dots are ore veins this loop leaves out. Many veins are in caves and mines: the route rides into them. Hover a spot to see which veins it can have.
+
+Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
+
+Forever Farmed is a fan project, not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and related names are trademarks of Blizzard Entertainment, Inc.
+
+Sponsor this project
+Hover texts:
+Beta mode: early features are on. Visit ?beta=0 to turn it off.
+Loot tables for Forever 1.60.1.71619
+Arcane Crystal
+Thorium Ore
+Blue Sapphire
+Truesilver Ore
+Can be: Small Thorium Vein, Gold Vein, Mithril Deposit, Truesilver Deposit, Dark Iron Deposit, Rich Thorium Vein
+Can be: Small Thorium Vein, Gold Vein, Mithril Deposit, Truesilver Deposit, Dark Iron Deposit
+Can be: Silver Vein, Gold Vein, Iron Deposit, Mithril Deposit, Truesilver Deposit
+Can be: Gold Vein, Iron Deposit, Mithril Deposit, Dark Iron Deposit
+Can be: Gold Vein, Mithril Deposit, Truesilver Deposit, Dark Iron Deposit, Rich Thorium Vein
+Back to the start

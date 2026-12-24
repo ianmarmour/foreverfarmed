@@ -1,0 +1,109 @@
+Address: /grinding
+EU
+US
+PvP
+Alliance
+English
+Deutsch
+Español
+Français
+Português
+Русский
+한국어
+简体中文
+繁體中文
+Auction Data: 14:14 UTC
+Drop Data: 14:37 UTC
+Open world
+✕
+Normal
+✕
++ Add filter
+Clear all
+LOCATION
+Open world
+Dungeons
+Raids
+Battlegrounds
+Towns & cities
+Unknown location
+MOB TYPE
+Normal
+Elite
+Rare
+Boss
+MOB LEVEL
+Level 55+
+Level 45–54
+Level 35–44
+Level 25–34
+Under level 25
+INCLUDE
+Faction NPC
+Event NPC
+Skinning
+CONFIDENCE
+High
+Medium
+Low
+Settings
+Search
+/
+#	MOB	GOLD / HOUR
+1
+Black Slayer
+Level 46–48
+	106
+2
+Winterfall Totemic
+Level 54–55
+	104
+3
+Winterfall Ursa
+Level 57–58
+	93
+4
+Winterfall Shaman
+Level 56–57
+	76
+5
+Frostsaber Pride Watcher
+Level 59–60
+	53
+6
+Cyclone Warrior
+Level 57–59
+	30
+7
+Decaying Horror
+Level 56–57
+	19
+8
+Withered Protector
+Level 55–56
+	9
+
+Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
+
+Forever Farmed is a fan project, not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and related names are trademarks of Blizzard Entertainment, Inc.
+
+Sponsor this project
+Hover texts:
+Loot tables for Forever 1.60.1.71619
+Remove this filter
+Black Slayer
+208 kills an hour at 350 DPS, 17 s a kill
+Winterfall Totemic
+228 kills an hour at 350 DPS, 16 s a kill
+Winterfall Ursa
+166 kills an hour at 350 DPS, 22 s a kill
+Winterfall Shaman
+128 kills an hour at 350 DPS, 28 s a kill
+Frostsaber Pride Watcher
+104 kills an hour: its spawns allow only that many (you could kill 149 at 350 DPS)
+Cyclone Warrior
+62 kills an hour at 350 DPS, 58 s a kill
+Decaying Horror
+43 kills an hour: its spawns allow only that many (you could kill 158 at 350 DPS)
+Withered Protector
+22 kills an hour: its spawns allow only that many (you could kill 238 at 350 DPS)
