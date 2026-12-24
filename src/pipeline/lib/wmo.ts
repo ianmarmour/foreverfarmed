@@ -73,6 +73,23 @@ export function readPlacements(obj0: Buffer): Placement[] {
   return out;
 }
 
+/** The one model a map without terrain is (an indoor dungeon), from its WDT. */
+export function readWorldModel(wdt: Buffer): Placement | null {
+  const modf = chunks(wdt).get('MODF')?.[0];
+  if (!modf || modf[1] < 64) return null;
+  const [o] = modf;
+  // Unlike a model on terrain it stands at the map's origin; its box isn't used.
+  return { uid: 0, file: wdt.readUInt32LE(o), x: 0, y: 0, z: 0, yaw: ((wdt.readFloatLE(o + 24) + 180) * Math.PI) / 180, scale: 1, tilted: false, box: [0, 0, 0, 0, 0, 0] };
+}
+
+/** A WMO root's id (WMOID in the client's tables) and each group's box in model yards [minX, minY, minZ, maxX, maxY, maxZ]. */
+export function readRoot(root: Buffer): { id: number; groups: [number, number, number, number, number, number][] } {
+  const c = chunks(root), mohd = c.get('MOHD')?.[0], mogi = c.get('MOGI')?.[0];
+  if (!mohd || !mogi) return { id: 0, groups: [] };
+  const f = (k: number, j: number): number => root.readFloatLE(mogi[0] + k * 32 + j * 4);
+  return { id: root.readUInt32LE(mohd[0] + 32), groups: Array.from({ length: Math.floor(mogi[1] / 32) }, (_, k) => [f(k, 1), f(k, 2), f(k, 3), f(k, 4), f(k, 5), f(k, 6)]) };
+}
+
 /** A WMO root's group files. */
 export function readGroups(root: Buffer): number[] {
   const c = chunks(root), mohd = c.get('MOHD')?.[0], gfid = c.get('GFID')?.[0];
@@ -80,6 +97,12 @@ export function readGroups(root: Buffer): number[] {
   const n = root.readUInt32LE(mohd[0] + 4), out: number[] = [];
   for (let i = 0; i < n && i * 4 < gfid[1]; i++) { const id = root.readUInt32LE(gfid[0] + i * 4); if (id) out.push(id); }
   return out;
+}
+
+/** A group's own box, model yards [minX, minY, minZ, maxX, maxY, maxZ]. */
+export function readGroupBox(group: Buffer): number[] {
+  const mogp = chunks(group).get('MOGP')?.[0];
+  return mogp ? [0, 1, 2, 3, 4, 5].map((k) => group.readFloatLE(mogp[0] + 12 + k * 4)) : [0, 0, 0, 0, 0, 0];
 }
 
 /** A group's solid triangles (ones a character collides with), 9 floats each: three corners, model yards. */

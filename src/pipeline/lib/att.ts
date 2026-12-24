@@ -407,14 +407,33 @@ function luaFiles(base: string): string[] {
  *  with no encounters yet, as Barrow Deeps', has a section for each boss instead). */
 export interface AttDungeon { level: number; bosses: number[] }
 const DUNGEON_FILES: Record<string, string> = { 'Sunken Temple': "the temple of atal'hakkar", 'Hyjal Summit': '1.0 - hyjal summit', 'Barrow Deeps': '1.0 - barrow deeps' };
-export function attDungeon(stateDir: string, place: string): AttDungeon {
+const dungeonFile = (stateDir: string, place: string): string => {
   const file = path.join(stateDir, 'att/.contrib/.db/forever/dungeons & raids', `${DUNGEON_FILES[place] ?? place.toLowerCase().replace(': ', ' - ')}.lua`);
-  if (!fs.existsSync(file)) return { level: 0, bosses: [] };
-  const text = fs.readFileSync(file, 'utf8');
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+};
+export function attDungeon(stateDir: string, place: string): AttDungeon {
+  const text = dungeonFile(stateDir, place);
+  if (!text) return { level: 0, bosses: [] };
   const bosses = [...text.matchAll(/\be\(\d+, \{[^\n]*\n\s*(?:creatureID|crs?)\s*=\s*(?:\{([^}]*)\}|(\d+))/g)]
     .flatMap((m) => (m[2] ? [+m[2]] : [...m[1]!.matchAll(/(\d+)\s*,/g)].map((x) => +x[1]!)));
   if (!bosses.length) bosses.push(...[...text.matchAll(/^\t\tn\((\d+), \{/gm)].map((m) => +m[1]!));
   return { level: Number(/^\t(?:--\s*)?lvl = (\d+)/m.exec(text)?.[1] ?? 0), bosses: [...new Set(bosses)] };
+}
+
+/** The quests a dungeon's file lists, with what each needs: creatures ('n': given by, killed or talked to), objects ('o')
+ *  and items ('i'). */
+export interface AttQuest { id: number; name: string; needs: ['n' | 'o' | 'i', number][] }
+export function attQuests(stateDir: string, place: string): AttQuest[] {
+  const text = dungeonFile(stateDir, place), at = text.search(/\bn\(QUESTS, \{/);
+  if (at < 0) return [];
+  // One quest runs up to the next at the same depth.
+  const starts = [...text.slice(at).matchAll(/^(\t+)q\((\d+), \{[^\n]*?--\s*([^\n]+)$/gm)], depth = starts[0]?.[1]!.length;
+  return starts.filter((s) => s[1]!.length === depth).map((s, i, all): AttQuest => {
+    const part = text.slice(at + s.index, at + (all[i + 1]?.index ?? s.index + 3000)).split(/^\t{2}\}\)/m)[0]!;
+    const needs = [...part.matchAll(/\{\s*"([ion])",\s*(\d+)|\b(?:qgs?|crs?)\s*=\s*(?:\{([^}]*)\}|(\d+))/g)].flatMap((m): AttQuest['needs'] =>
+      m[1] ? [[m[1] as 'n' | 'o' | 'i', +m[2]!]] : m[4] ? [['n', +m[4]]] : [...m[3]!.matchAll(/(\d+)\s*,/g)].map((x) => ['n', +x[1]!]));
+    return { id: +s[2]!, name: s[3]!.replace(/\s*[[(](?:Alliance|Horde|A|H|\d+\/\d+)[\])]/g, '').trim(), needs };
+  });
 }
 
 /** Names AllTheThings' dungeon files give creatures in their comments ("260152,	-- Frost Elemental"), for the few no source

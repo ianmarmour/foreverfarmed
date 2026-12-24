@@ -50,9 +50,12 @@ export interface Classic {
   objects: Record<string, ClassicObject>;
   /** object -> every spawn of it */
   nodes: Record<string, ClassicNode[]>;
-  /** creature -> every spawn of it inside an instance (dungeon, raid or battleground): [map, x, y, z (world yards), the
-   *  share of the spawn point that's this creature (one that picks among several: 1 ÷ how many)] */
+  /** creature -> every spawn of it inside an instance (dungeon, raid or battleground): [map, x, y, z (world yards), how
+   *  many of it are up there on average (less than one where the point picks among several creatures, or the creature
+   *  among several points)] */
   inside: Record<string, [number, number, number, number, number][]>;
+  /** objects inside dungeons and raids that are clicked, not looted (for quests): id -> [name, [map, x, y, z][]] */
+  fixtures: Record<string, [string, [number, number, number, number][]]>;
   /** pool -> [most up at once (0: no limit), the pool it belongs to (0: none)] */
   pools: Record<string, [number, number]>;
   fishing: Record<string, LootTable>;

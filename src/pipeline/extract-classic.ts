@@ -13,7 +13,7 @@ type Value = string | number | null;
 type Row = Record<string, Value>;
 
 const WANT = new Set([
-  'item_template', 'creature', 'creature_template', 'creature_spawn_entry', 'pool_creature', 'pool_creature_template', 'pool_template', 'spawn_group', 'spawn_group_spawn', 'game_event_creature', 'gameobject', 'gameobject_template',
+  'item_template', 'creature', 'creature_template', 'creature_spawn_entry', 'pool_creature', 'pool_creature_template', 'pool_template', 'spawn_group', 'spawn_group_entry', 'spawn_group_spawn', 'game_event_creature', 'gameobject', 'gameobject_template',
   'spell_template', 'npc_vendor', 'npc_vendor_template', 'creature_loot_template', 'skinning_loot_template',
   'gameobject_loot_template', 'fishing_loot_template', 'reference_loot_template', 'pool_gameobject', 'pool_pool',
 ]);
@@ -174,13 +174,37 @@ function countBy(rows: Row[] = [], key: string): Map<number, number> {
 }
 
 /**
- * creature -> [typical respawn seconds, how many are up at once]. A spawn point either holds one creature or (id 0)
- * picks one of several (creature_spawn_entry); a pool or spawn group with a limit keeps only some of its points alive
- * (one rare among its five spots). Respawn is averaged by kill rate: up-at-once * 3600 / respawn = kills an hour.
+ * Spawn point -> the creatures it can be, each with its share: a point holds one creature, or (id 0) picks one of
+ * several, listed for the point itself (creature_spawn_entry: equally often) or for its group (spawn_group_entry: some
+ * with a chance, the others equally often, and some with the least and most a group has at a time).
  */
-function respawnOf(rows: (name: string) => Row[]): Map<number, [number, number]> {
-  const entries = new Map<number, number[]>();
-  for (const r of rows('creature_spawn_entry')) entries.set(num(r.guid), [...(entries.get(num(r.guid)) ?? []), num(r.entry)]);
+function creaturesOf(rows: (name: string) => Row[]): Map<number, [number, number][]> {
+  const listed = new Map<number, number[]>();
+  for (const r of rows('creature_spawn_entry')) listed.set(num(r.guid), [...(listed.get(num(r.guid)) ?? []), num(r.entry)]);
+  const creatureGroups = new Set(rows('spawn_group').filter((r) => num(r.Type) === 0).map((r) => num(r.Id)));
+  const inGroup = new Map<number, number>(), size = new Map<number, number>();
+  for (const r of rows('spawn_group_spawn')) if (creatureGroups.has(num(r.Id))) { inGroup.set(num(r.Guid), num(r.Id)); size.set(num(r.Id), (size.get(num(r.Id)) ?? 0) + 1); }
+  const members = new Map<number, Row[]>();
+  for (const r of rows('spawn_group_entry')) if (creatureGroups.has(num(r.Id))) members.set(num(r.Id), [...(members.get(num(r.Id)) ?? []), r]);
+  const shares = new Map([...members].map(([group, list]): [number, [number, number][]] => {
+    const n = size.get(group) ?? 1, set = list.reduce((s, r) => s + num(r.Chance), 0) / 100, free = list.filter((r) => !num(r.Chance)).length;
+    const part = list.map((r) => {
+      const share = num(r.Chance) ? num(r.Chance) / 100 / Math.max(1, set) : Math.max(0, 1 - set) / free;
+      return Math.max(num(r.MinCount) / n, Math.min(share, num(r.MaxCount) ? num(r.MaxCount) / n : 1));
+    });
+    // What a most leaves over goes to those without one.
+    const over = 1 - part.reduce((s, x) => s + x, 0), open = list.filter((r) => !num(r.MaxCount)).length;
+    return [group, list.map((r, i) => [num(r.Entry), part[i]! + (over > 0 && open && !num(r.MaxCount) ? over / open : 0)])];
+  }));
+  return new Map(rows('creature').map((r): [number, [number, number][]] => {
+    const guid = num(r.guid), own = listed.get(guid);
+    return [guid, num(r.id) ? [[num(r.id), 1]] : own ? own.map((id) => [id, 1 / own.length]) : (shares.get(inGroup.get(guid) ?? 0) ?? [])];
+  }));
+}
+
+/** Spawn point -> the share of the time it's up: a pool or spawn group with a limit keeps only some of its points alive
+ *  (one rare among its five spots). Points without a limit aren't listed. */
+function aliveOf(rows: (name: string) => Row[]): Map<number, number> {
   const alive = new Map<number, number>(); // spawn point -> share of the time it's up
   const limit = (guid: number, share: number): void => { alive.set(guid, Math.min(alive.get(guid) ?? 1, share)); };
   const groupMax = new Map(rows('spawn_group').filter((r) => num(r.Type) === 0).map((r) => [num(r.Id), num(r.MaxCount)]));
@@ -201,13 +225,20 @@ function respawnOf(rows: (name: string) => Row[]): Map<number, [number, number]>
     const max = poolMax.get(pool) ?? 0;
     if (max > 0 && guids.length) for (const guid of guids) limit(guid, max / guids.length);
   }
+  return alive;
+}
+
+/**
+ * creature -> [typical respawn seconds, how many are up at once], over its spawn points (creaturesOf, aliveOf). Respawn is
+ * averaged by kill rate: up-at-once * 3600 / respawn = kills an hour.
+ */
+function respawnOf(rows: (name: string) => Row[], who: Map<number, [number, number][]>, alive: Map<number, number>): Map<number, [number, number]> {
   const sum = new Map<number, [number, number]>(); // creature -> [up at once, kills an hour]
   for (const r of rows('creature')) {
     const guid = num(r.guid);
-    const ids = num(r.id) ? [num(r.id)] : (entries.get(guid) ?? []);
     const secs = Math.max(1, (num(r.spawntimesecsmin) + Math.max(num(r.spawntimesecsmax), num(r.spawntimesecsmin))) / 2);
-    const share = (alive.get(guid) ?? 1) / Math.max(1, ids.length);
-    for (const id of ids) {
+    for (const [id, part] of who.get(guid) ?? []) {
+      const share = (alive.get(guid) ?? 1) * part;
       const s = sum.get(id) ?? [0, 0];
       s[0] += share;
       s[1] += (share * 3600) / secs;
@@ -221,13 +252,10 @@ function respawnOf(rows: (name: string) => Row[]): Map<number, [number, number]>
  * creature -> typical yards between neighbouring spawn points: for each point the distance to the nearest other
  * point of that creature on the same map, then the median. Points that pick among several creatures count for each.
  */
-function gapOf(rows: (name: string) => Row[]): Map<number, number> {
-  const entries = new Map<number, number[]>();
-  for (const r of rows('creature_spawn_entry')) entries.set(num(r.guid), [...(entries.get(num(r.guid)) ?? []), num(r.entry)]);
+function gapOf(rows: (name: string) => Row[], who: Map<number, [number, number][]>): Map<number, number> {
   const points = new Map<number, [number, number, number][]>(); // creature -> [map, x, y]
   for (const r of rows('creature')) {
-    const ids = num(r.id) ? [num(r.id)] : (entries.get(num(r.guid)) ?? []);
-    for (const id of ids) points.set(id, [...(points.get(id) ?? []), [num(r.map), num(r.position_x), num(r.position_y)]]);
+    for (const [id] of who.get(num(r.guid)) ?? []) points.set(id, [...(points.get(id) ?? []), [num(r.map), num(r.position_x), num(r.position_y)]]);
   }
   const out = new Map<number, number>();
   for (const [id, pts] of points) {
@@ -263,20 +291,22 @@ async function main(): Promise<void> {
   for (const r of rows('item_template'))
     items[num(r.entry)] = [num(r.SellPrice), num(r.bonding), num(r.class), num(r.subclass), num(r.Quality), num(r.stackable), String(r.name ?? '')];
 
-  const spawns = countBy(rows('creature'), 'id');
+  const who = creaturesOf(rows), alive = aliveOf(rows), spawns = new Map<number, number>();
   const onEvent = new Set(rows('game_event_creature').map((r) => num(r.guid)));
   const allEvent = new Map<number, boolean>(); // creature -> every spawn belongs to a world event
   const perMap = new Map<number, Map<number, number>>();
   for (const r of rows('creature')) {
-    const id = num(r.id);
-    allEvent.set(id, (allEvent.get(id) ?? true) && onEvent.has(num(r.guid)));
-    const maps = perMap.get(id) ?? new Map<number, number>();
-    maps.set(num(r.map), (maps.get(num(r.map)) ?? 0) + 1);
-    perMap.set(id, maps);
+    for (const [id] of who.get(num(r.guid)) ?? []) {
+      spawns.set(id, (spawns.get(id) ?? 0) + 1);
+      allEvent.set(id, (allEvent.get(id) ?? true) && onEvent.has(num(r.guid)));
+      const maps = perMap.get(id) ?? new Map<number, number>();
+      maps.set(num(r.map), (maps.get(num(r.map)) ?? 0) + 1);
+      perMap.set(id, maps);
+    }
   }
 
-  const respawn = respawnOf(rows);
-  const gaps = gapOf(rows);
+  const respawn = respawnOf(rows, who, alive);
+  const gaps = gapOf(rows, who);
 
   const creatureLoot = evaluateAll(lootRows(rows('creature_loot_template')), refs);
   const skinLoot = evaluateAll(lootRows(rows('skinning_loot_template')), refs);
@@ -349,19 +379,24 @@ async function main(): Promise<void> {
 
   // Every creature spawn inside an instance (any map but the two continents): where each mob stands in a dungeon or
   // raid, for telling Dire Maul's wings apart and for drawing a dungeon's packs.
-  const spawnEntries = new Map<number, number[]>();
-  for (const r of rows('creature_spawn_entry')) spawnEntries.set(num(r.guid), [...(spawnEntries.get(num(r.guid)) ?? []), num(r.entry)]);
   const inside: Classic['inside'] = {};
   for (const r of rows('creature')) {
     const map = num(r.map);
     if (map === 0 || map === 1) continue;
-    // A spawn point that picks one of several creatures counts as that share of each.
-    const ids = num(r.id) ? [num(r.id)] : (spawnEntries.get(num(r.guid)) ?? []);
-    for (const id of ids) (inside[id] ??= []).push([map, round(num(r.position_x), 1), round(num(r.position_y), 1), round(num(r.position_z), 1), round(1 / ids.length, 3)]);
+    // A spawn point that picks one of several creatures, or is one of several a boss picks from, counts in part.
+    for (const [id, share] of who.get(num(r.guid)) ?? []) (inside[id] ??= []).push([map, round(num(r.position_x), 1), round(num(r.position_y), 1), round(num(r.position_z), 1), round(share * (alive.get(num(r.guid)) ?? 1), 3)]);
+  }
+
+  // Objects inside instances that aren't looted but clicked (quest givers, and what a quest has you use).
+  const clicked = new Map(rows('gameobject_template').filter((r) => [2, 3, 10].includes(num(r.type)) && !objects[num(r.entry)]).map((r) => [num(r.entry), String(r.name ?? '')]));
+  const fixtures: Classic['fixtures'] = {};
+  for (const r of rows('gameobject')) {
+    const map = num(r.map), id = num(r.id), name = clicked.get(id);
+    if (map > 1 && name !== undefined) (fixtures[id] ??= [name, []])[1].push([map, round(num(r.position_x), 1), round(num(r.position_y), 1), round(num(r.position_z), 1)]);
   }
 
   const out: Classic = {
-    items, creatures, objects, nodes, inside, pools, fishing,
+    items, creatures, objects, nodes, inside, fixtures, pools, fishing,
     crafted: [...crafted].sort((a, b) => a - b),
     vendor: [...vendor].sort((a, b) => a - b),
   };

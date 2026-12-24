@@ -202,14 +202,46 @@ export type HostileFile = Record<string, [number, number, number, number, number
 export interface FightsFile { mobs: Record<string, [number, number, number]>; pulls: Record<string, [number, [number, [number, number][]][]]> }
 /** dungeons.json (dungeons.ts): dungeon -> its levels (the middle of its kills), mobs ([npc, how many]), and the
  *  objects inside that can be looted: [name, kind (c chest or crate, g loot on the ground, h herb, o ore), skill a node
- *  needs, how many (pooled spawns count in part), [item, units one opening gives][]]; bosses: its boss
+ *  needs, how many (pooled spawns count in part), [item, units one opening gives][], its object id]; bosses: its boss
  *  mobs (one a run doesn't always have counts in part); few: Forever's new dungeon, with no 1.12 data: how many of each mob a run has comes from the
  *  recorded kills. */
-export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number, number][]; bosses?: number[]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][]][]; packs?: number; walk?: number; group?: number; reals?: number[]; few?: 1 }>;
-/** dungeon-pools.json (dungeons.ts): everything a run of each dungeon drops, its bosses' loot tables combined and its
- *  trash's, from every mob's full table (mobs.json holds only each one's likeliest drops): [item, units a run][]. skins:
- *  what skinning every corpse adds. */
-export type DungeonPools = Record<string, { boss: [number, number][]; trash: [number, number][]; skins: { boss: [number, number][]; trash: [number, number][] } }>;
+export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number, number][]; bosses?: number[]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][], number][]; packs?: number; walk?: number; group?: number; reals?: number[]; few?: 1 }>;
+/** state/dungeons/spawns.json (dungeons.ts, for dungeon-routes.ts): where everything in a dungeon stands, world yards.
+ *  mobs: [npc, x, y, z, how many of it are there on average]; things: its lootable objects, [object, x, y, z, how many].
+ *  place: the dungeon a run of several is part of; calm: mobs that attack no one. missed: how many times less fully Wowhead records a dungeon's trash than its bosses (all five loot a boss). */
+export interface DungeonSpawns { missed: number; runs: Record<string, { map: number; place: string; calm: number[]; mobs: [number, number, number, number, number][]; things: [number, number, number, number, number][] }> }
+/** dungeon-runs.json (dungeon-routes.ts): the quickest run of each dungeon through its bosses, with what's in the way.
+ *  mobs: [npc, how many killed][]; boxes: how many of each of its lootable objects are near the way (in dungeons.json's
+ *  order); walk: yards on foot; map: its map and route, dungeon-maps/<map>.json (absent for Forever's new dungeons:
+ *  where their mobs stand isn't known, and they lose the share of their trash groups leave elsewhere). */
+export interface DungeonRun { mobs: [number, number][]; boxes: number[]; walk?: number; map?: string }
+export type DungeonRuns = Record<string, DungeonRun>;
+/** Where a mob stands: [yards east, yards south (of the picture's corner), height, [npc, how many on average][] (several
+ *  where the spot is one of several mobs)]. */
+export type DungeonSpot = [number, number, number, [number, number][]];
+/** dungeon-maps/<dungeon>.json (dungeon-routes.ts): a dungeon's route on its map picture (.webp beside it, size yards
+ *  wide and high, north up; .floors.json: its floors, for the 3D view). way: the line walked, [east, south, height];
+ *  walked: yards walked at each of its points; pulls: in order, where on the way (an index), its boss, who stands where;
+ *  quests: quest stops close to the way, [where on the way, where, what's there, the quests' names]; left: packs left
+ *  standing, and how many yards off the way; also: killed on a run, where isn't known. */
+export interface DungeonMap {
+  size: [number, number];
+  way: [number, number, number][];
+  walked: number[];
+  pulls: { at: number; boss?: number; spots: DungeonSpot[] }[];
+  quests: [number, [number, number, number], string, string[]][];
+  left: { off: number; spots: DungeonSpot[] }[];
+  also: [number, number][];
+  run: DungeonRun;
+}
+/** dungeon-maps/<dungeon>.floors.json: [lowest height, base64 of 16-bit whole numbers: yards east, yards south, twentieths
+ *  of a yard above the lowest, for every square yard of floor near the route]. */
+export type DungeonFloors = [number, string];
+/** dungeon-pools.json (dungeon-routes.ts): everything a full clear of each dungeon drops, its bosses' loot tables combined
+ *  and its trash's, from every mob's full table (mobs.json holds only each one's likeliest drops): [item, units a full
+ *  clear, units a boss run][]. skins: what skinning every corpse adds. */
+export type DungeonPool = [number, number, number][];
+export type DungeonPools = Record<string, { boss: DungeonPool; trash: DungeonPool; skins: { boss: DungeonPool; trash: DungeonPool } }>;
 /** reals.json (dungeons.ts): what a Tarnished Undermine Real buys. crate: the crate Booty Bay's Undermine Trader sells
  *  for cost Reals; items: what one holds on average, [item, units]; opened: how many openings that comes from. A
  *  dungeon's reals (above) are its bosses that give each player one, once a day. */

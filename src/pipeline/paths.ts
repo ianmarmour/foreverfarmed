@@ -9,28 +9,23 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { HostileFile, NodesFile, PathsFile, ShapesFile } from '../shared/types.d.ts';
+import { clientFiles, inParallel } from './lib/client.ts';
 import { zoneFloors, type Floors } from './lib/floors.ts';
 import { REF_HEALTH, aggroRadius, classify, danger, pullDamage, safeFall, standAt, traveller } from './lib/paths.ts';
 import { TILE, UNIT, readAdt, readWdt, zoneGrid, type TerrainChunk } from './lib/terrain.ts';
-import { parseCsv } from './lib/sources.ts';
-import { OUT, STATE, fetchRetry, logger, readJson, writeJson } from './lib/util.ts';
+import { OUT, STATE, logger, readJson, writeJson } from './lib/util.ts';
 import { place, readGroups, readObjFiles, readPlacements, readTriangles, type Placement } from './lib/wmo.ts';
 
-const WAGO = 'https://wago.tools';
 const VERSION = 6; // bump when the path rules change, to work every zone out again
 const NEAR_MODEL = 30; // yards: a placed model this close to an ore site is read for its floors
 const ORE_VERSION = 3; // bump when the cave and model floor rules change, to work every zone's ore paths out again
 const FALLS = [0, 0.5, 0.9]; // share of health a drop may cost: none (14.6 yd), half (42 yd), 90% (64 yd)
 const RADIUS = 600; // yards of riding searched around each site
 const NEAREST = 16; // neighbours kept per site
-// Each map's WDT (its tile index): the continents' are known; any other map (Forever's own, such as Zephras Isle) is
-// looked up in the client's Map table.
-const WDT: Record<number, number> = { 0: 775971, 1: 782779 }; // Eastern Kingdoms, Kalimdor
 const log = logger('paths');
 const dir = path.join(STATE, 'terrain');
 const rawDir = path.join(dir, 'raw');
 const outDir = path.join(OUT, 'paths');
-fs.mkdirSync(rawDir, { recursive: true });
 fs.mkdirSync(outDir, { recursive: true });
 
 const nodes = readJson<NodesFile | null>(path.join(OUT, 'nodes.json'), null);
@@ -38,58 +33,15 @@ if (!nodes) throw new Error('public/data/nodes.json is missing: run npm run node
 const hostile = readJson<HostileFile | null>(path.join(dir, 'hostile.json'), null);
 if (!hostile) throw new Error('state/terrain/hostile.json is missing: run npm run nodes first');
 
-let build = '';
-try {
-  const res = await fetchRetry(`${WAGO}/api/builds`);
-  build = ((await res.json()) as { wowf?: { version: string }[] }).wowf?.[0]?.version ?? '';
-} catch (e) {
-  log(`builds: ${e instanceof Error ? e.message : e}`);
-}
-
-/** A map's WDT file id: a continent's is known, any other comes from the client's Map table (0 if it has none). */
-let mapTable: Map<number, number> | null = null;
-async function wdtOf(map: number): Promise<number> {
-  if (WDT[map]) return WDT[map]!;
-  if (!mapTable) {
-    mapTable = new Map();
-    try {
-      const res = await fetchRetry(`${WAGO}/db2/Map/csv${build ? `?build=${build}` : ''}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      for (const r of parseCsv(await res.text())) if (Number(r.WdtFileDataID) > 0) mapTable.set(Number(r.ID), Number(r.WdtFileDataID));
-    } catch (e) {
-      log(`Map table: ${e instanceof Error ? e.message : e}`);
-    }
-  }
-  return mapTable.get(map) ?? 0;
-}
-
-async function file(id: number, name = `${id}.bin`): Promise<Buffer> {
-  const f = path.join(rawDir, name);
-  if (fs.existsSync(f)) return fs.readFileSync(f);
-  const res = await fetchRetry(`${WAGO}/api/casc/${id}`, {}, 8); // patient: thousands of model files, and wago.tools rate-limits
-  if (!res.ok) throw new Error(`file ${id}: HTTP ${res.status}`);
-  const b = Buffer.from(await res.arrayBuffer());
-  fs.writeFileSync(f, b);
-  return b;
-}
-
 // Each continent's tiles; the index is read again when the build changes.
 const tilesOf = new Map<number, [number, number, number][]>();
 // What each zone was worked out from: every file it read, with its content (sha1). Within a build these are known
 // without downloading anything; a new build may have changed any file, so the raw files are fetched again and each
 // zone's files compared.
 const done = readJson<{ build?: string; zones?: Record<string, string>; inputs?: Record<string, string[]> }>(path.join(dir, 'done.json'), {});
-build ||= done.build ?? '';
-const sameBuild = done.build === build;
-if (!sameBuild) for (const f of fs.readdirSync(rawDir)) fs.rmSync(path.join(rawDir, f), { force: true });
+const { build, sameBuild, file, shaOf, wdtOf } = await clientFiles(rawDir, done.build, log);
 const zonesDone: Record<string, string> = done.zones ?? {};
 const inputsDone: Record<string, string[]> = sameBuild ? (done.inputs ?? {}) : {};
-const shaMemo = new Map<string, string>();
-async function shaOf(id: number, name: string): Promise<string> {
-  let h = shaMemo.get(name);
-  if (!h) { h = crypto.createHash('sha1').update(await file(id, name)).digest('hex').slice(0, 16); shaMemo.set(name, h); }
-  return `${name}=${h}`;
-}
 
 let worked = 0;
 // Placed models (caves, mines, buildings) per map: each tile's obj0 file, read once a map is needed.
@@ -105,13 +57,6 @@ async function placements(map: number, tiles: [number, number, number][]): Promi
     if (!list) { list = readPlacements(await file(id, `${id}.obj0`)); placedOf.set(id, list); }
     for (const p of list) if (!seen.has(p.uid)) { seen.add(p.uid); out.push(p); }
   }
-  return out;
-}
-/** f over every item, at most `limit` at a time, results in order. */
-async function inParallel<T, R>(items: T[], limit: number, f: (x: T) => Promise<R>): Promise<R[]> {
-  const out = new Array<R>(items.length);
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => { while (next < items.length) { const i = next++; out[i] = await f(items[i]!); } }));
   return out;
 }
 /** The placed models an ore zone's paths read: those near its sites (the mines and caves they're in, buildings next to them). */
