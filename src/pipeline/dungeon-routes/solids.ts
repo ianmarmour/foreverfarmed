@@ -1,7 +1,8 @@
 // Everything solid in a dungeon. A dungeon is either one big model or terrain with models on it.
 import { countTo, runInBatches } from '../batch.ts';
 import type { ClientFiles } from '../client/client-files.ts';
-import { type PlacedModel, placeTriangles, readModel, readPlacedModels, readRoomTriangles, readWholeModel } from '../client/models.ts';
+import { type PlacedModel, readPlacedModels, readWholeModel } from '../client/models.ts';
+import { readSolidModels } from '../client/solid-models.ts';
 import { SQUARES, SQUARE_YARDS, type TerrainBlock, findCorner, findMiddle, readTerrain } from '../client/terrain.ts';
 import { type Area, type Tile, findTileArea, isOverlapping, readTiles } from '../client/tiles.ts';
 
@@ -50,21 +51,6 @@ const createGround = ({ x, y, heights, isHole }: TerrainBlock): Float32Array => 
   return Float32Array.from(triangles);
 };
 
-const joinTriangles = (parts: readonly Float32Array[]): Float32Array => {
-  const joined = new Float32Array(parts.reduce((length, part) => length + part.length, 0));
-  let offset = 0;
-  for (const part of parts) {
-    joined.set(part, offset);
-    offset += part.length;
-  }
-  return joined;
-};
-
-const readModelTriangles = async (client: ClientFiles, fileId: number): Promise<Float32Array> => {
-  const { roomFileIds } = readModel(await client.readFile(fileId));
-  return joinTriangles(await runInBatches(roomFileIds, READS_AT_ONCE, async (roomId) => readRoomTriangles(await client.readFile(roomId))));
-};
-
 /** Reads the solid triangles in and around an area: nine numbers for each, which are its corners in world yards. */
 const readSolids = async (client: ClientFiles, mapId: number, area: Area): Promise<readonly Float32Array[]> => {
   const { tiles, models } = await readDungeonFiles(client, mapId, area);
@@ -73,9 +59,7 @@ const readSolids = async (client: ClientFiles, mapId: number, area: Area): Promi
     READS_AT_ONCE,
     async ({ terrainId }) => readTerrain(await client.readFile(terrainId)),
   );
-  const triangles = new Map<number, Float32Array>();
-  for (const { fileId } of models) if (!triangles.has(fileId)) triangles.set(fileId, await readModelTriangles(client, fileId));
-  return [...terrain.flat().map(createGround), ...models.map((model) => placeTriangles(triangles.get(model.fileId) ?? new Float32Array(0), model))];
+  return [...terrain.flat().map(createGround), ...(await readSolidModels(client, models))];
 };
 
 export { READS_AT_ONCE, readDungeonFiles, readSolids };

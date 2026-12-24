@@ -12,6 +12,8 @@ interface Placement {
   readonly x?: number;
   readonly y?: number;
   readonly z?: number;
+  /** Yards from its place to each side of the box around it. */
+  readonly reach?: number;
 }
 
 /** A room, for `createModel`. */
@@ -37,7 +39,7 @@ const ROOM_BYTES = 32;
 
 /** Creates a list of models that aren't turned. */
 const createPlacements = (placements: readonly Placement[]): Buffer => {
-  const fields = placements.flatMap(({ id, fileId, x = 0, y = 0, z = 0 }, index): readonly Field[] => {
+  const fields = placements.flatMap(({ id, fileId, x = 0, y = 0, z = 0, reach = 0 }, index): readonly Field[] => {
     const offset = index * PLACEMENT_BYTES;
     return [
       [offset, 'long', fileId],
@@ -46,6 +48,12 @@ const createPlacements = (placements: readonly Placement[]): Buffer => {
       [offset + 12, 'float', z],
       [offset + 16, 'float', CORNER - x],
       [offset + 24, 'float', -180],
+      [offset + 32, 'float', CORNER - y - reach],
+      [offset + 36, 'float', z - reach],
+      [offset + 40, 'float', CORNER - x - reach],
+      [offset + 44, 'float', CORNER - y + reach],
+      [offset + 48, 'float', z + reach],
+      [offset + 52, 'float', CORNER - x + reach],
       [offset + 56, 'short', 0x8],
     ];
   });

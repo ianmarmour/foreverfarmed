@@ -8,6 +8,7 @@ import { dungeonsStep } from './dungeons/dungeons.ts';
 import { OUT, STATE } from './lib/util.ts';
 import { lootStep } from './loot/loot.ts';
 import { nodesStep } from './nodes/nodes.ts';
+import { pathsStep } from './paths/paths.ts';
 import { iconsStep } from './pictures/icons.ts';
 import { mapsStep } from './pictures/maps.ts';
 import { minimapStep } from './pictures/minimap.ts';
@@ -34,7 +35,7 @@ const STEPS: readonly PipelineStep[] = [
   nodesStep,
   dungeonsStep,
   dungeonRoutesStep,
-  createScriptStep('paths', 'paths.ts'),
+  pathsStep,
   minimapStep,
   createScriptStep('routes', 'routes.ts'),
 ];
