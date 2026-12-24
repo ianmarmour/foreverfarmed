@@ -20,7 +20,7 @@ import { boxOf, findRoute, floorsNear, pullsOf, type Pack, type Run, type Spawn 
 import { floorAt, placeOf, spread } from './lib/inside.ts';
 import { OUT, ROOT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
-const VERSION = 12; // bump when the rules change, to work every dungeon out again
+const VERSION = 17; // bump when the rules change, to work every dungeon out again
 const log = logger('dungeon-routes');
 const dir = path.join(STATE, 'dungeons'), outDir = path.join(OUT, 'dungeon-maps');
 const D = readJson<DungeonsFile | null>(path.join(OUT, 'dungeons.json'), null), S = readJson<DungeonSpawns | null>(path.join(dir, 'spawns.json'), null);
@@ -76,6 +76,10 @@ const GATES: { dungeon: string; before: number; mobs: number[]; need?: number; n
   { dungeon: 'Razorfen Kraul', before: 4422, mobs: [4625] }, // the ward keepers: Agathelos' ward
   { dungeon: 'Uldaman', before: 2748, mobs: [4857] }, // the stone keepers: the way to Archaedas
 ];
+/** Bosses only there, or only fought, once another is dead: Zul'Farrak's pyramid (the Executioner's key opens the cages, the
+ *  waves end with Sezz'ziz and Nekrum, then Bly turns on the group), Gizrul (Halycon's death calls him), Magmus (his way is
+ *  through the Seven). */
+const AFTER: Record<number, number> = { 7275: 7274, 7796: 7274, 7604: 7275, 10268: 10220, 9938: 9039 };
 /** The client's order of a dungeon's fights, put right: Balnazzar's, last of the living side, starts with Dathrohan, and the
  *  Unforgiven by the gate is numbered after him; Eranikus only wakes when Jammal'an is dead. */
 const ORDER: Record<number, number> = { 10812: 6600, 10516: 1500, 5709: 8000 };
@@ -132,9 +136,9 @@ function runOf(name: string): { run: Run; ordered: (id: number) => boolean; rate
   const ids = [...new Set([...spawns, ...scripted].map((s) => s.id))], stops = questStops(name);
   const option = (id: number): boolean => bosses.has(id) && !goal(id) && (n.get(id) ?? 0) >= SURE;
   return {
-    run: { door: DOORS[name]!, spawns, scripted, quests: stops.map((s, i) => ({ key: String(i), at: s.at })), gates, level: d.lv[1] || 60, mob: fact, boss: (id) => bosses.has(id), goal, option, order: () => -1 },
+    run: { door: DOORS[name]!, spawns, scripted, quests: stops.map((s, i) => ({ key: String(i), at: s.at })), gates, level: d.lv[1] || 60, mob: fact, boss: (id) => bosses.has(id), goal, option, order: () => -1, after: (id) => AFTER[id] ?? 0 },
     // One a quest summons has no place in the order.
-    ordered: (id) => here.has(id) || listed.has(id) || !!ORDER[id], rate, also, stops, facts: [map, DOORS[name], spawns, scripted, also, stops, gates, d.lv, ids.map((id) => [id, fact(id), bosses.has(id), goal(id)]), S!.runs[name]!.things, d.boxes.map((b) => b[5])],
+    ordered: (id) => here.has(id) || listed.has(id) || !!ORDER[id], rate, also, stops, facts: [map, DOORS[name], spawns, scripted, also, stops, gates, d.lv, ids.map((id) => [id, fact(id), bosses.has(id), goal(id), AFTER[id] ?? 0]), S!.runs[name]!.things, d.boxes.map((b) => b[5])],
   };
 }
 

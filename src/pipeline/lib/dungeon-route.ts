@@ -3,9 +3,10 @@
 //   Packs: spawns within PACK yards on foot of each other are pulled together.
 //   The way: the quickest through every boss the group is after: walking, plus the whole fight with every pack that would
 //     notice it (packs that can be walked around are left standing). The bosses come in the game's own order unless going
-//     against it saves more than SWAP seconds, and the last one ends the run.
+//     against it saves more than SWAP seconds, and the last one ends the run. Ground walked a second time counts double.
 //   Between two stops it keeps to the middle of the passage: each leg is laid again near the quickest one, past the same
 //     packs, with walls costing extra up to MIDDLE yards away, and then drawn straight where that's no nearer to a wall.
+//   Where it does come back the way it went, both ways are drawn as one line (bundle).
 //   What opens a boss's door is killed before it (gates).
 //   Optional bosses and quest stops are taken when they make the run at most SIDE seconds longer (a boss's own fight aside).
 import { CELL, around, floorAt, insideOf, leapTo, markWalk, placeOf, quickest, reachable, spread, type Inside } from './inside.ts';
@@ -13,7 +14,9 @@ import { CELL, around, floorAt, insideOf, leapTo, markWalk, placeOf, quickest, r
 const SPEED = 7; // yards a second on foot
 const PACK = 9;
 const DPS = 1200, DRINK = 1.25, CORPSE = 1.5, START = 3; // a fight: health ÷ the group's damage, drinking with it, looting, getting to it
-const SWAP = 60, SIDE = 60;
+const SWAP = 15, SIDE = 30;
+const AGAIN = 1; // how much longer ground that's been walked before counts: a way that doubles back is taken only when it's much shorter
+const PATCH = 16; // columns: what counts as the same ground
 const BESIDE_WAY = 25; // yards: what a script brings this close to the way is fought
 const MIDDLE = 10, HUG = 4; // yards: how far from a wall the way likes to be, and how much further (times) hugging one counts as
 const ASIDE = 16; // yards: how far a leg may be from the quickest one to get there
@@ -31,6 +34,8 @@ export interface Run {
   quests: { key: string; at: Point[] }[];
   /** what has to be dead before a boss can be fought: all of them, or a number of them (need) */
   gates: { before: number; spawns: Spawn[]; need: number }[];
+  /** the boss that has to be dead before this one shows up or fights (0: none) */
+  after: (id: number) => number;
   level: number;
   /** calm: it attacks no one */
   mob: (id: number) => { level: number; hp: number; calm: boolean };
@@ -118,7 +123,8 @@ export function findRoute(run: Run, solids: Float32Array[]): Route {
   const spotsOf = (id: number): Stop['spots'] => packs.flatMap((p, k) => { const m = p.mobs.find((m) => m.id === id); return m ? [{ floor: [...spawns, ...scripted].find((x) => x.s === m)!.floor, pack: k, at: m.at }] : []; });
   const bosses = [...new Set(packs.flatMap((p) => p.mobs.map((m) => m.id)))].filter((id) => run.boss(id));
   const stopOf = (id: number): Stop => ({ boss: id, quest: '', before: 0, gate: -1, order: run.goal(id) ? run.order(id) : -1, spots: spotsOf(id) });
-  const goals = bosses.filter(run.goal).map(stopOf);
+  const wanted = (id: number): boolean => run.goal(id) || bosses.some((b) => run.goal(b) && run.after(b) === id); // and who has to die first
+  const goals = bosses.filter(wanted).map(stopOf);
   if (!goals.length) throw new Error('no boss to go for');
   const floorAtSpawn = new Map(spawns.map((x) => [x.s, x.floor]));
   const gates = run.gates.flatMap((x, gate): Stop[] => {
@@ -127,28 +133,32 @@ export function findRoute(run: Run, solids: Float32Array[]): Route {
     const stop = (spots: Stop['spots']): Stop => ({ boss: 0, quest: '', before: x.before, gate, order: -1, spots });
     return x.need < spots.length ? Array.from({ length: x.need }, () => stop(spots)) : spots.map((s) => stop([s]));
   });
-  const options: Stop[] = [...bosses.filter((id) => run.option(id)).map(stopOf),
+  const options: Stop[] = [...bosses.filter((id) => run.option(id) && !wanted(id)).map(stopOf),
     ...run.quests.map((q) => ({ boss: 0, quest: q.key, before: 0, gate: -1, order: -1, spots: q.at.flatMap((at) => { const floor = floorAt(g, ...at, 5, ok); return floor < 0 ? [] : [{ floor, pack: -1, at }]; }) }))].filter((o) => o.spots.length);
   // Every leg between them, with all packs standing: its walk, and the packs it meets.
   const floors = [...new Set([door, ...[...goals, ...gates, ...options].flatMap((s) => s.spots.map((x) => x.floor))])];
-  const legs = new Map<number, Map<number, { walk: number; meets: number[] }>>();
+  interface Leg { walk: number; meets: number[]; /** the patches of ground it crosses, and its yards on each */ ground: number[]; yards: number[] }
+  const legs = new Map<number, Map<number, Leg>>(), patches = new Map<string, number>();
+  const patchOf = (i: number): number => { const r = (g.cell[i]! / g.cols) | 0, key = `${(r / PATCH) | 0},${((g.cell[i]! - r * g.cols) / PATCH) | 0},${Math.round(g.z[i]! / 6)}`; let n = patches.get(key); if (n === undefined) patches.set(key, n = patches.size); return n; };
   for (const f of floors) {
-    const { prev, secs } = go(f, floors), to = new Map<number, { walk: number; meets: number[] }>();
+    const { prev, secs } = go(f, floors), to = new Map<number, Leg>();
     for (const t of floors) {
       if (secs[t] === Infinity) continue;
       const meets = new Set(sets[zone[t]!]!);
+      const on = new Map<number, number>();
       let yards = 0, at = placeOf(g, t), z = zone[t]!;
       for (let c = t; c !== f; c = prev[c]!) {
         const b = placeOf(g, prev[c]!);
-        yards += Math.hypot(at[0] - b[0], at[1] - b[1]); at = b;
+        const step = Math.hypot(at[0] - b[0], at[1] - b[1]), patch = patchOf(c);
+        yards += step; at = b; on.set(patch, (on.get(patch) ?? 0) + step);
         if (zone[prev[c]!] !== z) { z = zone[prev[c]!]!; for (const p of sets[z]!) meets.add(p); }
       }
-      to.set(t, { walk: yards / SPEED, meets: [...meets] });
+      to.set(t, { walk: yards / SPEED, meets: [...meets], ground: [...on.keys()], yards: [...on.values()] });
     }
     legs.set(f, to);
   }
   type Visit = [Stop, number]; // and which of its spots
-  const mark = new Int32Array(packs.length);
+  const mark = new Int32Array(packs.length), trod = new Int32Array(patches.size);
   let turn = 0;
   const cost = (list: Visit[]): number => {
     let t = 0, at = door;
@@ -157,10 +167,13 @@ export function findRoute(run: Run, solids: Float32Array[]): Route {
       const [s, k] = list[i]!;
       if (s.before) for (let j = 0; j < list.length; j++) if (j < i ? list[j]![0].boss === s.before : j > i && list[j]![0].gate === s.gate && list[j]![0].spots[list[j]![1]]!.pack === s.spots[k]!.pack) return Infinity;
     }
+    for (let i = 0; i < list.length; i++) { const first = list[i]![0].boss && run.after(list[i]![0].boss); if (first) for (let j = i + 1; j < list.length; j++) if (list[j]![0].boss === first) return Infinity; }
     for (const [s, k] of list) {
       const to = s.spots[k]!.floor, leg = legs.get(at)!.get(to);
       if (!leg) return Infinity;
       t += leg.walk;
+      for (let i = 0; i < leg.ground.length; i++) if (trod[leg.ground[i]!] === turn) t += (leg.yards[i]! / SPEED) * AGAIN;
+      for (const c of leg.ground) trod[c] = turn;
       for (const p of leg.meets) if (mark[p] !== turn) { mark[p] = turn; t += packs[p]!.secs; }
       at = to;
     }
@@ -229,8 +242,10 @@ export function findRoute(run: Run, solids: Float32Array[]): Route {
     }
   });
   // Walk it, with what's dead dead.
-  const way = [door], line = [placeOf(g, door)], quests: Route['quests'] = [], walls = offWalls(g), quick = 1 / SPEED;
-  const hugging = (f: number): number => HUG * (1 - walls[f]! / MIDDLE) ** 2;
+  const way = [door], line = [placeOf(g, door)], stops = new Set([0]), quests: Route['quests'] = [], walls = offWalls(g), quick = 1 / SPEED;
+  // Ground the way has been on is the easiest to walk: it comes back on the line it went on.
+  const been = new Uint8Array(g.cell.length);
+  const hugging = (f: number): number => (been[f] ? -0.55 : HUG * (1 - walls[f]! / MIDDLE) ** 2);
   const kill = (k: number): void => { dead.add(k); if (packs[k]!.at < 0) packs[k]!.at = way.length - 1; };
   const enter = (f: number): void => { for (const k of sets[zone[f]!]!) kill(k); };
   enter(door);
@@ -247,10 +262,12 @@ export function findRoute(run: Run, solids: Float32Array[]): Route {
     const leg = straighten(g, mid, hugging, (i, j) => extra(i, j) * SPEED);
     line.push(...smooth(g, leg, walls).slice(1));
     for (const f of leg.slice(1)) { way.push(f); enter(f); }
+    for (const f of leg) for (const j of around(g, f, 1.5)) been[j] = 1;
     if (x.pack >= 0) kill(x.pack);
+    stops.add(way.length - 1);
     if (s.quest) quests.push({ key: s.quest, at: way.length - 1, spot: x.at });
   }
-  const places = line, off = spread(g, way);
+  const places = bundle(g, way, line, stops), off = spread(g, way);
   for (const p of packs) {
     p.off = off[p.floor]!;
     if (p.at >= 0 || !p.scripted || p.off > BESIDE_WAY) continue;
@@ -258,7 +275,7 @@ export function findRoute(run: Run, solids: Float32Array[]): Route {
     p.at = places.reduce((best, b, i) => (far(b) < far(places[best]!) ? i : best), 0);
   }
   const yards = places.reduce((t, p, i) => t + (i ? Math.hypot(p[0] - places[i - 1]![0], p[1] - places[i - 1]![1]) : 0), 0);
-  return { g, way, line, yards, packs: packs.filter((p) => p.mobs.length), quests, lost, skipped, missed };
+  return { g, way, line: places, yards, packs: packs.filter((p) => p.mobs.length), quests, lost, skipped, missed };
 }
 
 /** From the floors before each floor: the way from one to another, both ends included. */
@@ -283,18 +300,13 @@ function offWalls(g: Inside): Float32Array {
 /** A leg with straight stretches wherever walking straight costs no more: `toll` is how much longer than it is a yard on a
  *  floor counts, `extra` what stepping from one floor to the next adds (yards). */
 function straighten(g: Inside, leg: number[], toll: (f: number) => number, extra: (i: number, j: number) => number): number[] {
-  const DIR = new Map([[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]].map(([r, k], d) => [r! * 3 + k!, d]));
   const at = (f: number): [number, number] => { const r = (g.cell[f]! / g.cols) | 0; return [r, g.cell[f]! - r * g.cols]; };
   /** the floors straight from one to another, and what they cost (null: something's between them) */
   const direct = (from: number, to: number): [number[], number] | null => {
-    const [r0, k0] = at(from), [r1, k1] = at(to), n = Math.max(Math.abs(r1 - r0), Math.abs(k1 - k0)), yard = (Math.hypot(r1 - r0, k1 - k0) * CELL) / n, list: number[] = [];
-    let f = from, r = r0, k = k0, cost = 0;
-    for (let i = 1; i <= n; i++) {
-      const rr = Math.round(r0 + ((r1 - r0) * i) / n), kk = Math.round(k0 + ((k1 - k0) * i) / n), j = g.next[f * 8 + DIR.get((rr - r) * 3 + kk - k)!]!;
-      if (j < 0) return null;
-      cost += yard * (1 + toll(j)) + extra(f, j); list.push(j); f = j; r = rr; k = kk;
-    }
-    return f === to ? [list, cost] : null;
+    const list = straight(g, from, to);
+    if (!list) return null;
+    const [r0, k0] = at(from), [r1, k1] = at(to), yard = (Math.hypot(r1 - r0, k1 - k0) * CELL) / list.length;
+    return [list, list.reduce((t, j, i) => t + yard * (1 + toll(j)) + extra(i ? list[i - 1]! : from, j), 0)];
   };
   const cost = [0];
   for (let i = 1; i < leg.length; i++) { const [a, b] = at(leg[i - 1]!), [c, d] = at(leg[i]!); cost.push(cost[i - 1]! + Math.hypot(a - c, b - d) * CELL * (1 + toll(leg[i]!)) + extra(leg[i - 1]!, leg[i]!)); }
@@ -324,6 +336,59 @@ function smooth(g: Inside, leg: number[], walls: Float32Array): Point[] {
     line = line.map((_, i) => middle(i, reach[i]!));
   }
   return line;
+}
+
+/** The floors walked going straight from one to another (null: something's between them). */
+function straight(g: Inside, from: number, to: number): number[] | null {
+  const r0 = (g.cell[from]! / g.cols) | 0, k0 = g.cell[from]! - r0 * g.cols, r1 = (g.cell[to]! / g.cols) | 0, k1 = g.cell[to]! - r1 * g.cols, n = Math.max(Math.abs(r1 - r0), Math.abs(k1 - k0)), list: number[] = [];
+  let f = from, r = r0, k = k0;
+  for (let i = 1; i <= n; i++) {
+    const rr = Math.round(r0 + ((r1 - r0) * i) / n), kk = Math.round(k0 + ((k1 - k0) * i) / n);
+    f = g.next[f * 8 + DIR[(rr - r) * 3 + kk - k + 4]!]!;
+    if (f < 0) return null;
+    list.push(f); r = rr; k = kk;
+  }
+  return f === to ? list : null;
+}
+const DIR = [4, 0, 5, 2, -1, 3, 6, 1, 7]; // a floor's neighbours (Inside.next) by row and column: up-left, up, up-right, left...
+/** One line where the way comes back the way it went: stretches that run along each other within SAME yards, nothing
+ *  between them, are drawn together to the middle. Its stops stay where they are. */
+const SAME = 10;
+function bundle(g: Inside, way: number[], line: Point[], stops: Set<number>): Point[] {
+  const key = (x: number, y: number): string => `${Math.floor(x / SAME)},${Math.floor(y / SAME)}`, near = new Map<string, number[]>(), walked = [0];
+  line.forEach((p, i) => {
+    if (i) walked.push(walked[i - 1]! + Math.hypot(p[0] - line[i - 1]![0], p[1] - line[i - 1]![1]));
+    const k = key(p[0], p[1]), l = near.get(k); if (l) l.push(i); else near.set(k, [i]);
+  });
+  // For each place, the nearest one of every other stretch beside it.
+  const beside = line.map((p, i) => {
+    const by: [number, number][] = [];
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of near.get(key(p[0] + a * SAME, p[1] + b * SAME)) ?? []) {
+      const q = line[j]!, d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (d < SAME && Math.abs(q[2] - p[2]) < 3 && Math.abs(walked[i]! - walked[j]!) > 1.5 * SAME) by.push([j, d]);
+    }
+    by.sort((a, b) => a[0] - b[0]);
+    const best: [number, number][] = [];
+    by.forEach(([j, d], k) => { const last = best[best.length - 1]; if (!last || walked[j]! - walked[by[k - 1]![0]]! > 2) best.push([j, d]); else if (d < last[1]) best[best.length - 1] = [j, d]; });
+    return best.filter(([j]) => straight(g, way[i]!, way[j]!)).map(([j]) => j);
+  });
+  let now = line;
+  for (let round = 0; round < 24; round++) now = now.map((p, i): Point => {
+    const l = beside[i]!;
+    if (!l.length || stops.has(i)) return p;
+    const at = (a: 0 | 1 | 2): number => (p[a] + l.reduce((t, j) => t + now[j]![a], 0)) / (l.length + 1);
+    return [at(0), at(1), at(2)];
+  });
+  // Easing over to the middle and back, and no kinks where they join.
+  const mean = (list: Point[], i: number, most: number): Point => {
+    const r = Math.min(most, i, list.length - 1 - i), sum: Point = [0, 0, 0];
+    for (let k = i - r; k <= i + r; k++) for (const a of [0, 1, 2] as const) sum[a] += list[k]![a] / (2 * r + 1);
+    return sum;
+  };
+  const off = line.map((p, i): Point => [now[i]![0] - p[0], now[i]![1] - p[1], now[i]![2] - p[2]]);
+  let eased = line.map((p, i): Point => { const o = mean(off, i, 8); return [p[0] + o[0], p[1] + o[1], p[2] + o[2]]; });
+  for (const most of [6, 4]) eased = eased.map((p, i) => (stops.has(i) ? p : mean(eased, i, most)));
+  return eased;
 }
 
 export interface Pull { at: number; boss: number; packs: Pack[] }

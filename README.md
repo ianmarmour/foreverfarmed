@@ -63,12 +63,14 @@ plus:
 
   A boss run's route is worked out over the dungeon's real floors (`dungeon-routes.ts`), the way groups clear one, not
   for gold: from the entrance to each boss there every run that groups kill (recorded at least half as often as the
-  dungeon's most killed ones), in the client's own order of fights unless another saves over a minute, and to the last
+  dungeon's most killed ones), in the client's own order of fights unless another saves over 15 seconds, and to the last
   one. It counts walking (7 yards a second) and the whole fight with every pack that would notice the group (18 yards
   from a mob of its level, a yard more or less for each level, 5 at least): a pack that can be walked around is left. Between
   stops the way keeps to the middle of corridors and up to 10 yards off a big room's walls, past the same packs. Other
   bosses and quest stops (AllTheThings' quests inside, for a mob or object with up to three spots) are taken along when
-  they add up to a minute. What opens a boss's door is killed first, such as Sunken Temple's balcony trolls (`GATES`).
+  they add up to half a minute. Ground walked a second time counts double, so the way doubles back only when that's much
+  shorter, and both ways are then drawn as one line. What opens a boss's door is killed first, such as Sunken
+  Temple's balcony trolls (`GATES`), and a boss that only shows up once another is dead comes after it (`AFTER`).
   The panel shows it on the game's own map of the inside, from above or in 3D, like Mythic Dungeon Tools: numbered
   pulls, each with its mobs, gold and time, skipped packs in gray, and the run played back. Chests and nodes count when
   within 25 yards of the way. Forever's new dungeons have no positions, so they get no map: their boss run is what
