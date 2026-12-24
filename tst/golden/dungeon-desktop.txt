@@ -17,8 +17,8 @@ Português
 한국어
 简体中文
 繁體中文
-Auction Data: 14:14 UTC (38 min ago)
-Drop Data: 14:37 UTC (16 min ago)
+Auction Data: 20:14 UTC (33 min ago)
+Drop Data: 20:18 UTC (29 min ago)
 Settings
 Search
 /
@@ -29,20 +29,20 @@ A boss run by a group of five: the quickest way through the bosses, with only th
 1
 The Stockade
 level 23–26
-	3	124	19 min	3119	7676	1668	—
+	4	128	19 min	3185	7969	1686	—
 
 2
 Ragefire Chasm
 level 13–15
-	2	8448	23 min	714	7313	421	—
+	2	100	23 min	750	8890	421	—
 ✕
 The Stockade
 5-player dungeon · level 23–26 · 61 kills
 Boss Run
 Full Clear
-393
+405
 gold per hour
-124
+128
 gold per run
 19 min
 per run
@@ -54,145 +54,145 @@ Map
 0:00 · 0
 1
 2 Defias Prisoner or Defias Captive, Defias Inmate or Defias Convict
-478
+493
 0:38
 2
 Defias Prisoner or Defias Captive
-158
+163
 0:12
 3
 2 Defias Prisoner or Defias Captive
-316
+326
 0:24
 4
 Defias Prisoner or Defias Captive
-158
+163
 0:12
 5
 5 Defias Prisoner or Defias Captive
-790
+815
 1:02
 6
 Defias Inmate or Defias Convict
-163
+167
 0:13
 7
 Defias Prisoner or Defias Captive
-158
+163
 0:12
 8
 2 Defias Prisoner, Defias Captive or other
-325
+336
 0:25
 9
 2 Defias Prisoner, Defias Captive or other
-325
+336
 0:25
 10
 2 Defias Prisoner, Defias Captive or other
-325
+336
 0:25
 11
 Defias Prisoner, Defias Captive or other
-162
+168
 0:12
 12
 Targorr the Dread
 Defias Prisoner, Defias Captive or other, Defias Insurgent or Bruegal Ironknuckle
-542
+563
 0:29
 13
 3 Defias Prisoner, Defias Captive or other
-487
+504
 0:38
 14
 Defias Prisoner, Defias Captive or other, Defias Prisoner or Defias Inmate
-329
+340
 0:25
 15
 4 Defias Prisoner, Defias Captive or other
-650
+671
 0:50
 16
 Defias Prisoner or Defias Inmate, Defias Prisoner, Defias Captive or other
-329
+340
 0:25
 17
 Dextren Ward
 Defias Prisoner, Defias Captive or other
 ! The Color of Blood
-963
+981
 0:28
 18
 Defias Prisoner or Defias Captive
-158
+163
 0:12
 19
 Defias Insurgent, Defias Inmate, Defias Convict or other
-350
+362
 0:27
 20
 5 Defias Inmate, Defias Convict or other, Defias Inmate or Defias Convict, Defias Insurgent
-1186
+1226
 1:34
 21
 Defias Insurgent
-181
+188
 0:13
 22
 Kam Deepfury
 2 Defias Inmate, Defias Convict or other, Defias Insurgent
-1092
+1124
 0:57
 23
 Defias Inmate, Defias Convict or other
-169
+174
 0:13
 24
 Hamhock
 2 Defias Insurgent
-1122
+1148
 0:43
 25
 Defias Inmate, Defias Convict or other
-169
+174
 0:13
 26
 Defias Inmate, Defias Convict or other, Defias Insurgent
-350
+362
 0:27
 27
 Bazil Thredd
 Defias Inmate or Defias Convict, Defias Insurgent
 ! The Color of Blood
-1031
+1059
 0:44
 WHERE THE GOLD COMES FROM
-● Trash items 7676
-● Boss items 3119
-● Coin 1668
+● Trash items 7969
+● Boss items 3185
+● Coin 1686
 BOSS VALUE
 BOSS
 AVG GOLD
 BEST DROP
 Dextren Ward
-801
+814
  Graverobber's Shovel
 6.0% a run
 Hamhock
-760
+772
  Hamhock's Cleaver
 6.7% a run
 Bazil Thredd
-687
+704
  Debt Collector
 4.7% a run
 Kam Deepfury
-574
+588
  Kam's Walking Stick
 6.5% a run
 Targorr the Dread
-343
+357
  Blackrock Harness
 6.0% a run
 Bruegal Ironknuckle
@@ -224,57 +224,57 @@ Nightskulker Ring
 vendor
 Silk Cloth
 0.44
-6,791
+17,594
 52
 Wool Cloth
 0.34
-9,474
+30,930
 30
-Pattern: Filigreed Shining Circlet
+Pattern: Filigreed Pristine Circlet
 0.03
+23
+25
+Pattern: Filigreed Silky Circlet
+0.03
+43
 24
-19
 Pattern: Filigreed Shadow Circlet
 0.03
-20
-13
+45
+15
+Pattern: Filigreed Shining Circlet
+0.03
+33
+14
 Pattern: Defender's Leather Helm
 0.03
-25
+15
+14
+Pattern: Filigreed Flame Circlet
+0.03
+54
 12
+Pattern: Totemic Leather Helm
+0.03
+49
+10
 Plans: Veteran's Chain Helm
 0.03
 —
 10
 vendor
-Pattern: Filigreed Pristine Circlet
-0.03
-24
-10
-Pattern: Totemic Leather Helm
-0.03
-7
-10
 Pattern: Wisdom's Leather Helm
 0.03
-23
+35
 9
 Plans: Guard's Chain Helm
 0.03
 —
 8
 vendor
-Pattern: Filigreed Silky Circlet
-0.03
-36
-7
-Pattern: Filigreed Flame Circlet
-0.03
-8
-7
 Dwarven Mild
 0.02
-717
+785
 —
 TRASH POOL
 ITEM
@@ -283,8 +283,8 @@ SELLS / DAY
 GOLD / HOUR
 Wool Cloth
 26
-9,474
-2309
+30,930
+2260
 Sharpened Cutlery
 0.80
 —
@@ -293,60 +293,59 @@ vendor
 Defias Renegade Ring
 0.83
 —
-775
+774
 vendor
 Silk Cloth
 5.5
-6,791
-637
+17,594
+641
 Moss Agate
 0.68
-294
-331
+1,134
+275
 Standard Claymore
 0.28
-18
+14
 216
 Shiny War Axe
 0.29
-—
+7
 202
-vendor
 Warped Blade
 0.27
-14
-170
+23
+171
 Mishandled Recurve Bow
 0.29
-6
+7
 138
-Bludgeoning Cudgel
-0.27
-2
-132
 Linen Cloth
 9.2
-13,449
-126
+39,267
+132
+Bludgeoning Cudgel
+0.27
+6
+132
 Shoddy Blunderbuss
 0.29
-15
+12
 107
 Healing Potion
 0.63
-307
-32
+1,363
+35
 Dwarven Mild
 2.0
-717
+785
 32
 Melon Juice
 1.0
-270
+1,237
 16
 Lesser Mana Potion
 0.36
-388
+2,106
 7
 CHESTS & CRATES
 

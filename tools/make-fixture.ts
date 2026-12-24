@@ -1,4 +1,4 @@
-// Cuts the real data in public/data down to a few farms for the integration tests: node tools/make-fixture.ts
+// Cuts real data down to a few farms for the integration tests: node tools/make-fixture.ts [data folder]
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
@@ -6,7 +6,7 @@ import type {
 } from '../src/shared/types.d.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const FROM = path.join(ROOT, 'public/data');
+const FROM = path.resolve(process.argv[2] ?? path.join(ROOT, 'public/data'));
 const TO = path.join(ROOT, 'tst/fixture');
 const HOUSES = ['eu-110', 'us-110'];
 const ZONES = ['4', '46'];
@@ -131,12 +131,14 @@ const cutDungeons = (): void => {
   copy('dungeon-times.json');
   copy('reals.json');
   for (const run of Object.values(runs)) if (run.map) copy(`dungeon-maps/${run.map}.json`);
+  copy('dungeon-maps/the-stockade.floors.json');
 };
 
 fs.rmSync(TO, { recursive: true, force: true });
 const cut = cutItems();
 write('meta.json', { ...meta, houses: meta.houses.filter((house) => HOUSES.includes(house.key)) });
 write('loot/version.json', version);
+copy('loot/categories.json');
 write('loot/mobs.json', mobs.filter((mob) => chosen.has(mob[0])));
 write('loot/items.json', cut);
 for (const [chunk, pool] of pools.entries()) if (Object.keys(pool).length > 0) write(`loot/pool/${chunk}.json`, pool);

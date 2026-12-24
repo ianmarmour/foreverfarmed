@@ -12,8 +12,8 @@ Português
 한국어
 简体中文
 繁體中文
-Auction Data: 14:14 UTC
-Drop Data: 14:37 UTC
+Auction Data: 20:14 UTC
+Drop Data: 20:18 UTC
 Open world
 ✕
 Normal
@@ -43,37 +43,41 @@ Search
 /
 #	MOB	GOLD / HOUR
 1
-Black Slayer
-Level 46–48
-	106
-2
 Winterfall Totemic
 Level 54–55
-	104
+	106
+2
+Black Slayer
+Level 46–48
+	103
 3
 Winterfall Ursa
 Level 57–58
-	93
+	95
 4
+Rabid Shardtooth
+Level 59–60
+	78
+5
 Winterfall Shaman
 Level 56–57
-	76
-5
+	77
+6
 Frostsaber Pride Watcher
 Level 59–60
-	53
-6
+	54
+7
 Cyclone Warrior
 Level 57–59
-	30
-7
+	31
+8
 Decaying Horror
 Level 56–57
 	19
-8
-Withered Protector
+9
+Swarming Imp
 Level 55–56
-	9
+	14
 
 Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
 
@@ -88,12 +92,14 @@ Your damage per second on one target. Each kill takes the mob's health ÷ DPS, p
 How much damage your character can take in one pull before going down (health, with armor and self-healing taken into account). A spawn point whose pull would do more before you've killed it all is skipped for the mob's safer ones.
 How you get to the next spawn point: on foot, or mounting up (3 s, travel form 1.5 s) when it's far enough away for that to be quicker.
 Layer swaps an hour. Every layer has its own spawns, so each swap finds a fresh set of the mob in the open world.
-Black Slayer
-208 kills an hour at 350 DPS, 17 s a kill
 Winterfall Totemic
 228 kills an hour at 350 DPS, 16 s a kill
+Black Slayer
+208 kills an hour at 350 DPS, 17 s a kill
 Winterfall Ursa
 166 kills an hour at 350 DPS, 22 s a kill
+Rabid Shardtooth
+160 kills an hour at 350 DPS, 22 s a kill
 Winterfall Shaman
 128 kills an hour at 350 DPS, 28 s a kill
 Frostsaber Pride Watcher
@@ -102,5 +108,5 @@ Cyclone Warrior
 62 kills an hour at 350 DPS, 58 s a kill
 Decaying Horror
 43 kills an hour: its spawns allow only that many (you could kill 158 at 350 DPS)
-Withered Protector
-22 kills an hour: its spawns allow only that many (you could kill 238 at 350 DPS)
+Swarming Imp
+22 kills an hour: its spawns allow only that many (you could kill 175 at 350 DPS)
