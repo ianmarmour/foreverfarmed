@@ -2091,7 +2091,8 @@ document.addEventListener('change', (e) => {
     void loadLang(S.lang).then(renderAll);
   }
 });
-let typing = 0, lootTyping = 0, cutTyping = 0, dpsTyping = 0;
+type Timer = ReturnType<typeof setTimeout>;
+let typing: Timer | undefined, lootTyping: Timer | undefined, cutTyping: Timer | undefined, dpsTyping: Timer | undefined;
 /** A cutoff the user typed: a percentage from 0 to 100 (anything else means no cutoff). */
 const cutOf = (x: number): number => (Number.isFinite(x) && x > 0 ? Math.min(100, x) : 0);
 /** Apply a new cutoff everywhere: mob values (after loading every loot table) and an open drawer. */

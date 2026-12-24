@@ -1,0 +1,144 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "import",
+    "react",
+    "vitest",
+    "oxc"
+  ],
+  "jsPlugins": [
+    "./tools/lint-rules.ts"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": [
+    "dist",
+    "public",
+    "state",
+    "node_modules"
+  ],
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/consistent-type-assertions": [
+      "error",
+      {
+        "assertionStyle": "never"
+      }
+    ],
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-ignore": true,
+        "ts-expect-error": true,
+        "ts-nocheck": true
+      }
+    ],
+    "typescript/consistent-type-definitions": [
+      "error",
+      "interface"
+    ],
+    "typescript/consistent-type-imports": "error",
+    "eslint/func-style": [
+      "error",
+      "expression"
+    ],
+    "eslint/id-length": [
+      "error",
+      {
+        "min": 2,
+        "properties": "never"
+      }
+    ],
+    "eslint/max-lines": [
+      "error",
+      {
+        "max": 500
+      }
+    ],
+    "eslint/max-lines-per-function": [
+      "error",
+      {
+        "max": 50
+      }
+    ],
+    "eslint/no-empty": [
+      "error",
+      {
+        "allowEmptyCatch": false
+      }
+    ],
+    "eslint/no-var": "error",
+    "eslint/prefer-const": "error",
+    "import/group-exports": "error",
+    "import/no-cycle": "error",
+    "unicorn/filename-case": [
+      "error",
+      {
+        "case": "kebabCase"
+      }
+    ],
+    "project/no-class": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/pipeline/audit.ts",
+        "src/pipeline/build-loot.ts",
+        "src/pipeline/dungeon-routes.ts",
+        "src/pipeline/dungeons.ts",
+        "src/pipeline/extract-classic.ts",
+        "src/pipeline/fetch-ah.ts",
+        "src/pipeline/icons.ts",
+        "src/pipeline/lib/att.ts",
+        "src/pipeline/lib/blizzard.ts",
+        "src/pipeline/lib/blp.ts",
+        "src/pipeline/lib/classic.ts",
+        "src/pipeline/lib/client.ts",
+        "src/pipeline/lib/dungeon-map.ts",
+        "src/pipeline/lib/dungeon-route.ts",
+        "src/pipeline/lib/floors.ts",
+        "src/pipeline/lib/gathers.ts",
+        "src/pipeline/lib/inside.ts",
+        "src/pipeline/lib/paths.ts",
+        "src/pipeline/lib/pinned.ts",
+        "src/pipeline/lib/routes.ts",
+        "src/pipeline/lib/run-times.ts",
+        "src/pipeline/lib/sources.ts",
+        "src/pipeline/lib/terrain.ts",
+        "src/pipeline/lib/tooltip.ts",
+        "src/pipeline/lib/util.ts",
+        "src/pipeline/lib/wmo.ts",
+        "src/pipeline/maps.ts",
+        "src/pipeline/minimap.ts",
+        "src/pipeline/nodes.ts",
+        "src/pipeline/paths.ts",
+        "src/pipeline/routes.ts",
+        "src/pipeline/state.ts",
+        "src/pipeline/tips.ts",
+        "src/pipeline/wowhead.ts",
+        "src/shared/types.d.ts",
+        "src/web/app.ts",
+        "src/web/dungeon-map.ts",
+        "src/web/picks.ts"
+      ],
+      "rules": {
+        "typescript/no-non-null-assertion": "off",
+        "typescript/consistent-type-assertions": "off",
+        "typescript/consistent-type-definitions": "off",
+        "eslint/func-style": "off",
+        "eslint/id-length": "off",
+        "eslint/max-lines": "off",
+        "eslint/max-lines-per-function": "off",
+        "import/group-exports": "off",
+        "unicorn/no-new-array": "off",
+        "unicorn/no-useless-spread": "off",
+        "unicorn/no-useless-fallback-in-spread": "off",
+        "project/no-class": "off"
+      }
+    }
+  ]
+}

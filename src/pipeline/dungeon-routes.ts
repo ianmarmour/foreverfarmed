@@ -17,7 +17,7 @@ import { loadClassic } from './lib/classic.ts';
 import { clientFiles, noting, same } from './lib/client.ts';
 import { pictureOf, solidsOf } from './lib/dungeon-map.ts';
 import { boxOf, findRoute, floorsNear, partsOf, pullsOf, type Pack, type Run, type Spawn } from './lib/dungeon-route.ts';
-import { floorAt, placeOf, spread } from './lib/inside.ts';
+import { floorAt, spread } from './lib/inside.ts';
 import { OUT, ROOT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
 const VERSION = 24; // bump when the rules change, to work every dungeon out again
