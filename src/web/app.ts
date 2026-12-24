@@ -185,13 +185,10 @@ function runSecs(yd: number): number {
 }
 // A pull (fights.json): the mob, and the other mobs at its spawn point that come too (within their aggro radius). You
 // kill them one at a time, the most dangerous first, and each hits you until it's dead: a pull that would do more
-// damage than your character's health overwhelms you, so that spawn point is skipped. The rest are fought and looted
-// (elites too). Killed ones are back after about 5 minutes, so circling back to a spawn point sooner meets only some.
+// damage than your character's health overwhelms you, so that spawn point is skipped for the mob's safer ones (with none,
+// they all count: this never takes away a mob's gold per hour). The rest are fought and looted (elites too). Killed ones are back after about 5 minutes, so circling back to a spawn point sooner meets only some.
 const DEFAULT_HEALTH = 5000; // a geared level 60, after armor
 const JOIN_RESPAWN = 300;
-// The mob you came for may hit harder than that on its own: people solo elites by kiting and healing (Stone Guardian does 1.7
-// times a character's health, the devilsaurs up to 1.5). Above this many times it's a group's fight.
-const SOLO_LIMIT = 3;
 /** Damage taken from a pull of [health, damage a second] mobs at your DPS: the order that takes least (Smith's rule). */
 function pullDamage(list: [number, number][]): number {
   let t = 0, dmg = 0;
@@ -443,8 +440,8 @@ function buildMobRows(): void {
       spike: (data().loot === version().hash && data().spikes?.[id]) || null,
       thin: (data().loot === version().hash && data().thin?.[id]) || null };
   });
-  // Its pulls: a spawn point whose pull would overwhelm the character is skipped (fewer spawns to farm, further apart);
-  // at the others, the mobs that come too are fought and looted. Their time always comes off this mob's kills; their
+  // Its pulls: a spawn point where the others make the pull more than the character can take is skipped while the mob has
+  // safer ones (fewer spawns to farm, further apart), and never because of the mob itself. At the rest, the mobs that come too are fought and looted. Their time always comes off this mob's kills; their
   // loot is counted but never lifts the gold above what this mob would earn with nothing else there (another mob's loot
   // doesn't make this one a better farm).
   const per100Of = new Map(S.mobRows.map((r) => [r.id, r.per100]));
@@ -455,25 +452,20 @@ function buildMobRows(): void {
     const self: [number, number] = [r.hp, r.m[17] ?? 0];
     const [points = 0, groups = []] = pulls[r.id] ?? [];
     const classes: [number, [number, number][]][] = [...groups, [Math.max(0, points - groups.reduce((s, [n]) => s + n, 0)) || (points ? 0 : 1), []]];
-    const own = pullDamage([self]), most = own <= SOLO_LIMIT * S.health ? Math.max(own, S.health) : S.health;
-    let safe = 0, worst = 0, otherSecs = 0, otherGold = 0;
-    for (const [n, list] of classes) {
-      if (!n) continue;
+    const most = Math.max(pullDamage([self]), S.health);
+    const spots = classes.filter(([n]) => n).map(([n, list]) => {
       const others = list.flatMap(([npc, k]): [number, number, number][] => { const s = mobs[npc]; return s ? Array<[number, number, number]>(k).fill([s[0], s[1], npc]) : []; });
-      const dmg = pullDamage([self, ...others.map(([hp, dps]): [number, number] => [hp, dps])]);
-      if (dmg > most) { worst = Math.max(worst, dmg); continue; }
-      safe += n;
-      otherSecs += n * others.reduce((v, [hp]) => v + hp / S.dps + LOOT_SECS, 0);
-      otherGold += n * others.reduce((v, [, , npc]) => v + (per100Of.get(npc) ?? 0) / 100, 0);
-    }
-    const all = points || 1;
-    r.points = points; r.unsafe = all - safe; r.worst = worst;
-    if (!safe) { r.kph = 0; r.perHour = 0; r.cap = 0; continue; }
-    const share = safe / all;
+      return { n, dmg: pullDamage([self, ...others.map(([hp, dps]): [number, number] => [hp, dps])]),
+        secs: others.reduce((v, [hp]) => v + hp / S.dps + LOOT_SECS, 0), gold: others.reduce((v, [, , npc]) => v + (per100Of.get(npc) ?? 0) / 100, 0) };
+    });
+    const safe = spots.filter((p) => p.dmg <= most), farmed = safe.length ? safe : spots, all = points || 1;
+    const sum = (list: typeof spots, of: (p: (typeof spots)[number]) => number): number => list.reduce((v, p) => v + p.n * of(p), 0);
+    const count = sum(farmed, () => 1), share = count / all;
+    r.points = points; r.unsafe = all - sum(safe, () => 1); r.worst = Math.max(0, ...spots.filter((p) => p.dmg > most).map((p) => p.dmg));
     // Fewer spawns to farm: the cap shrinks, and the next safe one is further away.
     if (share < 1) { r.cap *= share; r.secs = r.hp / S.dps + runSecs(r.gap / Math.sqrt(share)) + LOOT_SECS; r.kph = Math.min(3600 / r.secs, r.cap); }
     const back = r.spawns > 0 && r.kph > 0 ? Math.min(1, (r.spawns * share * 3600) / r.kph / JOIN_RESPAWN) : 1;
-    const secs = (back * otherSecs) / safe, gold = (back * otherGold) / safe;
+    const secs = (back * sum(farmed, (p) => p.secs)) / count, gold = (back * sum(farmed, (p) => p.gold)) / count;
     const kph1 = Math.min(3600 / r.secs, r.cap), kph2 = Math.min(3600 / (r.secs + secs), r.cap);
     r.joined = secs > 0;
     r.fight = secs;
@@ -922,11 +914,11 @@ const ownDamage = (m: MobView): number => (m.kind === 'w' && m.cap ? pullDamage(
 function joinText(m: MobView): string {
   const at = `at ${fmtInt(S.dps)} DPS and ${fmtInt(S.health)} health`;
   const dmg = (d: number): string => (d > 10 * S.health ? 'far more damage than you can take' : `about ${fmtInt(d)} damage`);
-  if (m.unsafe && m.unsafe >= (m.points || 1)) return `Too dangerous ${at}: every pull here would do ${dmg(m.worst)} before you've killed it all.`;
   const out: string[] = [];
   const own = ownDamage(m);
-  if (own > S.health) out.push(`Hits hard: ${dmg(own)} before it's dead ${at}. Kite it or heal through it; that time isn't in the kills per hour.`);
-  if (m.unsafe) out.push(`${fmtInt(m.unsafe)} of its ${fmtInt(m.points)} spawn points pull more than you can take ${at} (${dmg(m.worst)} before it's all dead), so they're skipped.`);
+  if (own > S.health) out.push(`Hits hard: ${dmg(own)} before it's dead ${at}. ${own > 3 * S.health ? 'Bring help' : 'Kite it or heal through it'}; that time isn't in the kills per hour.`);
+  if (m.unsafe && m.unsafe >= (m.points || 1)) out.push(`Every spawn point pulls more than you can take at once ${at} (${dmg(m.worst)} before it's all dead): split the pulls or bring help.`);
+  else if (m.unsafe) out.push(`${fmtInt(m.unsafe)} of its ${fmtInt(m.points)} spawn points pull more than you can take ${at} (${dmg(m.worst)} before it's all dead), so they're skipped.`);
   if (m.fight >= 1) {
     const ids = new Map<number, number>();
     for (const [n, list] of S.fights.pulls?.[m.id]?.[1] ?? []) for (const [npc, k] of list) ids.set(npc, (ids.get(npc) ?? 0) + n * k);

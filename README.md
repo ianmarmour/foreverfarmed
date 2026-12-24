@@ -29,10 +29,10 @@ else gets Grinding. Plus:
   that attack a level 60 (level 48 and up) within their aggro radius of a spawn point come too (`public/data/fights.json`,
   from `nodes.ts`). You kill a pull one mob at a time at your DPS, the most dangerous first, and each hits you until
   it's dead (its 1.12 melee damage a second; Forever's new mobs the typical one for their level and rank). A pull that
-  would do more damage than your Character Health setting (5,000 to start) overwhelms you: that spawn point is skipped,
-  so the mob has fewer spawns to farm, further apart, and one whose every pull is too dangerous isn't
-  ranked. The mob itself may do up to 3 times your health and still count, as people solo elites by kiting and healing (its
-  panel says so); above that it's a group's fight. At the others, every mob that comes, elites included, is fought (its health at your DPS, 3 s to loot) and
+  would do more damage than your Character Health setting (5,000 to start) overwhelms you: that spawn point is skipped
+  for the mob's safer ones, so it has fewer spawns to farm, further apart. The check never takes away a mob's gold per hour:
+  with no safer spawn point they all count, and a mob that hits hard by itself counts as it is (its panel says so). At the
+  rest, every mob that comes, elites included, is fought (its health at your DPS, 3 s to loot) and
   looted: its time always comes off the mob's kills an hour, and its loot (at this house) is counted but never lifts a
   mob's gold per hour above what it would earn with nothing else there. They respawn in about 5 minutes, so circling
   back to a spawn point sooner meets only some of them. Melee only: casters' spells aren't counted.
