@@ -145,7 +145,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     const shader = (type: number, source: string): WebGLShader => { const s = gl.createShader(type)!; gl.shaderSource(s, source); gl.compileShader(s); return s; };
     const program = gl.createProgram();
     gl.attachShader(program, shader(gl.VERTEX_SHADER, 'attribute vec4 p;uniform mat4 m;uniform vec2 size;varying vec2 u;varying float l;void main(){gl_Position=m*vec4(p.xyz,1.);u=p.xy/size;l=p.w;}'));
-    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 u;varying float l;uniform sampler2D t;void main(){vec4 c=texture2D(t,u);if(l<.48&&c.a<.5)discard;gl_FragColor=vec4(mix(vec3(.2,.22,.24),c.rgb,c.a)*l*1.3,1.);}'));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 u;varying float l;uniform sampler2D t;void main(){vec4 c=texture2D(t,u);if(l<.48&&c.a<.5)discard;gl_FragColor=vec4(pow(mix(vec3(.2,.22,.24),c.rgb,c.a),vec3(.8))*l,1.);}'));
     gl.linkProgram(program); gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, n), gl.STATIC_DRAW);
     const p = gl.getAttribLocation(program, 'p');
