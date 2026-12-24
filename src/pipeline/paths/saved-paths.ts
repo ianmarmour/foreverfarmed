@@ -49,11 +49,12 @@ const writeSavedPaths = ({ build, keys, inputs }: SavedPaths, context: PipelineC
   writeData(findFile(context), savedPathsSchema, { build, zones: Object.fromEntries(keys), inputs: Object.fromEntries(inputs) });
 
 /**
- * Creates the key of a zone's paths. It is the same as long as nothing changes that they depend on. All paths are worked out
- * again when the order of the facts changes here.
+ * Creates the key of a zone's paths. It is the same as long as nothing changes that they depend on. The paths name each site
+ * by its place in the zone's list, so that place is one of the facts. All paths are worked out again when the order of the
+ * facts changes here.
  */
 const createPathsKey = ({ zone: { box, sites, hasModels }, tiles, inputs, attackers }: PathFacts): string => {
-  const listSite = ({ site: { x, y, nodeIds, height } }: IndexedSite): unknown => [x, y, nodeIds, ...(height === null ? [] : [height])];
+  const listSite = ({ index, site: { x, y, nodeIds, height } }: IndexedSite): unknown => [index, x, y, nodeIds, ...(height === null ? [] : [height])];
   const facts = [
     PATH_RULES,
     ...(hasModels ? [CAVE_RULES] : []),

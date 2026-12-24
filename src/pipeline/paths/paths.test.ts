@@ -88,6 +88,13 @@ describe('pathsStep', () => {
     saveNodes([...HERBS, ...ORES.slice(0, 1), createSite(94, 90, [ORE], -12)], [createAttacker(50, 50)]);
     expect(await runStep()).toBe('2 zones worked out, 0 up to date');
   });
+
+  it('works the ores out again when a new herb moves them down the list', async () => {
+    await runStep();
+    saveNodes([createSite(80, 50, [HERB]), ...HERBS, ...ORES]);
+    expect(await runStep()).toBe('2 zones worked out, 0 up to date');
+    expect([...readData(findPathsFile(`${ZONE}.ore`), zonePathsSchema).legs[0]?.keys() ?? []]).toEqual([3, 4]);
+  });
 });
 
 describe('pathsStep when something is missing', () => {

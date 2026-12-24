@@ -16,8 +16,9 @@ describe('createPathsKey', () => {
       { ...facts, attackers: [] },
       { ...facts, zone: { ...zone, hasModels: true } },
       { ...facts, zone: { ...zone, sites: [{ index: 3, site: createSite(10, 21, [1618], 55) }] } },
+      { ...facts, zone: { ...zone, sites: [{ index: 4, site: createSite(10, 20, [1618], 55) }] } },
     ].map(createPathsKey);
-    expect(new Set(keys).size).toBe(5);
+    expect(new Set(keys).size).toBe(6);
     expect(keys[0]).toMatch(/^[0-9a-f]{16}$/);
   });
 });
