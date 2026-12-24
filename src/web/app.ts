@@ -1962,10 +1962,10 @@ function openDungeon(name: string): void {
   void drawRoute(r);
   sync();
 }
-/** Beta mode (?beta=1, remembered per browser): early features such as the Dungeons tab show. */
+/** Beta mode (?beta=1, remembered per browser): the Dungeons, Herbing and Mining tabs show. Everyone else gets Grinding. */
 const BETA = document.documentElement.classList.contains('beta');
 function setMode(mode: string): void {
-  const tab: 'grind' | Gather | 'dung' = mode === 'herb' ? 'herb' : mode === 'mine' ? 'mine' : mode === 'dung' && BETA ? 'dung' : 'grind';
+  const tab: 'grind' | Gather | 'dung' = !BETA ? 'grind' : mode === 'herb' || mode === 'mine' || mode === 'dung' ? mode : 'grind';
   const gather = tab === 'herb' || tab === 'mine';
   document.documentElement.classList.toggle('mode-herb', gather);
   document.documentElement.classList.toggle('mode-dung', tab === 'dung');

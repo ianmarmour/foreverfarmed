@@ -5,8 +5,9 @@ for every EU and US auction house, refreshed every hour.
 
 Mobs are ranked by the gold an hour of farming them earns; any item opens with its price chart, sales and stock
 estimates and every place it comes from. Region/ruleset/faction switching, nine languages and links you can share
-(`/grinding`, `/grinding/mob/1837`, `/grinding/item/2589`, `/herbing/felwood`, `/herbing/item/8846`, `/mining`; the browser remembers the auction house),
-plus:
+(`/grinding`, `/grinding/mob/1837`, `/grinding/item/2589`, `/herbing/felwood`, `/herbing/item/8846`, `/mining`; the browser remembers the auction house).
+The Dungeons, Herbing and Mining tabs are in beta: `?beta=1` shows them in that browser, `?beta=0` hides them, and everyone
+else gets Grinding. Plus:
 
 - **Every mob**: 5,300+ mobs with loot, including elites, rares, bosses, dungeons, raids, battlegrounds,
   faction NPCs and the 600 mobs that are new in Forever. Filter them by place, rank, level, or "new in Forever".
