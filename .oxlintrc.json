@@ -50,7 +50,10 @@
       "error",
       {
         "min": 2,
-        "properties": "never"
+        "properties": "never",
+        "exceptions": [
+          "_"
+        ]
       }
     ],
     "eslint/max-lines": [
