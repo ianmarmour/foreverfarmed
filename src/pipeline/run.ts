@@ -5,6 +5,7 @@ import path from 'node:path';
 import { auctionsStep } from './auctions/auctions.ts';
 import { dungeonsStep } from './dungeons/dungeons.ts';
 import { OUT, STATE } from './lib/util.ts';
+import { lootStep } from './loot/loot.ts';
 import { nodesStep } from './nodes/nodes.ts';
 import { iconsStep } from './pictures/icons.ts';
 import { mapsStep } from './pictures/maps.ts';
@@ -24,7 +25,7 @@ const createScriptStep = (name: StepName, script: string): PipelineStep => ({
 
 /** Each step can use what the ones before it wrote. */
 const STEPS: readonly PipelineStep[] = [
-  createScriptStep('loot', 'build-loot.ts'),
+  lootStep,
   auctionsStep,
   iconsStep,
   tipsStep,

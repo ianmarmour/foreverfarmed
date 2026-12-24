@@ -22,6 +22,14 @@ interface ClientTables {
   readonly folder: string;
 }
 
+/** Which part of a table to read. */
+interface ReadOptions {
+  /** The game's name for a language. Leave it out for English. */
+  readonly locale?: string;
+  /** The columns to keep, which saves much time for a wide table. */
+  readonly columns?: readonly string[];
+}
+
 /** `complete.json` in the folder of a version whose tables are all there. */
 const completeSchema = z.strictObject({ hotfixes: z.literal(true), at: z.number() });
 const buildsSchema = z.object({ wowf: z.array(z.object({ version: z.string() })).min(1) });
@@ -78,7 +86,7 @@ const updateClientTables = async (context: PipelineContext): Promise<ClientTable
 
 const readClientText = ({ folder }: ClientTables, table: ClientTable, locale = ''): string => fs.readFileSync(path.join(folder, createFileName(table, locale)), 'utf8');
 
-const readClientTable = (tables: ClientTables, table: ClientTable, locale = ''): readonly Row[] => parseTable(readClientText(tables, table, locale));
+const readClientTable = (tables: ClientTables, table: ClientTable, { locale, columns }: ReadOptions = {}): readonly Row[] => parseTable(readClientText(tables, table, locale), columns);
 
 /** Finds the tables that an earlier step downloaded in this run. */
 const findClientTables = ({ stateFolder }: PipelineContext): ClientTables => {

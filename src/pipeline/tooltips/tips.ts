@@ -86,7 +86,7 @@ const writeLanguage = async ({ language, locale }: (typeof LANGUAGES)[number], i
   const local = locale ? parseTables(await downloadTables(TEXT_TABLES, client.build, locale)) : english;
   const tables = new Map([...english].map(([name, rows]) => [name, locale ? translateRows(name, rows, getRows(local, name)) : rows]));
   const words = createWords(language, tables);
-  const flavors = new Map(locale ? readClientTable(client, 'ItemSparse', locale).map((row) => [row.ID, row.Description_lang]) : []);
+  const flavors = new Map(locale ? readClientTable(client, 'ItemSparse', { locale, columns: ['ID', 'Description_lang'] }).map((row) => [row.ID, row.Description_lang]) : []);
   const tips = items
     .map((item): [number, readonly TooltipLine[]] => [readNumber(item.row, 'ID'), createTooltip({ numbers, words }, { ...item, flavor: flavors.get(item.row.ID) || item.flavor })])
     .filter(([, lines]) => lines.length > 0);

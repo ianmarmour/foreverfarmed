@@ -10,7 +10,7 @@
 import type { AmountRoll, NodeType, NodeYield } from '../../schema/gathering.ts';
 import { roundTo } from '../round.ts';
 import type { NodeGathers } from '../sources/eg-link.ts';
-import type { RecordedLoot, WowheadRecord } from '../sources/wowhead.ts';
+import { type RecordedLoot, type RecordedObjects, findRecordedLoot } from '../sources/wowhead.ts';
 
 /** An item of a node before the herbs of a pick are rolled. */
 interface BaseYield {
@@ -22,9 +22,6 @@ interface BaseYield {
   readonly least: number;
   readonly most: number;
 }
-
-/** The pages that players' gathers come from. */
-type RecordedObjects = ReadonlyMap<number, WowheadRecord>;
 
 const BLACK_LOTUS = 13468;
 /** Black Lotus follows its own rule below. Death Lotus needs an enchantment, and the page adds it for players who have that. */
@@ -52,17 +49,6 @@ const RAREST = 0.001;
 
 /** Whether an item is the herb or the ore that a node is for, and not an extra. */
 const isMainItem = ({ itemId, chance }: Pick<NodeYield, 'itemId' | 'chance'>): boolean => chance >= 50 && itemId !== BLACK_LOTUS;
-
-/**
- * What players gathered from a node, or from the one that it is a copy of: an "Ooze Covered Thorium Vein" gives what a "Small
- * Thorium Vein" does.
- */
-const findRecordedLoot = (objects: RecordedObjects, objectId: number, name: string): RecordedLoot | null => {
-  const own = objects.get(objectId)?.loot;
-  if (own) return own;
-  const plainName = name.replace('Ooze Covered Thorium', 'Small Thorium').replace('Ooze Covered ', '');
-  return [...objects.values()].find((record) => record.loot && record.name === plainName)?.loot ?? null;
-};
 
 const listRecordedYields = (loot: RecordedLoot | null): readonly BaseYield[] =>
   [...(loot?.drops ?? [])]
@@ -130,4 +116,3 @@ const listYields = (type: NodeType, objectId: number, objects: RecordedObjects, 
 };
 
 export { countRolls, listYields, rollAmounts };
-export type { RecordedObjects };

@@ -1,4 +1,5 @@
-import type { Profession } from '../../schema/gathering.ts';
+// The plants and veins that only WoW Forever has.
+import type { Profession } from '../schema/gathering.ts';
 
 /** A kind of node that the 1.12 game doesn't have. It grows in Mount Hyjal. */
 interface NewNode {

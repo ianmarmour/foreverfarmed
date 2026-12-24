@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseCsv, type CsvRow } from './sources.ts';
+import { type Row, parseTable } from '../table.ts';
 import { fetchRetry } from './util.ts';
 
 const WAGO = 'https://wago.tools';
@@ -18,7 +18,7 @@ export interface ClientFiles {
   /** "name=hash of its content" */
   shaOf: (id: number, name?: string) => Promise<string>;
   /** the rows of a table of the client's database (DB2) that have a value in a column */
-  rows: (table: string, column: string, value: number) => Promise<CsvRow[]>;
+  rows: (table: string, column: string, value: number) => Promise<readonly Row[]>;
   /** a map's WDT (its tile index): file id, 0 if it has none */
   wdtOf: (map: number) => Promise<number>;
 }
@@ -36,7 +36,7 @@ export async function clientFiles(dir: string, last: string | undefined, log: (.
   build ||= last ?? '';
   const sameBuild = last === build;
   if (!sameBuild) for (const f of fs.readdirSync(dir)) fs.rmSync(path.join(dir, f), { force: true });
-  const hashes = new Map<string, string>(), tables = new Map<string, Promise<CsvRow[]>>();
+  const hashes = new Map<string, string>(), tables = new Map<string, Promise<readonly Row[]>>();
   const file = async (id: number, name = `${id}.bin`): Promise<Buffer> => {
     const f = path.join(dir, name);
     if (fs.existsSync(f)) return fs.readFileSync(f);
@@ -46,9 +46,9 @@ export async function clientFiles(dir: string, last: string | undefined, log: (.
     fs.writeFileSync(f, b);
     return b;
   };
-  const table = (name: string): Promise<CsvRow[]> => {
+  const table = (name: string): Promise<readonly Row[]> => {
     let t = tables.get(name);
-    if (!t) tables.set(name, (t = fetchRetry(`${WAGO}/db2/${name}/csv${build ? `?build=${build}` : ''}`).then(async (res) => { if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`); return parseCsv(await res.text()); })));
+    if (!t) tables.set(name, (t = fetchRetry(`${WAGO}/db2/${name}/csv${build ? `?build=${build}` : ''}`).then(async (res) => { if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`); return parseTable(await res.text()); })));
     return t;
   };
   return {
@@ -59,7 +59,7 @@ export async function clientFiles(dir: string, last: string | undefined, log: (.
       if (!h) hashes.set(name, (h = sha(await file(id, name))));
       return `${name}=${h}`;
     },
-    wdtOf: async (map) => KNOWN_WDT[map] ?? (Number((await table('Map').catch((e: unknown) => { log(`Map table: ${e instanceof Error ? e.message : e}`); return [] as CsvRow[]; })).find((r) => Number(r.ID) === map)?.WdtFileDataID) || 0),
+    wdtOf: async (map) => KNOWN_WDT[map] ?? (Number((await table('Map').catch((e: unknown) => { log(`Map table: ${e instanceof Error ? e.message : e}`); return [] as Row[]; })).find((r) => Number(r.ID) === map)?.WdtFileDataID) || 0),
   };
 }
 

@@ -6,7 +6,7 @@ import type { ClassicWorld } from '../sources/classic.ts';
 import type { GatherMateData } from '../sources/gathermate.ts';
 import type { QuestieObject } from '../sources/questie.ts';
 import type { WowheadRecord } from '../sources/wowhead.ts';
-import { findNewNode } from './new-nodes.ts';
+import { findNewNode } from '../new-nodes.ts';
 import { type GrowingSites, joinSharedSpots } from './shared-spots.ts';
 import { assignPools } from './site-pools.ts';
 import { matchKinds, mergeSites, pickSpawns, placeNode, placePins } from './sites.ts';
