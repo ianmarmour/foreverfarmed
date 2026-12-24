@@ -28,7 +28,7 @@ export interface MapEvents {
 }
 export interface DungeonMapView { full: (on: boolean) => void; go: (pull: number) => void; point: (pull: number) => void }
 
-export const pullColor = (i: number, light = 62): string => `hsl(${(i * 47 + 8) % 360} 68% ${light}%)`;
+export const pullColor = (i: number, light = 62, alpha = 1): string => `hsl(${(i * 47 + 8) % 360} 78% ${light}% / ${alpha})`;
 export const clock = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const PLAY = 'M4 2l12 7-12 7z', PAUSE = 'M3 2h4v14H3zM11 2h4v14h-4z';
 const PLAYBACK = 26; // times as fast as the run
@@ -162,7 +162,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
 
   /* ---- drawing ---- */
   type Hit = { x: number; y: number; r: number; pull: number; title: string; text: string; of?: MapPull | undefined };
-  let full = false, now = 0, playing = false, pointed = -1, dirty = true, hits: Hit[] = [];
+  let full = false, now = 0, playing = false, pointed = -1, dirty = true, hits: Hit[] = [], areas: (Path2D | null)[] = [];
   const hull = (points: [number, number][]): [number, number][] => {
     const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     if (p.length < 3) return p;
@@ -176,6 +176,19 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
       return h;
     };
     return [...half(p), ...half(p.reverse())];
+  };
+  /** A pull's area on the screen: around all its mobs, `r` pixels beyond them, with round corners. */
+  const areaOf = (points: [number, number][], r: number): Path2D => {
+    let h = hull(points);
+    const turn = h.reduce((s, p, i) => { const q = h[(i + 1) % h.length]!; return s + p[0] * q[1] - q[0] * p[1]; }, 0), path = new Path2D();
+    if (turn < 0) h = h.reverse();
+    if (h.length === 1 || h.every((p) => Math.hypot(p[0] - h[0]![0], p[1] - h[0]![1]) < 0.5)) path.arc(h[0]![0], h[0]![1], r, 0, 2 * Math.PI);
+    else h.forEach((p, i) => {
+      const from = h[(i + h.length - 1) % h.length]!, to = h[(i + 1) % h.length]!, side = (a: [number, number], b: [number, number]): number => Math.atan2(a[0] - b[0], b[1] - a[1]);
+      path.arc(p[0], p[1], r, side(from, p), side(p, to));
+    });
+    path.closePath();
+    return path;
   };
   const label = (text: string, x: number, y: number, color: string, align: CanvasTextAlign = 'left'): void => {
     ctx.font = '600 13px system-ui,sans-serif'; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.lineWidth = 4;
@@ -214,18 +227,22 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
       ctx.globalAlpha = 1;
     };
     const done = (i: number): boolean => !full && now >= starts[i]! + pulls[i]!.secs;
-    for (const l of run.left) dots(l.dots, -1, full ? '#f2c14e' : '#9aa3ab', full ? 1 : 0.85, full ? '' : 'Skipped', full ? '' : l.text);
-    pulls.forEach((p, i) => {
-      const live = i === pointed || (!full && now > 0 && now >= starts[i]! && !done(i)), color = full ? '#f2c14e' : pullColor(i), at = p.dots.map((d) => put(d.at[0], d.at[1], d.at[2] + 1));
-      if (!full && at.length && at.every((q) => q[2] > cam.far * 0.06)) {
-        const h = hull(at.map((q): [number, number] => [q[0], q[1]]));
-        ctx.beginPath(); h.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
-        if (h.length === 1) ctx.lineTo(h[0]![0] + 0.1, h[0]![1]);
-        ctx.closePath(); ctx.globalAlpha = done(i) ? 0.2 : live ? 0.72 : 0.5; ctx.strokeStyle = ctx.fillStyle = color; ctx.lineWidth = (live ? 21 : 17) * scale * 0.8;
-        ctx.stroke(); ctx.fill(); ctx.globalAlpha = 1;
-      }
-      dots(p.dots, i, color, done(i) ? 0.35 : 1, full ? '' : `Pull ${i + 1}${p.boss ? `: ${p.boss}` : ''}`, full ? '' : p.text, full ? undefined : p);
-    });
+    for (const l of run.left) dots(l.dots, -1, full ? '#f2c14e' : '#7d868e', full ? 1 : 0.6, full ? '' : 'Skipped', full ? '' : l.text);
+    // Each pull's area in its colour, around all of its mobs, then the mobs.
+    const reach = 5 + 4.5 * scale, spots = pulls.map((p) => (p.dots.length ? p.dots.map((d) => d.at) : [way[p.at]!]).map((q) => put(q[0], q[1], q[2] + 1)));
+    const lit = (i: number): boolean => i === pointed || (!full && now > 0 && now >= starts[i]! && !done(i));
+    areas = pulls.map((_, i) => (full || !spots[i]!.every((q) => q[2] > cam.far * 0.06) ? null : areaOf(spots[i]!.map((q): [number, number] => [q[0], q[1]]), reach)));
+    const shown = pulls.map((_, i) => i).sort((a, b) => Number(lit(a)) - Number(lit(b)));
+    for (const i of shown) {
+      const area = areas[i], on = lit(i);
+      if (!area) continue;
+      ctx.globalAlpha = done(i) ? 0.3 : 1;
+      ctx.lineWidth = on ? 7 : 5; ctx.strokeStyle = '#0b0e10b0'; ctx.stroke(area);
+      ctx.fillStyle = pullColor(i, 58, on ? 0.6 : 0.38); ctx.fill(area);
+      ctx.lineWidth = on ? 4 : 2.6; ctx.strokeStyle = on ? pullColor(i, 78) : pullColor(i); ctx.stroke(area);
+      ctx.globalAlpha = 1;
+    }
+    for (const i of shown) { const p = pulls[i]!; dots(p.dots, i, full ? '#f2c14e' : pullColor(i, 74), done(i) ? 0.35 : 1, full ? '' : `Pull ${i + 1}${p.boss ? `: ${p.boss}` : ''}`, full ? '' : p.text, full ? undefined : p); }
     // Quest stops: a yellow exclamation mark.
     for (const s of run.stops) {
       const p = put(s.where[0], s.where[1], s.where[2] + 1);
@@ -234,22 +251,29 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
       ctx.font = '800 13px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffd100'; ctx.fillText('!', p[0], p[1] + 0.5);
       hits.push({ x: p[0], y: p[1], r: 11, pull: -1, title: s.name, text: s.quests });
     }
-    // Numbers: a pull's where it stands, a boss's with its name; none over another.
-    const taken: [number, number][] = [], bosses: [string, number, number, boolean][] = [];
+    // Numbers: a tag in the pull's colour on the edge of its area, where it covers the fewest mobs and tags; a boss's is
+    // on the boss, with its name.
+    const taken: [number, number][] = [], bosses: [string, number, number, boolean][] = [], mobsAt = spots.flat(), tag = Math.max(6.5, Math.min(10, 4 + 4 * scale));
     const order = pulls.map((_, i) => i).sort((a, b) => Number(b === pointed) - Number(a === pointed) || Number(!!pulls[b]!.boss) - Number(!!pulls[a]!.boss) || a - b);
     for (const i of order) {
-      const p = pulls[i]!, w = way[p.at]!;
+      const p = pulls[i]!, r = full ? 6.5 : p.boss ? tag + 2.5 : tag;
       if (full && !p.boss) continue;
-      const bossDots = p.dots.filter((d) => d.boss), at = (p.boss && bossDots.length ? bossDots : p.dots).map((d) => put(d.at[0], d.at[1], d.at[2] + 1));
-      if (!at.length) at.push(put(w[0], w[1], w[2] + 1));
-      const x = mean(at.map((q) => q[0])), r = full ? 6.5 : p.boss ? 12 : 9.5;
-      let y = mean(at.map((q) => q[1]));
-      if (!at.every(seen) || (!p.boss && i !== pointed && taken.some((t) => Math.hypot(t[0] - x, t[1] - y) < 17))) continue;
-      while (p.boss && taken.some((t) => Math.hypot(t[0] - x, t[1] - y) < 22)) y -= 6;
+      const bossAt = p.dots.filter((d) => d.boss).map((d) => put(d.at[0], d.at[1], d.at[2] + 1)), at = p.boss && bossAt.length ? bossAt : spots[i]!;
+      if (!at.every(seen)) continue;
+      const cx = mean(at.map((q) => q[0])), cy = mean(at.map((q) => q[1]));
+      let x = cx, y = cy;
+      if (p.boss) while (taken.some((t) => Math.hypot(t[0] - x, t[1] - y) < tag * 2 + 4)) y -= 6;
+      else {
+        const xs = at.map((q) => q[0]), ys = at.map((q) => q[1]), out = reach + tag * 0.6, [x0, x1, y0, y1] = [Math.min(...xs) - out, Math.max(...xs) + out, Math.min(...ys) - out, Math.max(...ys) + out];
+        const room = ([tx, ty]: [number, number]): number => taken.reduce((n, t) => n + (Math.hypot(t[0] - tx, t[1] - ty) < tag * 2 + 1 ? 100 : 0), 0) + mobsAt.reduce((n, q) => n + (Math.hypot(q[0] - tx, q[1] - ty) < 11 ? 1 : 0), 0);
+        const best = ([[cx, y0], [x1, cy], [x0, cy], [cx, y1]] as [number, number][]).map((q) => [room(q), q] as const).reduce((a, b) => (b[0] < a[0] ? b : a));
+        if (best[0] >= 100 && i !== pointed) continue; // no room at this zoom
+        [x, y] = best[1];
+      }
       taken.push([x, y]);
-      ctx.globalAlpha = done(i) ? 0.5 : 1; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = full ? '#d9a441' : '#0e1113f0'; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = p.boss ? '#f2cd7a' : pullColor(i); ctx.stroke();
-      if (!full) { ctx.fillStyle = '#fff'; ctx.font = `700 ${p.boss ? 12 : 11}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x, y + 0.5); }
+      ctx.globalAlpha = done(i) ? 0.5 : 1; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = full ? '#d9a441' : pullColor(i, 66); ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = p.boss ? '#f2cd7a' : '#0b0e10'; ctx.stroke();
+      if (!full) { ctx.fillStyle = '#0b0e10'; ctx.font = `800 ${Math.round(r * 1.2)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x, y + 0.5); }
       ctx.globalAlpha = 1;
       if (p.boss) bosses.push([p.boss, x, y, i === pointed]);
       hits.push({ x, y, r: r + 2, pull: i, title: full ? p.boss : `Pull ${i + 1}${p.boss ? `: ${p.boss}` : ''}`, text: full ? '' : p.text, of: full ? undefined : p });
@@ -263,7 +287,8 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
       for (const [align, tx, ty, from] of spots) {
         const b: [number, number, number, number] = [from, ty - 9, from + w + 2, ty + 9];
         if (b[0] < 2 || b[2] > W - 2 || named.some((o) => o[0] < b[2] && o[2] > b[0] && o[1] < b[3] && o[3] > b[1])) continue;
-        const covers = taken.filter((t) => t[0] + 9 > b[0] && t[0] - 9 < b[2] && t[1] + 9 > b[1] && t[1] - 9 < b[3]).length;
+        const over = (tx: number, ty: number): boolean => tx + 9 > b[0] && tx - 9 < b[2] && ty + 9 > b[1] && ty - 9 < b[3];
+        const covers = taken.filter((t) => over(t[0], t[1])).length + 4 * bosses.filter((o) => over(o[1], o[2])).length;
         if (covers < least) { least = covers; best = { align, x: tx, y: ty, box: b }; }
       }
       if (best) { named.push(best.box); label(text, best.x, best.y, '#f2cd7a', best.align); } else if (must) label(text, x + 17, y, '#f2cd7a');
@@ -305,6 +330,13 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
   const down = new Map<number, { x: number; y: number; button: number }>();
   let moved = 0, pinch = 0, hot: Hit | null = null;
   const point = (pull: number): void => { if (pull === pointed) return; pointed = pull; dirty = true; on.point(pull); };
+  /** What's under the pointer: a mob, a tag, or anywhere in a pull's area. */
+  const hitAt = (x: number, y: number): Hit | null => {
+    const on = hits.findLast((h) => Math.hypot(h.x - x, h.y - y) <= h.r);
+    if (on) return on;
+    const i = areas.findIndex((a) => a && ctx.isPointInPath(a, x * dpr, y * dpr)), p = pulls[i];
+    return p ? { x, y, r: 0, pull: i, title: `Pull ${i + 1}${p.boss ? `: ${p.boss}` : ''}`, text: p.text, of: p } : null;
+  };
   over.addEventListener('contextmenu', (e) => e.preventDefault());
   over.addEventListener('pointerdown', (e) => { over.setPointerCapture(e.pointerId); down.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button }); moved = 0; pinch = 0; view.classList.add('dragging'); });
   over.addEventListener('pointermove', (e) => {
@@ -319,7 +351,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
       return;
     }
     const r = over.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    hot = hits.findLast((h) => Math.hypot(h.x - x, h.y - y) <= h.r) ?? null;
+    hot = hitAt(x, y);
     view.classList.toggle('hit', !!hot); tip.hidden = !hot;
     if (hot) {
       const title = document.createElement('b'), text = document.createElement('span');
@@ -333,7 +365,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     down.delete(e.pointerId); pinch = 0;
     if (!down.size) view.classList.remove('dragging');
     if (e.type !== 'pointerup' || moved >= 6 || full) return;
-    const r = over.getBoundingClientRect(), hit = hits.findLast((h) => Math.hypot(h.x - e.clientX + r.left, h.y - e.clientY + r.top) <= h.r);
+    const r = over.getBoundingClientRect(), hit = hitAt(e.clientX - r.left, e.clientY - r.top);
     if (hit && hit.pull >= 0) on.pick(hit.pull);
   };
   over.addEventListener('pointerup', up);

@@ -430,7 +430,7 @@ html.locked { overflow: hidden; }
 .dm-list .v small { display: block; color: var(--mute); font-size: 12px; }
 @media (max-width: 900px) {
   .droute { display: block; height: auto; }
-  .dm { height: 62vh; min-height: 380px; }
+  .dm { height: min(62vh, 125vw); min-height: 380px; }
   .dm-list { max-height: 420px; margin-top: 10px; }
 }
 .dm .rplay input { flex: 1; min-width: 0; accent-color: var(--gold); }
