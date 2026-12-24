@@ -1,98 +1,74 @@
 // What an item says in the game (public/data/tips/<language>/<n>.json, an item in chunk id % CHUNKS): its slot and type,
 // damage, armor, stats, effects, set and flavour text, line by line as its tooltip shows them, in every language the page
-// has. From the Blizzard API's item data. There are some 26,000 items, so each run asks for a share: first what drops
-// that Forever added (the new dungeons' gear), then everything else that drops, then the rest. When every item has been
-// asked for, a share is asked again each day, oldest first, for hotfixes.
+// has. Worked out from the game client's tables (lib/tooltip.ts), which know every item. The tables are looked at once a
+// day, and the texts rebuilt when one changed.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import type { Items, Tips } from '../shared/types.d.ts';
-import { api, token } from './lib/blizzard.ts';
-import { OUT, STATE, logger, readJson, writeJson } from './lib/util.ts';
+import { LANGS, LOCALES, parseCsv, type CsvRow } from './lib/sources.ts';
+import { NUMBER_TABLES, Numbers, TEXT_TABLES, Tooltips, Words, type NumberTable, type TextTable } from './lib/tooltip.ts';
+import { OUT, STATE, fetchRetry, logger, readJson, writeJson } from './lib/util.ts';
 
-const CHUNKS = 64, A_RUN = 3000, AGAIN = 1000, AT_ONCE = 12;
-const LANGS: Record<string, string> = { en: 'en_US', de: 'de_DE', es: 'es_ES', fr: 'fr_FR', pt: 'pt_BR', ru: 'ru_RU', ko: 'ko_KR', zh: 'zh_CN', tw: 'zh_TW' };
+const CHUNKS = 64, AT_ONCE = 3, DAY = 86400_000;
 const log = logger('tips');
+const items = readJson<Items>(path.join(OUT, 'loot/items.json'), {});
+const wago = path.join(STATE, 'src/wago'), build = fs.readdirSync(wago).filter((d) => /^[\d.]+$/.test(d)).at(-1);
+if (!build) throw new Error('no client tables: run npm run loot first');
+const sparseOf = (lang: string): string => fs.readFileSync(path.join(wago, build, `ItemSparse${lang === 'en' ? '' : '.' + LOCALES[lang as keyof typeof LOCALES]}.csv`), 'utf8');
 
-/** A text in every language, a number, or absent, as the API gives them when no locale is asked for. */
-type Text = string | Record<string, string>;
-interface Shown { display_string?: Text; display?: { display_string?: Text } }
-interface Preview {
-  binding?: { name?: Text };
-  unique_equipped?: Text;
-  inventory_type?: { type?: string; name?: Text };
-  item_subclass?: { name?: Text };
-  is_subclass_hidden?: boolean;
-  container_slots?: Shown;
-  weapon?: { damage?: Shown; attack_speed?: Shown; dps?: Shown };
-  armor?: Shown;
-  shield_block?: Shown;
-  stats?: (Shown & { is_equip_bonus?: boolean })[];
-  durability?: Shown;
-  requirements?: { level?: Shown; skill?: Shown; reputation?: Shown; ability?: Shown; playable_classes?: Shown; playable_races?: Shown };
-  spells?: { description?: Text }[];
-  set?: Shown & { effects?: Shown[] };
-  description?: Text;
-}
-
-/** The tooltip's lines in one language: [colour, left, right]. Colours: 0 white, 1 green (effects), 2 gold (flavour), 3 grey. */
-export function tipLines(p: Preview, loc: string): Tips[string] {
-  const say = (t: Text | undefined): string => ((typeof t === 'string' ? t : (t?.[loc] ?? t?.en_US)) ?? '').replace(/\|c[0-9a-f]{8}|\|r/gi, '').trim();
-  const show = (s: Shown | undefined): string => say(s?.display_string ?? s?.display?.display_string);
-  const out: Tips[string] = [];
-  const line = (colour: 0 | 1 | 2 | 3, left: string, right = ''): void => { if (left || right) out.push(right ? [colour, left, right] : [colour, left]); };
-  line(0, say(p.binding?.name));
-  line(0, say(p.unique_equipped));
-  const slot = p.inventory_type?.type === 'NON_EQUIP' ? '' : say(p.inventory_type?.name);
-  if (slot) line(0, slot, p.is_subclass_hidden ? '' : say(p.item_subclass?.name));
-  line(0, show(p.container_slots));
-  line(0, show(p.weapon?.damage), show(p.weapon?.attack_speed));
-  line(0, show(p.weapon?.dps));
-  line(0, show(p.armor));
-  line(0, show(p.shield_block));
-  for (const s of p.stats ?? []) line(s.is_equip_bonus ? 1 : 0, show(s));
-  line(0, show(p.durability));
-  const need = p.requirements;
-  for (const s of [need?.playable_classes, need?.playable_races, need?.level, need?.skill, need?.ability, need?.reputation]) line(0, show(s));
-  for (const s of p.spells ?? []) line(1, say(s.description));
-  if (p.set) { line(2, show(p.set)); for (const e of p.set.effects ?? []) line(3, show(e)); }
-  const flavour = say(p.description);
-  if (flavour) line(2, `"${flavour}"`);
+/** Tables of this build with its hotfixes, in one language. */
+async function tables<T extends string>(names: readonly T[], locale = ''): Promise<Record<T, string>> {
+  const out = {} as Record<T, string>, todo = [...names];
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    for (let t = todo.shift(); t; t = todo.shift()) {
+      const res = await fetchRetry(`https://wago.tools/db2/${t}/csv?build=${build}${locale ? `&locale=${locale}` : ''}&useHotfixes`), body = await res.text();
+      if (!res.ok || !/^\w+,/.test(body)) throw new Error(`${t} ${locale}: HTTP ${res.status}`);
+      out[t] = body;
+    }
+  }));
   return out;
 }
+const rows = <T extends string>(t: Record<T, string>): Record<T, CsvRow[]> => Object.fromEntries(Object.entries<string>(t).map(([k, v]) => [k, parseCsv(v)])) as Record<T, CsvRow[]>;
 
-const items = readJson<Items>(path.join(OUT, 'loot/items.json'), {});
-const askedFile = path.join(STATE, 'tips', 'asked.json'); // item -> the day it was asked for
-const asked = readJson<Record<string, number>>(askedFile, {});
-const today = Math.floor(Date.now() / 86400_000);
-const rank = (id: string): number => { const it = items[id]!, drops = Array.isArray(it[5]) && it[5].length > 0; return drops ? (it[6] & 4 ? 0 : 1) : 2; };
-let todo = Object.keys(items).filter((id) => !(id in asked)).sort((a, b) => rank(a) - rank(b) || +b - +a).slice(0, A_RUN);
-if (!todo.length && !Object.values(asked).includes(today)) todo = Object.keys(items).sort((a, b) => asked[a]! - asked[b]!).slice(0, AGAIN);
-if (todo.length) {
+/** A language's rows on top of the English ones: a table in another language lacks what a hotfix added, and may lack a text. */
+function over(english: CsvRow[], local: CsvRow[], key: (r: CsvRow) => string): CsvRow[] {
+  const by = new Map(local.map((r) => [key(r), r]));
+  return english.map((e) => ({ ...e, ...Object.fromEntries(Object.entries(by.get(key(e)) ?? {}).filter(([k, v]) => v && k.endsWith('_lang'))) }));
+}
+const keyOf = (t: string) => (r: CsvRow): string => (t === 'ItemSubClass' ? `${r.ClassID}:${r.SubClassID}` : t === 'GlobalStrings' ? r.BaseTag! : r.ID!);
+
+const doneFile = path.join(STATE, 'tips/done.json'), done = readJson<{ at?: number; items?: string; tables?: string }>(doneFile, {});
+// The items' own rows and this code; the other tables are only looked at once a day.
+const own = crypto.createHash('sha1').update(build);
+for (const f of ['tips.ts', 'lib/tooltip.ts']) own.update(fs.readFileSync(path.join(import.meta.dirname, f)));
+for (const l of ['en', ...LANGS]) own.update(sparseOf(l));
+const itemsKey = own.digest('hex');
+if (done.items !== itemsKey || Date.now() - (done.at ?? 0) > DAY) {
   try {
-    const tok = await token(), got = new Map<string, Preview | null>();
-    let next = 0, failed = 0;
-    await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-      while (next < todo.length && failed < 20) {
-        const id = todo[next++]!;
-        try {
-          const r = await api<{ preview_item?: Preview }>(tok, 'us', `/data/wow/item/${id}?namespace=static-forever-us`, 2, null);
-          got.set(id, r?.body.preview_item ?? null);
-        } catch { failed++; }
+    const numbers: Record<NumberTable, string> = await tables(NUMBER_TABLES), english: Record<TextTable, string> = await tables(TEXT_TABLES);
+    const tablesKey = crypto.createHash('sha1').update(JSON.stringify([numbers, english])).digest('hex');
+    if (done.items !== itemsKey || done.tables !== tablesKey) {
+      const num = new Numbers(rows(numbers)), kind = new Map(parseCsv(fs.readFileSync(path.join(wago, build, 'Item.csv'), 'utf8')).map((r) => [r.ID, r]));
+      const words = rows(english), sparse = parseCsv(sparseOf('en'));
+      let count = 0;
+      for (const lang of ['en', ...LANGS] as const) {
+        const local = lang === 'en' ? null : rows(await tables(TEXT_TABLES, LOCALES[lang]));
+        const tip = new Tooltips(num, new Words(lang, local ? (Object.fromEntries(TEXT_TABLES.map((t) => [t, over(words[t], local[t], keyOf(t))])) as typeof words) : words));
+        const flavour = new Map(lang === 'en' ? [] : parseCsv(sparseOf(lang)).map((r) => [r.ID, r.Description_lang]));
+        const chunks: Tips[] = Array.from({ length: CHUNKS }, () => ({}));
+        for (const r of sparse) {
+          const id = +r.ID!, k = kind.get(r.ID);
+          if (!items[id] || !k) continue;
+          const lines = tip.lines(r, +k.ClassID!, +k.SubclassID!, flavour.get(r.ID) || (r.Description_lang ?? ''));
+          if (lines.length) { chunks[id % CHUNKS]![id] = lines; count++; }
+        }
+        chunks.forEach((c, n) => writeJson(path.join(OUT, 'tips', lang, `${n}.json`), c));
       }
-    }));
-    for (const [lang, loc] of Object.entries(LANGS)) {
-      const byChunk = new Map<number, [string, Preview | null][]>();
-      for (const e of got) (byChunk.get(+e[0] % CHUNKS) ?? byChunk.set(+e[0] % CHUNKS, []).get(+e[0] % CHUNKS)!).push(e);
-      for (const [n, list] of byChunk) {
-        const file = path.join(OUT, 'tips', lang, `${n}.json`), chunk = readJson<Tips>(file, {});
-        for (const [id, p] of list) { const lines = p ? tipLines(p, loc) : []; if (lines.length) chunk[id] = lines; }
-        writeJson(file, chunk);
-      }
+      log(`${Math.round(count / (LANGS.length + 1))} item texts in ${LANGS.length + 1} languages, from the tables of ${build}`);
     }
-    for (const id of got.keys()) asked[id] = today;
-    writeJson(askedFile, asked);
-    const left = Object.keys(items).filter((id) => !(id in asked)).length;
-    log(`${got.size} items asked for, ${[...got.values()].filter(Boolean).length} known to Blizzard${failed ? `, ${failed} failed` : ''}; ${left} left`);
+    writeJson(doneFile, { at: Date.now(), items: itemsKey, tables: tablesKey });
   } catch (e) {
-    log(`Blizzard API unavailable (${e instanceof Error ? e.message : e}): item texts wait for the next run`);
+    log(`client tables unavailable (${e instanceof Error ? e.message : e}): the item texts stay as they are`);
   }
 }
