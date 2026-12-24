@@ -22,16 +22,23 @@ const SELLER_SHARE = 0.95;
 const FEWEST_DAILY_SALES = 5;
 
 /**
- * What a seller gets for one unit at auction, or null when a vendor pays as much. It is what units really sold for, but
- * never more than today's price, so that one silly listing can't inflate it. Poor items only count at the vendor, and
- * nobody pays more for something that vendors sell without limit.
+ * What a seller gets for one unit, or null when too few are sold to tell. It is what units really sold for, but never more
+ * than today's price, so that one silly listing can't inflate it.
+ */
+const findSalePrice = (listing: Listing | undefined): number | null => {
+  if (!listing?.price || listing.unitsSoldPerDay < FEWEST_DAILY_SALES) return null;
+  return Math.min(listing.price, listing.tradedPerDay / listing.unitsSoldPerDay) * SELLER_SHARE;
+};
+
+/**
+ * What a seller gets for one unit at auction, or null when a vendor pays as much. Poor items only count at the
+ * vendor, and nobody pays more for something that vendors sell without limit.
  */
 const findAuctionPrice = ({ items, listings }: PriceBook, itemId: number): number | null => {
   const item = items.get(itemId);
-  const listing = listings.get(itemId);
-  if (!listing?.price || listing.unitsSoldPerDay < FEWEST_DAILY_SALES) return null;
+  const price = findSalePrice(listings.get(itemId));
+  if (price === null) return null;
   if (item?.origin === 'vendor' || item?.quality === 'poor') return null;
-  const price = Math.min(listing.price, listing.tradedPerDay / listing.unitsSoldPerDay) * SELLER_SHARE;
   return price > (item?.vendorPrice ?? 0) ? price : null;
 };
 
@@ -51,5 +58,5 @@ const calculateEarnings = (book: PriceBook, itemId: number, units: number): Earn
 /** The median of an item's recent prices. */
 const findUsualPrice = (listing: Listing): number | null => findMedian(listing.priceHistory.filter((price) => price !== null));
 
-export { calculateEarnings, findAuctionPrice, findUnitPrice, findUsualPrice };
+export { calculateEarnings, findAuctionPrice, findSalePrice, findUnitPrice, findUsualPrice };
 export type { Earnings, PriceBook };
