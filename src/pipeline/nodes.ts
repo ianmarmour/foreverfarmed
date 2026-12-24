@@ -9,7 +9,7 @@
 //   up at once and respawn: CMaNGOS 1.12 (source/classic.json.gz). Its pools keep only some of a zone's spawns of a node
 //     up; that share, from the 1.12 spawns inside the zone, applies to Forever's sites. A node 1.12 doesn't have in the
 //     zone takes its share across every zone; one 1.12 doesn't have at all counts as always up.
-//   skill: the client's Lock table (wago.tools). Yields: the 1.12 node loot.
+//   skill: the client's Lock table (wago.tools). Yields: the 1.12 node loot, herbs doubled as Forever's hotfix did.
 //   zone map % <-> world yards: the client's UiMapAssignment (state/maps, saved by npm run maps).
 import path from 'node:path';
 import fs from 'node:fs';
@@ -170,6 +170,20 @@ const ESTIMATED: Record<string, NodesFile['types'][string]> = {
   '-4402': ['Marefoil', 'h', 300, [[248823, 100, herbUnits]], 300, 1],
   ...(rich ? { '-4201': ['Heavy Thorium Vein', 'o', 300, rich[3].map(([item, p, n]): [number, number, number] => [item === 10620 ? 248815 : item, p, n]), rich[4], rich[5]] as NodesFile['types'][string] } : {}),
 };
+// Blizzard's December 17, 2026 hotfix, which 1.12's loot and Wowhead's record come before: "the average number of herbs
+// harvested per node has been increased by 100%", scarce resources and ones special to a zone or quest aside; and the
+// high-level herbs "have a 1-3% chance to also contain 1 bonus Black Lotus". Doubled: the herbs a node is picked for (what
+// most gathers give), not the rare extras in it. https://worldofwarcraft.blizzard.com/en-gb/news/24315281
+const BLACK_LOTUS = 13468;
+const LOTUS_BONUS = new Set(['Gromsblood', 'Golden Sansam', 'Dreamfoil', 'Mountain Silversage', 'Plaguebloom', 'Icecap', 'Black Lotus', 'Demonsage', 'Marefoil']);
+function hotfixed(t: NodesFile['types'][string]): NodesFile['types'][string] {
+  if (t[1] !== 'h') return t;
+  const y = t[3].map(([item, p, n]): [number, number, number] => [item, p, p >= 50 && item !== BLACK_LOTUS ? round(n * 2, 3) : n]);
+  if (LOTUS_BONUS.has(t[0])) { const own = y.find(([item]) => item === BLACK_LOTUS); if (own) own[2] = round(own[2] + 0.02, 3); else y.push([BLACK_LOTUS, 2, 0.02]); }
+  return [t[0], t[1], t[2], y, t[4], t[5]];
+}
+for (const [id, t] of Object.entries(out.types)) out.types[id] = hotfixed(t);
+for (const [id, t] of Object.entries(ESTIMATED)) ESTIMATED[id] = hotfixed(t);
 const uiZone = new Map(Object.entries(maps).map(([zone, [ui]]) => [ui, zone]));
 const questieZones = new Set(Object.keys(out.zones));
 let gmPoints = 0, gmUnknown = 0;

@@ -19,7 +19,7 @@ import { place, readGroups, readObjFiles, readPlacements, readTriangles, type Pl
 const WAGO = 'https://wago.tools';
 const VERSION = 6; // bump when the path rules change, to work every zone out again
 const NEAR_MODEL = 30; // yards: a placed model this close to an ore site is read for its floors
-const ORE_VERSION = 2; // bump when the cave and model floor rules change, to work every zone's ore paths out again
+const ORE_VERSION = 3; // bump when the cave and model floor rules change, to work every zone's ore paths out again
 const FALLS = [0, 0.5, 0.9]; // share of health a drop may cost: none (14.6 yd), half (42 yd), 90% (64 yd)
 const RADIUS = 600; // yards of riding searched around each site
 const NEAREST = 16; // neighbours kept per site

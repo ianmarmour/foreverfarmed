@@ -1,7 +1,8 @@
 // The models placed in the world (WMOs: caves, mines, buildings, bridges), read from WoW Forever's own client files:
 //   obj0 ADT (one per tile, listed in the WDT next to the root ADT): MODF, where each model is placed on the tile;
 //   WMO root: MOHD (how many groups) and GFID (each group's file);
-//   WMO group: MOGP, holding MOPY (each triangle's flags), MOVI (triangle corners) and MOVT (vertices).
+//   WMO group: MOGP, holding MOPY (each triangle's flags; MPY2 in models saved lately, with wider fields), MOVI (triangle
+//   corners) and MOVT (vertices).
 // A model's vertices are in its own yards, z up; a placement turns them into world yards: its position is
 // (W - pos.z, W - pos.x, pos.y) with W = 32 tiles, and it turns about the vertical by its yaw + 180°. Checked against
 // 1.12's ore spawns: on three tiles every one stands either on the terrain or on a placed model's floor.
@@ -86,13 +87,14 @@ export function readTriangles(group: Buffer): Float32Array {
   const mogp = chunks(group).get('MOGP')?.[0];
   if (!mogp) return new Float32Array(0);
   const sub = chunks(group, mogp[0] + 0x44, mogp[0] + mogp[1]);
-  const mopy = sub.get('MOPY')?.[0], movi = sub.get('MOVI')?.[0], movt = sub.get('MOVT')?.[0];
+  const mpy2 = sub.get('MPY2')?.[0], mopy = mpy2 ?? sub.get('MOPY')?.[0], movi = sub.get('MOVI')?.[0], movt = sub.get('MOVT')?.[0];
   if (!mopy || !movi || !movt) return new Float32Array(0);
-  const n = Math.min(movi[1] / 6, mopy[1] / 2), out: number[] = [];
+  const each = mpy2 ? 4 : 2, none = mpy2 ? 0xffff : 0xff;
+  const n = Math.min(movi[1] / 6, mopy[1] / each), out: number[] = [];
   for (let t = 0; t < n; t++) {
-    const flags = group.readUInt8(mopy[0] + t * 2), material = group.readUInt8(mopy[0] + t * 2 + 1);
+    const o = mopy[0] + t * each, flags = mpy2 ? group.readUInt16LE(o) : group.readUInt8(o), material = mpy2 ? group.readUInt16LE(o + 2) : group.readUInt8(o + 1);
     if (flags & 0x04) continue; // detail: drawn, but nothing collides with it
-    if (!(flags & 0x08) && material === 0xff) continue; // neither solid nor drawn
+    if (!(flags & 0x08) && material === none) continue; // neither solid nor drawn
     for (let k = 0; k < 3; k++) {
       const v = group.readUInt16LE(movi[0] + (t * 3 + k) * 2);
       out.push(group.readFloatLE(movt[0] + v * 12), group.readFloatLE(movt[0] + v * 12 + 4), group.readFloatLE(movt[0] + v * 12 + 8));

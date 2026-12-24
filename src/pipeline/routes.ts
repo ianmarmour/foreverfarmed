@@ -54,6 +54,8 @@ const code = ['src/pipeline/lib/routes.ts', 'src/pipeline/routes.ts'].map((f) =>
 const doneFile = path.join(STATE, 'terrain', 'routes.json');
 const started = Date.now(), BUDGET = (Number(process.env.ROUTES_MINUTES) || 12) * 60_000;
 let left = 0;
+// ROUTES_ZONES=40,361 works out only those zones (for trying changes, or a share of them); the rest are left as they are.
+const only = process.env.ROUTES_ZONES ? new Set(process.env.ROUTES_ZONES.split(',')) : null;
 const done = readJson<Record<string, string>>(doneFile, {});
 
 for (const { kind, skills, pathSuffix, dir, label } of [
@@ -71,9 +73,11 @@ for (const { kind, skills, pathSuffix, dir, label } of [
     const name = maps[zone]?.[1];
     if (!name || !fs.existsSync(pathsFile) || !fs.existsSync(shapesFile)) continue;
     const doneKey = `${label}${zone}`;
-    const ids = [...new Set(z.sites.flatMap((s) => s[2]))].sort((a, b) => a - b);
-    const key = crypto.createHash('sha1').update(code).update(JSON.stringify(z)).update(JSON.stringify(ids.map((id) => nodes.types[id]))).update(fs.readFileSync(pathsFile)).update(JSON.stringify(skills)).digest('hex').slice(0, 16);
+    // What this kind's loops are worked out from (herb yields don't touch the ore loops, nor ore the herbs').
+    const ids = [...new Set(z.sites.flatMap((s) => s[2]))].filter((id) => nodes.types[id]?.[1] === kind).sort((a, b) => a - b), mine = new Set(ids);
+    const key = crypto.createHash('sha1').update(code).update(JSON.stringify([z.box, z.sites.map((s) => (s[2].some((id) => mine.has(id)) ? s : 0)), ids.map((id) => [z.up[id], nodes.types[id]])])).update(fs.readFileSync(pathsFile)).update(JSON.stringify(skills)).digest('hex').slice(0, 16);
     const file = path.join(dir, `${zone}.json`);
+    if (only && !only.has(zone)) { if (old?.zones[zone]) index.zones[zone] = old.zones[zone]!; continue; }
     if (!stale && done[doneKey] === key && old?.zones[zone] && fs.existsSync(file)) { index.zones[zone] = old.zones[zone]!; continue; }
     // A run works zones out for at most BUDGET (the hourly job has a time limit): past it, a zone keeps its loops
     // from before if it has any, and waits for the next run.
