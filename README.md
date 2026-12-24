@@ -116,17 +116,18 @@ Everything is TypeScript: a static page (no framework, no server code) and a few
 ## Where it runs
 
 **Cloudflare** serves the site: `public/` deployed as an assets-only Worker named `foreverfarmed`
-(`cloudflare.config.ts`) by the GitHub Actions workflow `.github/workflows/site.yml`. It runs on every push to
+(`cloudflare.config.ts`) by the GitHub Actions workflow `.github/workflows/site.yml`. It runs after CI passes on
 `main`, every hour (at :48) and on demand (Actions → Site → Run workflow):
 
-1. `npm ci` and `npm run typecheck`;
+1. `npm ci`;
 2. `npm run state:pull` restores the data the branches below hold;
 3. with the Blizzard secrets set, `npm run update` compiles the page, rebuilds the loot tables when an upstream
    source changed, reads every auction house, refreshes the icons, item tooltips and zone maps, the herb and ore nodes, the paths between herbs, the minimap tiles and the herb loops, then `npm run state:push`
    saves it. Without them the page is built from the saved data alone;
 4. with the Cloudflare secrets set, `npx cf deploy ./public` deploys the site.
 
-Pull requests only type-check and package the site (`cf deploy --dry-run`).
+`.github/workflows/ci.yml` checks every pull request and every push to `main`: lint, unit tests, the build, and a trial
+packaging of the site (`cf deploy --dry-run`). It needs no secrets.
 
 Set these in the repository (Settings → Secrets and variables → Actions):
 
@@ -161,7 +162,7 @@ npm run update
 npm run serve
 ```
 
-Then open <http://localhost:8080>. `npm run typecheck` checks both the scripts and the page.
+Then open <http://localhost:8080>. `npm run lint`, `npm test` and `npm run build` check a change.
 
 ## Where the loot data comes from
 

@@ -1,7 +1,6 @@
 # Builds the site, refreshes its data and deploys it to Cloudflare.
-#   push to main / manual run / every hour: type-check, refresh the data (auction houses, loot tables, icons, maps),
-#     save it to the state and cache branches, and deploy public/ to the Cloudflare Worker.
-#   pull request: type-check and package the site without deploying (no secrets needed).
+# Runs after CI passes on main, every hour, and on demand: refreshes the data (auction houses, loot tables, icons,
+# maps), saves it to the state and cache branches, and deploys public/ to the Cloudflare Worker.
 # Repository secrets: BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET (Battle.net API client), CLOUDFLARE_API_TOKEN
 # (made from the "Edit Cloudflare Workers" token template, with the domain's zone when SITE_DOMAIN is set),
 # CLOUDFLARE_ACCOUNT_ID.
@@ -10,15 +9,16 @@
 name: Site
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
-  pull_request:
   workflow_dispatch:
   schedule:
     - cron: '48 * * * *' # hourly (Blizzard updates auction data about once an hour)
 
 concurrency:
-  group: site-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  group: site
   cancel-in-progress: false
 
 permissions:
@@ -26,18 +26,18 @@ permissions:
 
 jobs:
   site:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       CF_SEND_TELEMETRY: 'false'
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
 
       - name: Which secrets are set
         id: have
@@ -45,39 +45,30 @@ jobs:
           echo "blizzard=${{ secrets.BLIZZARD_CLIENT_ID != '' && secrets.BLIZZARD_CLIENT_SECRET != '' }}" >> "$GITHUB_OUTPUT"
           echo "cloudflare=${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}" >> "$GITHUB_OUTPUT"
 
-      # Pull requests: build the page and package the site from the saved data, without deploying.
-      - name: Check the site packages (pull request)
-        if: github.event_name == 'pull_request'
-        run: |
-          npm run web
-          npx cf deploy ./public --dry-run
-
       # The state branches are cloned and pushed by src/pipeline/state.ts, which runs plain git against origin.
       - name: Let git reach this repository
-        if: github.event_name != 'pull_request'
         run: git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf "https://github.com/"
 
       - name: Restore saved data
-        if: github.event_name != 'pull_request'
         run: npm run state:pull
 
       - name: Refresh data
-        if: github.event_name != 'pull_request' && steps.have.outputs.blizzard == 'true'
+        if: steps.have.outputs.blizzard == 'true'
         run: npm run update
         env:
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
 
       - name: Build the page from saved data (no Blizzard secrets yet)
-        if: github.event_name != 'pull_request' && steps.have.outputs.blizzard != 'true'
+        if: steps.have.outputs.blizzard != 'true'
         run: npm run web
 
       - name: Save data
-        if: github.event_name != 'pull_request' && steps.have.outputs.blizzard == 'true'
+        if: steps.have.outputs.blizzard == 'true'
         run: npm run state:push
 
       - name: Deploy to Cloudflare
-        if: github.event_name != 'pull_request' && steps.have.outputs.cloudflare == 'true'
+        if: steps.have.outputs.cloudflare == 'true'
         run: npx cf deploy ./public || { sleep 20; npx cf deploy ./public; } # once more if the connection drops
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
