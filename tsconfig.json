@@ -1,8 +1,8 @@
 {
   // Type checks everything: the page, the pipeline, the tests, and the configuration files.
   "compilerOptions": {
-    "target": "es2023",
-    "lib": ["es2023", "dom", "dom.iterable"],
+    "target": "es2024",
+    "lib": ["es2024", "dom", "dom.iterable"],
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "types": ["node"],
