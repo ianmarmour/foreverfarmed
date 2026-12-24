@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import path from 'node:path';
 import { auctionsStep } from './auctions/auctions.ts';
+import { dungeonRoutesStep } from './dungeon-routes/dungeon-routes.ts';
 import { dungeonsStep } from './dungeons/dungeons.ts';
 import { OUT, STATE } from './lib/util.ts';
 import { lootStep } from './loot/loot.ts';
@@ -32,7 +33,7 @@ const STEPS: readonly PipelineStep[] = [
   mapsStep,
   nodesStep,
   dungeonsStep,
-  createScriptStep('dungeon-routes', 'dungeon-routes.ts'),
+  dungeonRoutesStep,
   createScriptStep('paths', 'paths.ts'),
   minimapStep,
   createScriptStep('routes', 'routes.ts'),

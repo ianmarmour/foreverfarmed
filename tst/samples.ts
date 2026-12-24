@@ -1,8 +1,8 @@
 // Plain examples of the data, for unit tests to change one thing at a time.
-import type { Dungeon } from '../src/schema/dungeon.ts';
+import type { Dungeon, LootableObject } from '../src/schema/dungeon.ts';
 import type { Item } from '../src/schema/item.ts';
 import type { Listing } from '../src/schema/market.ts';
-import type { Drop, Mob } from '../src/schema/mob.ts';
+import type { Drop, LootPool, Mob } from '../src/schema/mob.ts';
 
 const createItem = (changes: Partial<Item> = {}): Item => ({
   name: 'Runecloth',
@@ -74,6 +74,10 @@ const createMob = (changes: Partial<Mob> = {}): Mob => ({
   ...changes,
 });
 
+const createLootPool = (changes: Partial<LootPool> = {}): LootPool => ({ drops: [], skins: [], spawnPoints: new Map(), ...changes });
+
+const createLootableObject = (changes: Partial<LootableObject> = {}): LootableObject => ({ objectId: 1, name: 'Battered Chest', kind: 'chest', skill: 0, count: 1, loot: [], ...changes });
+
 const createDungeon = (changes: Partial<Dungeon> = {}): Dungeon => ({
   levels: { low: 23, high: 26 },
   mobs: [],
@@ -87,4 +91,4 @@ const createDungeon = (changes: Partial<Dungeon> = {}): Dungeon => ({
   ...changes,
 });
 
-export { createDrop, createDungeon, createItem, createListing, createMob };
+export { createDrop, createDungeon, createItem, createListing, createLootPool, createLootableObject, createMob };

@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { type Field, createBytes, createChunk, createMapIndex } from '../testing/client-files.ts';
+import { createTerrain } from '../testing/client-models.ts';
 import { readChunks } from './chunks.ts';
 import { findCorner, findMiddle, readTerrain } from './terrain.ts';
 import { TILE_YARDS, findTileArea, isOverlapping, readTiles } from './tiles.ts';
 
 /** One block of ground at 100 yards, with some fields of its header and its first heights. */
-const createBlock = (header: readonly Field[], heights: readonly number[] = []): Buffer => {
-  const place: readonly Field[] = [[0x68, 'float', 512], [0x6c, 'float', -256], [0x70, 'float', 100]];
-  const offsets = createBytes(145 * 4, heights.map((height, index): Field => [index * 4, 'float', height]));
-  return createChunk('MCNK', Buffer.concat([createBytes(128, [...place, ...header]), createChunk('MCVT', offsets)]));
-};
+const createBlock = (header: readonly Field[], heights: readonly number[] = []): Buffer => createTerrain([512, -256, 100], header, heights);
 const listHoles = (header: readonly Field[]): readonly number[] => [...(readTerrain(createBlock(header))[0]?.isHole ?? [])].flatMap((isHole, square) => (isHole ? [square] : []));
 
 describe('readChunks', () => {

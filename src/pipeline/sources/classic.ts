@@ -60,6 +60,12 @@ interface ClassicSpawn {
   readonly poolId: number;
 }
 
+/** An object inside a dungeon or a raid that nothing can be looted from, such as an altar, and where it stands in world yards. */
+interface ClassicFixture {
+  readonly name: string;
+  readonly places: readonly Pick<ClassicSpawn, 'mapId' | 'x' | 'y' | 'z'>[];
+}
+
 /** One spawn of a creature inside a dungeon, a raid, or a battleground, in world yards. */
 interface InstanceSpawn {
   readonly mapId: number;
@@ -152,6 +158,10 @@ const itemSchema = z
   .tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number(), z.string()])
   .transform(([vendorPrice, bonding, classId, subclassId, quality, stackSize, name]): ClassicItem => ({ name, vendorPrice, bindsOnPickup: bonding === 1, classId, subclassId, quality, stackSize }));
 
+const fixtureSchema = z.tuple([z.string(), z.array(z.tuple([z.number(), z.number(), z.number(), z.number()]))]).transform(
+  ([name, places]): ClassicFixture => ({ name, places: places.map(([mapId, x, y, height]) => ({ mapId, x, y, z: height })) }),
+);
+
 const poolSchema = range.transform(([limit, parentId]): ClassicPool => ({ limit, parentId }));
 
 const FILE = path.resolve(import.meta.dirname, '../../../source/classic.json.gz');
@@ -162,6 +172,7 @@ const classicSchema = z.object({
   objects: createTable(objectSchema),
   nodes: createTable(z.array(spawnSchema)),
   inside: createTable(z.array(instanceSpawnSchema)),
+  fixtures: createTable(fixtureSchema),
   pools: createTable(poolSchema),
   fishing: createTable(lootSchema),
   crafted: z.array(z.number()),
@@ -177,6 +188,8 @@ interface ClassicWorld {
   readonly objectSpawns: ReadonlyMap<number, readonly ClassicSpawn[]>;
   /** The spawns of each creature inside an instance. */
   readonly instanceSpawns: ReadonlyMap<number, readonly InstanceSpawn[]>;
+  /** The objects inside dungeons and raids that aren't in `objects`. */
+  readonly fixtures: ReadonlyMap<number, ClassicFixture>;
   readonly pools: ReadonlyMap<number, ClassicPool>;
   /** What open water gives, by zone ID. */
   readonly fishing: ReadonlyMap<number, ClassicLoot>;
@@ -187,9 +200,9 @@ interface ClassicWorld {
 }
 
 const readClassicWorld = (): ClassicWorld => {
-  const { items, creatures, objects, nodes, inside, pools, fishing, crafted, vendor } = readData(FILE, classicSchema);
-  return { items, creatures, objects, objectSpawns: nodes, instanceSpawns: inside, pools, fishing, craftedItemIds: new Set(crafted), vendorItemIds: new Set(vendor) };
+  const { items, creatures, objects, nodes, inside, fixtures, pools, fishing, crafted, vendor } = readData(FILE, classicSchema);
+  return { items, creatures, objects, objectSpawns: nodes, instanceSpawns: inside, fixtures, pools, fishing, craftedItemIds: new Set(crafted), vendorItemIds: new Set(vendor) };
 };
 
 export { readClassicWorld };
-export type { ClassicCreature, ClassicDrop, ClassicItem, ClassicLoot, ClassicObject, ClassicPool, ClassicSpawn, ClassicWorld, InstanceSpawn };
+export type { ClassicCreature, ClassicDrop, ClassicFixture, ClassicItem, ClassicLoot, ClassicObject, ClassicPool, ClassicSpawn, ClassicWorld, InstanceSpawn };

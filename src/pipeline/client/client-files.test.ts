@@ -1,23 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LOCALES } from '../sources/languages.ts';
+import { saveClientTables } from '../testing/client-tables.ts';
 import { useTestPipeline } from '../testing/server.ts';
 import { isUnchanged, openClientFiles, trackClientFiles } from './client-files.ts';
 
 vi.mock('node:timers/promises', () => ({ setTimeout: () => Promise.resolve() }));
 
 const context = useTestPipeline();
-const TABLES = ['Item', 'AreaTable', 'Map', 'UiMap', 'Lock', 'FactionTemplate', 'ItemAppearance', 'ItemModifiedAppearance', 'ItemSparse', ...[...LOCALES.values()].map((locale) => `ItemSparse.${locale}`)];
 const FILE = 'https://wago.tools/api/casc/42';
 const FIGHTS = 'https://wago.tools/db2/DungeonEncounter/csv?build=1.60.1.9';
 
 /** Saves the tables that the loot step downloads. */
 const saveTables = (build: string): void => {
-  const folder = path.join(context.stateFolder, 'src/wago', build);
-  fs.mkdirSync(folder, { recursive: true });
-  for (const table of TABLES) fs.writeFileSync(path.join(folder, `${table}.csv`), 'ID,WdtFileDataID\n36,4200');
-  fs.writeFileSync(path.join(folder, 'complete.json'), JSON.stringify({ hotfixes: true, at: 1 }));
+  saveClientTables(context, { Map: 'ID,WdtFileDataID\n36,4200' }, build);
 };
 
 beforeEach(() => {
