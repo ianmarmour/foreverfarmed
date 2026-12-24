@@ -383,7 +383,7 @@ function earn(id: number, n: number): { total: number; ah: number } {
   const sell = S.items[id]?.[4] ?? 0;
   // Vendors sell it without limit: nobody pays more on the AH. Otherwise count what units really sold for
   // (gold traded / units sold), never above today's market price: one silly listing can't inflate it.
-  if (!r?.price || r.sold < 5 || S.items[id]?.[5] === 'v') return { total: n * sell, ah: 0 };
+  if (!r?.price || r.sold < 5 || S.items[id]?.[5] === 'v' || S.items[id]?.[1] === 'P') return { total: n * sell, ah: 0 };
   // Whichever pays more: a vendor beats the AH when the price after its cut is lower.
   const unit = Math.min(r.price, r.gold / r.sold) * AH_CUT;
   if (unit <= sell) return { total: n * sell, ah: 0 };
@@ -1279,7 +1279,7 @@ const routesIndex = (): Promise<RoutesIndex> => { let p = H.index.get(H.kind); i
 function unitValue(id: number): number {
   const sell = S.items[id]?.[4] ?? 0;
   const r = S.byId.get(id);
-  if (!r?.price || r.sold < 5 || S.items[id]?.[5] === 'v') return sell;
+  if (!r?.price || r.sold < 5 || S.items[id]?.[5] === 'v' || S.items[id]?.[1] === 'P') return sell;
   return Math.max(sell, Math.min(r.price, r.gold / r.sold) * AH_CUT);
 }
 /** The settings, as the precomputed loops number them: travel, fall, and the highest skill step at or under the skill; one

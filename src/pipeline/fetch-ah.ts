@@ -133,9 +133,10 @@ function mobValues(rowById: Map<number, PriceRow>, spikes: Record<string, [numbe
     const it = items[id];
     const sell = it?.[4] ?? 0;
     const price = usual ? r?.usual : r?.price;
-    // Vendors sell it without limit: nobody pays more on the AH. Otherwise count what units really sold for
+    // Vendors sell it without limit: nobody pays more on the AH. Grey junk is only good for the vendor: the odd listing at
+    // a hundred times its price comes and goes without a buyer. Otherwise count what units really sold for
     // (gold traded / units sold), never above today's market price: one silly listing can't inflate it.
-    if (!r?.price || !price || r.sold < 5 || it?.[5] === 'v') return [units * sell, 0];
+    if (!r?.price || !price || r.sold < 5 || it?.[5] === 'v' || it?.[1] === 'P') return [units * sell, 0];
     // Whichever pays more: a vendor beats the AH when the price after its cut is lower.
     const unit = Math.min(price, r.gold / r.sold) * AH_CUT;
     if (unit <= sell) return [units * sell, 0];
