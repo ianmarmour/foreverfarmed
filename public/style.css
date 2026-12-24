@@ -329,8 +329,8 @@ html.locked { overflow: hidden; }
 .lr .li b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lr small { display: block; color: var(--mute); font-size: 10.5px; }
 .lr.total { background: var(--panel); font-weight: 600; }
-button.lr.more { width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); cursor: pointer; }
-button.lr.more:hover { background: var(--panel2); }
+button.lr.unfold { width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); cursor: pointer; }
+button.lr.unfold:hover { background: var(--panel2); }
 .lr.dim { opacity: .62; }
 .lr.at-risk, .lr.at-risk:hover { background: #f2b33d1f; box-shadow: inset 3px 0 #f2b33d; }
 .lr.sub { background: var(--panel); color: var(--mute); font-size: 12px; }

@@ -1780,7 +1780,7 @@ function renderDungeonTable(): void {
 const POOL_ROWS = 60, BOSS_ROWS = 8;
 /** The row under a list that's been cut short: shows the others, or folds them away again. */
 const moreRow = (key: string, count: number, what: string, gold = ''): string => (count > 0
-  ? `<button class="lr total more" data-more="${key}"><span class="li">${D.more.has(key) ? 'Show fewer' : `Show ${fmtInt(count)} more ${what}`}</span>${gold && !D.more.has(key) ? `<span></span><span></span><span class="gold">${gold}</span>` : ''}</button>` : '');
+  ? `<button class="lr total unfold" data-more="${key}"><span class="li">${D.more.has(key) ? 'Show fewer' : `Show ${fmtInt(count)} more ${what}`}</span>${gold && !D.more.has(key) ? `<span></span><span></span><span class="gold">${gold}</span>` : ''}</button>` : '');
 /** Every drop of a dungeon's bosses (or its trash) combined, laid out like a mob's loot table: how many drop a run, how many sell a day,
  *  and your share of its gold an hour (a greed roll in five: a fifth of it). */
 function dungeonPool(r: DungeonRow, which: 'boss' | 'trash'): string {
