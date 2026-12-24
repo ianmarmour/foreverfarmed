@@ -80,14 +80,14 @@ plus:
   The panel shows it on the game's own map of the inside, from above or in 3D, like Mythic Dungeon Tools: numbered
   pulls, each with its mobs, gold and time, skipped packs in gray, and the run played back. Where a run passes over or
   under itself its map is cut into parts, each with a picture of its own rooms only. Chests and nodes count when
-  within 25 yards of the way. Forever's new dungeons have no recorded positions, so they get no map: their boss run is what
-  players record killing there. Hall of
+  within 25 yards of the way. Forever's new dungeons have no recorded positions, so what
+  their boss run kills is what players record killing there, and their maps are made another way. Hall of
   Thanes, Ruins of Lordaeron, City of Dalaran and Excavation Site: Wetlands have one from Wowhead's map pins of what was
   looted there, each mob at as many spots as a run has of it, once the frame of Wowhead's picture was fitted to the client's
   floors, or to the places a written guide puts each mob in (`lib/pinned.ts`); locked doors and ways nobody takes are shut
-  (`SHUT` in dungeon-routes.ts). The Shaper's Terrace has one all the same: its bosses stand where two written guides
-  describe them, on the landmarks of the client's own map (`GUIDED` in dungeons.ts); its trash has no known spots, so it
-  isn't drawn, only counted. A run's gold is shown by where it comes from:
+  (`SHUT` in dungeon-routes.ts). In The Shaper's Terrace, Alcaz Prison, The Drowned City, Krol'dok Stronghold and Blackmaw
+  Hold the bosses stand where two written guides describe them, on the landmarks of the client's own map (`GUIDED` in
+  dungeons.ts); their trash has no known spots, so it isn't drawn, only counted. A run's gold is shown by where it comes from:
   trash and boss items, coin (each mob's, split evenly), chests and crates, ground loot and gathering. The table's
   Bosses, Trash, Coin and Chests & Ground columns add up to its Gold / Run. The Grinding
   tab's overwhelm check is for the open world only: dungeon and raid mobs are fought in a group.

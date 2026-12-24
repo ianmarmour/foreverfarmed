@@ -5,7 +5,7 @@
 // the 1.12 tables (every lootable object's spawns, with its map, and its loot table): Forever's new dungeons have none.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { DungeonsFile, DungeonSpawns, MobRow, RealsFile, WowheadFile } from '../shared/types.d.ts';
+import type { DungeonsFile, DungeonSpawns, ItemRow, MobRow, RealsFile, WowheadFile } from '../shared/types.d.ts';
 import { attDungeon, type AttDungeon } from './lib/att.ts';
 import { loadClassic } from './lib/classic.ts';
 import { PINNED, spotsOf } from './lib/pinned.ts';
@@ -46,6 +46,9 @@ const sources = new Sources(path.join(STATE, 'src')), DT = (await sources.dropTa
 const calm = (id: number): boolean => !!questie.get(id)?.friendlyTo;
 const WH = readJson<WowheadFile>(path.join(ROOT, 'source', 'wowhead.json'), {});
 const lootedOf = (id: number): number => WH[`npc:${id}`]?.drops?.of ?? 0;
+/** Whether a mob drops gear like a boss: some piece on a quarter of its corpses (Bossman Toof, whom AllTheThings doesn't list). */
+const items = readJson<Record<string, ItemRow>>(path.join(OUT, 'loot', 'items.json'), {});
+const dropsGear = (id: number): boolean => { const d = WH[`npc:${id}`]?.drops; return !!d && d.of >= 200 && Object.entries(d.items).some(([i, [n]]) => n / d.of >= 0.25 && /^(armor|weapon)$/.test(items[i]?.[2] ?? '')); };
 /** Wowhead has been read for most of these. */
 const covered = (ids: number[]): boolean => ids.filter((id) => lootedOf(id) >= 100).length >= Math.max(3, ids.length * 0.7);
 const killsOf = (id: number): number => Object.values(DT[id]?.buckets ?? {}).reduce((s, b) => s + (b.kills ?? 0), 0);
@@ -69,12 +72,12 @@ function estimate(m: MobRow, level: number, hp: number, boss: boolean, rank = 1)
 }
 function newDungeon(place: string, list: MobRow[], missedTrash: number, missedWowhead: number): DungeonsFile[string] | null {
   const { level, bosses } = attOf(place);
-  const here = bosses.filter((id) => list.some((m) => m[0] === id));
+  // A rare is a boss some runs have, looted by all five like one; the others are there every run, if not always killed.
+  const rare = new Set(list.filter((m) => m[4] === 2 || m[4] === 4).map((m) => m[0])), here = list.map((m) => m[0]).filter((id) => bosses.includes(id) || (!rare.has(id) && dropsGear(id)));
   const byWowhead = missedWowhead > 0 && covered(here);
   const count = byWowhead ? lootedOf : killsOf, missed = byWowhead ? missedWowhead : missedTrash, once = middle(here.map(count).filter((k) => k > 0));
   if (!level || here.length < 3 || !once) return null;
-  // A rare is a boss some runs have, looted by all five like one; the others are there every run, if not always killed.
-  const rare = new Set(list.filter((m) => m[4] === 2 || m[4] === 4).map((m) => m[0])), boss = new Set([...here, ...rare]);
+  const boss = new Set([...here, ...rare]);
   const rows = list.map((m): [number, number] => {
     const n = count(m[0]) / once;
     return [m[0], round(boss.has(m[0]) ? (n >= SURE || (n > 0 && !rare.has(m[0])) ? 1 : n) : n * missed, 2)];
@@ -292,15 +295,31 @@ const crates = [...traderText.matchAll(/\btur\((\d+), i\((\d+)/g)].flatMap((m): 
   return held ? [{ crate: +m[2]!, cost: +m[1]!, opened: held.of, items: Object.entries(held.items).map(([i, [n, stack = 1]]): [number, number] => [+i, round((n / held.of) * stack, 4)]) }] : [];
 });
 for (const [place, list] of fresh) out[place] = newDungeon(place, list, missedTrash, missedWowhead) ?? entry(place, -1, list, (m) => Math.max(1, m[7]));
-/** Forever's new dungeons have no recorded spawns. A dungeon's bosses, where two written guides (Warcraft Tavern's and
- *  forg.gg's, read in December 2026) agree they are, put on the landmarks of the client's own map: its pond, waterfalls,
- *  gates, crystals and tar. Its trash stays without a place. */
+/** Forever's new dungeons have no recorded spawns. A dungeon's bosses, where two written guides (Warcraft Tavern's, and
+ *  forg.gg's, Method's or wow.gg's, read in December 2026) agree they are, put on the landmarks of the client's own map: its
+ *  ponds, gates, bridges, pens and round rooms. Its trash stays without a place. */
 const GUIDED: Record<string, { map: number; bosses: [number, number, number, number][] }> = {
   "The Shaper's Terrace": { map: 3001, bosses: [
     [261974, -5888, -871.8, 111], [253201, -5639.1, -887.5, 20], [262297, -5457.1, -796.4, 20], // Cinder, Titanosaur, Snowtalon
     [261811, -5607.8, -1494.8, 40], [272561, -5538.1, -1341.2, 32], [262127, -5815.5, -1763.6, 18], // Tor'Rel, Vitrix, Direhorn Matriarch
     [261812, -5926.4, -1496.2, 3], [261813, -5886.6, -1190.4, 2], [262081, -5919.3, -1251.6, 9], // Thunderhoof, Venomridge, Bolt
     [261809, -5845.3, -1597.2, 37], [261993, -6097.1, -1900.1, 53], // Nanaya, King Op
+  ] },
+  'Alcaz Prison': { map: 2994, bosses: [
+    [255997, -8797, 2966, 18], [255391, -8886, 2888, 13.2], [257016, -8812, 2966, 5.8], // Ca'zass, Wrex, Katerina
+    [255702, -8892, 2966, 5.8], [256236, -8763, 2854, 13.2], // Blazeroar, the Questioner
+  ] },
+  'The Drowned City': { map: 2970, bosses: [
+    [258905, -13325, 2470, 0.6], [263886, -13490, 2605, -58.3], [264172, -13610, 2790, -34], [258924, -13515, 2800, -10.8], // Zul'Alai, Primeval Elemental, Umbra, Var'Taka
+    [260042, -13095, 2715, -32.6], [260202, -13325, 3075, -7.8], [260243, -13320, 3350, -0.6], // Dreadrise, Deathless Marrow, Min'loth
+  ] },
+  "Krol'dok Stronghold": { map: 3039, bosses: [
+    [258966, -7545, -3830, 125.7], [258972, -7520, -4060, 150.7], [259281, -7455, -4290, 157], // Grox, Zarmok, Ashka
+    [258964, -7315, -4025, 264.2], [264773, -7130, -4480, 242], [258968, -6850, -4580, 241.3], // Nar'gurk, Toof, Mugg
+  ] },
+  'Blackmaw Hold': { map: 2974, bosses: [
+    [247206, 3370, 3565, 359], [247195, 3725, 3375, 284], [247198, 3330, 3370, 253.5], [269104, 3300, 3305, 262], // Impaan, Withermaw, Bonesnout, Moontouched Wanderer
+    [247231, 3250, 2912, 204], [247209, 3660, 2895, 172], [247207, 3470, 2950, 136], [247234, 3500, 3010, -62.6], // Unbound Spirit, Bloodmane, Behemoth, Varrox
   ] },
 };
 // Others from Wowhead's map pins of what was looted there: as many spots of each mob as a run has of it.

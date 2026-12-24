@@ -43,6 +43,7 @@ const DOORS: Record<string, Point> = {
   'Stratholme Live': [3392.84, -3364.44, 142.97], 'Stratholme Undead': [3590.87, -3643.22, 138.49], Maraudon: [755.08, -617.7, -32.92],
   "The Shaper's Terrace": [-5908.3, -998.3, 8.6], 'Hall of Thanes': [-103.8, 5.3, 510.9], 'Ruins of Lordaeron': [1799, 133, 70.5], // by the pond everyone jumps into; the foot of the stairs from Ironforge; the castle's ramparts
   'City of Dalaran': [380.5, 527.5, 42.5], 'Excavation Site: Wetlands': [-3704, -2417, 165.2], // the sewer pipe; the top of the slope into the marsh
+  'Alcaz Prison': [-8797, 2806, 39.9], 'The Drowned City': [-13270, 2060, -68.6], "Krol'dok Stronghold": [-7655, -3712, 157.8], 'Blackmaw Hold': [3300, 3872, 284],
   'Dire Maul East': [47.45, -153.67, -2.71], 'Dire Maul West': [-65.66, 159.56, -3.46], 'Dire Maul North': [254.92, -19.46, -2.56],
 };
 /** Doors that stay closed, by the way a written guide goes round them (Warcraft Tavern's): Faldrim's hall is entered from the
@@ -51,6 +52,9 @@ const DOORS: Record<string, Point> = {
 const SHUT: Record<string, Shut[]> = {
   'City of Dalaran': [[366, 345, 75]], 'Excavation Site: Wetlands': [[-3930, -1855, 154, 110], [-3962, -2010, 155, 50]], 'Hall of Thanes': [[9, 0, 500], [99, 0, 500], [-12, -30, 487]],
 };
+/** Steps and jumps everyone makes that are longer than a route tries by itself, from and to: on and off Blackmaw Hold's suspended
+ *  bridge, and down the hole into its last boss's pool. */
+const JUMPS: Record<string, [Point, Point][]> = { 'Blackmaw Hold': [[[3462, 3433, 297.7], [3462, 3420, 299]], [[3462, 3350, 300.1], [3462, 3340, 306.4]], [[3428, 2942, 135.7], [3462, 2962, -62.8]]] };
 /** Where a script brings a boss (or moves him before he's fought), from CMaNGOS' scripts and summon tables; for one that
  *  comes with another mob, that mob. */
 const SCRIPTED: Record<number, Point | number> = {
@@ -89,10 +93,16 @@ const GATES: { dungeon: string; before: number; mobs: number[]; need?: number; n
 /** Bosses only there, or only fought, once another is dead: Zul'Farrak's pyramid (the Executioner's key opens the cages, the
  *  waves end with Sezz'ziz and Nekrum, then Bly turns on the group), Gizrul (Halycon's death calls him), Magmus (his way is
  *  through the Seven), Vitrix (Tor'Rel patrols the path by his gate). */
-const AFTER: Record<number, number> = { 7275: 7274, 7796: 7274, 7604: 7275, 10268: 10220, 9938: 9039, 272561: 261811 };
+const AFTER: Record<number, number> = { 7275: 7274, 7796: 7274, 7604: 7275, 10268: 10220, 9938: 9039, 272561: 261811, 257016: 255391, 256236: 255391, 260202: 260042 };
 /** The client's order of a dungeon's fights, put right: Balnazzar's, last of the living side, starts with Dathrohan, and the
- *  Unforgiven by the gate is numbered after him; Eranikus only wakes when Jammal'an is dead. */
-const ORDER: Record<number, number> = { 10812: 6600, 10516: 1500, 5709: 8000 };
+ *  Unforgiven by the gate is numbered after him; Eranikus only wakes when Jammal'an is dead; the new
+ *  dungeons' as the written guides go, where the client's is another or gives a boss another name. */
+const ORDER: Record<number, number> = {
+  10812: 6600, 10516: 1500, 5709: 8000,
+  255997: 0, 255391: 100, // Alcaz Prison
+  263886: 500, 260202: 3000, 259281: 4000, 264773: 4700, 258968: 5000, // the Drowned City, Krol'dok Stronghold
+  247206: 1, 247195: 2, 247198: 3, 247231: 4, 247209: 5, 247207: 6, 247234: 7, // Blackmaw Hold
+};
 const SURE = 0.75; // a boss at least this many runs have is there every run
 const GOAL = 0.5; // killed at least this often next to the most killed ones: what groups go for
 const NEAR = 25; // yards: chests and nodes this close to the way are taken along
@@ -147,9 +157,9 @@ function runOf(name: string): { run: Run; ordered: (id: number) => boolean; rate
   const ids = [...new Set([...spawns, ...scripted].map((s) => s.id))], stops = questStops(name);
   const option = (id: number): boolean => bosses.has(id) && !goal(id) && (n.get(id) ?? 0) >= SURE;
   return {
-    run: { door: DOORS[name]!, ...(SHUT[name] ? { shut: SHUT[name] } : {}), spawns, scripted, quests: stops.map((s, i) => ({ key: String(i), at: s.at })), gates, level: d.lv[1] || 60, mob: fact, boss: (id) => bosses.has(id), goal, option, order: () => -1, after: (id) => AFTER[id] ?? 0, want },
+    run: { door: DOORS[name]!, ...(SHUT[name] ? { shut: SHUT[name] } : {}), ...(JUMPS[name] ? { jumps: JUMPS[name] } : {}), spawns, scripted, quests: stops.map((s, i) => ({ key: String(i), at: s.at })), gates, level: d.lv[1] || 60, mob: fact, boss: (id) => bosses.has(id), goal, option, order: () => -1, after: (id) => AFTER[id] ?? 0, want },
     // One a quest summons has no place in the order.
-    ordered: (id) => here.has(id) || listed.has(id) || !!ORDER[id], rate, also, stops, facts: [map, DOORS[name], ...(SHUT[name] ? [SHUT[name]] : []), spawns, scripted, also, stops, gates, d.lv, ids.map((id) => [id, fact(id), bosses.has(id), goal(id), AFTER[id] ?? 0, round(want(id), 1)]), S!.runs[name]!.things, d.boxes.map((b) => b[5])],
+    ordered: (id) => here.has(id) || listed.has(id) || id in ORDER, rate, also, stops, facts: [map, DOORS[name], ...(SHUT[name] ? [SHUT[name]] : []), ...(JUMPS[name] ? [JUMPS[name]] : []), spawns, scripted, also, stops, gates, d.lv, ids.map((id) => [id, fact(id), bosses.has(id), goal(id), AFTER[id] ?? 0, round(want(id), 1), ...(id in ORDER ? [ORDER[id]] : [])]), S!.runs[name]!.things, d.boxes.map((b) => b[5])],
   };
 }
 
