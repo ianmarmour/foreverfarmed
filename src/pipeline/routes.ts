@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { HouseFile, Items, Maps, NodesFile, PathsFile, RouteLines, RoutesIndex, RouteSummary, ShapesFile } from '../shared/types.d.ts';
-import { REF_DPS } from './lib/paths.ts';
+import { GATHERER } from './paths/mob-cost.ts';
 import { bestRoute, ROUTE_VERSION, SIGHT, type RouteInput } from './lib/routes.ts';
 import { OUT, STATE, logger, readJson, writeJson } from './lib/util.ts';
 
@@ -22,7 +22,7 @@ const HOPS = [0, 10];
 // Mining's steps: where each ore opens up (Tin 65, Iron 125, Mithril 175, Truesilver 230, Small Thorium 245, Rich 275).
 const ORE_SKILLS = [65, 125, 175, 230, 245, 275, 300];
 const GATHER = 2; // seconds: Forever's Herb Gathering and Mining (one swing) casts
-const DPS = REF_DPS; // damage a second the loops are worked out at, as the paths' fights on the way (the page rescales the fights to its own setting)
+const DPS = GATHERER.damagePerSecond; // damage a second the loops are worked out at, as the paths' fights on the way (the page rescales the fights to its own setting)
 const WEEK = 7 * 86400;
 const AH_CUT = 0.95;
 const log = logger('routes');
