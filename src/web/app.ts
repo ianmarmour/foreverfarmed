@@ -189,6 +189,9 @@ function runSecs(yd: number): number {
 // (elites too). Killed ones are back after about 5 minutes, so circling back to a spawn point sooner meets only some.
 const DEFAULT_HEALTH = 5000; // a geared level 60, after armor
 const JOIN_RESPAWN = 300;
+// The mob you came for may hit harder than that on its own: people solo elites by kiting and healing (Stone Guardian does 1.7
+// times a character's health, the devilsaurs up to 1.5). Above this many times it's a group's fight.
+const SOLO_LIMIT = 3;
 /** Damage taken from a pull of [health, damage a second] mobs at your DPS: the order that takes least (Smith's rule). */
 function pullDamage(list: [number, number][]): number {
   let t = 0, dmg = 0;
@@ -452,12 +455,13 @@ function buildMobRows(): void {
     const self: [number, number] = [r.hp, r.m[17] ?? 0];
     const [points = 0, groups = []] = pulls[r.id] ?? [];
     const classes: [number, [number, number][]][] = [...groups, [Math.max(0, points - groups.reduce((s, [n]) => s + n, 0)) || (points ? 0 : 1), []]];
+    const own = pullDamage([self]), most = own <= SOLO_LIMIT * S.health ? Math.max(own, S.health) : S.health;
     let safe = 0, worst = 0, otherSecs = 0, otherGold = 0;
     for (const [n, list] of classes) {
       if (!n) continue;
       const others = list.flatMap(([npc, k]): [number, number, number][] => { const s = mobs[npc]; return s ? Array<[number, number, number]>(k).fill([s[0], s[1], npc]) : []; });
       const dmg = pullDamage([self, ...others.map(([hp, dps]): [number, number] => [hp, dps])]);
-      if (dmg > S.health) { worst = Math.max(worst, dmg); continue; }
+      if (dmg > most) { worst = Math.max(worst, dmg); continue; }
       safe += n;
       otherSecs += n * others.reduce((v, [hp]) => v + hp / S.dps + LOOT_SECS, 0);
       otherGold += n * others.reduce((v, [, , npc]) => v + (per100Of.get(npc) ?? 0) / 100, 0);
@@ -912,12 +916,16 @@ function riskItems(m: MobView): Map<number, string> {
   return out;
 }
 
-/** What the other mobs near its spawns cost a kill, and add. */
+/** Damage an open-world mob does by itself before it's dead. */
+const ownDamage = (m: MobView): number => (m.kind === 'w' && m.cap ? pullDamage([[m.hp, m.m[17] ?? 0]]) : 0);
+/** What fighting it takes: a mob that hits hard by itself, and what the others near its spawns cost a kill, and add. */
 function joinText(m: MobView): string {
   const at = `at ${fmtInt(S.dps)} DPS and ${fmtInt(S.health)} health`;
   const dmg = (d: number): string => (d > 10 * S.health ? 'far more damage than you can take' : `about ${fmtInt(d)} damage`);
   if (m.unsafe && m.unsafe >= (m.points || 1)) return `Too dangerous ${at}: every pull here would do ${dmg(m.worst)} before you've killed it all.`;
   const out: string[] = [];
+  const own = ownDamage(m);
+  if (own > S.health) out.push(`Hits hard: ${dmg(own)} before it's dead ${at}. Kite it or heal through it; that time isn't in the kills per hour.`);
   if (m.unsafe) out.push(`${fmtInt(m.unsafe)} of its ${fmtInt(m.points)} spawn points pull more than you can take ${at} (${dmg(m.worst)} before it's all dead), so they're skipped.`);
   if (m.fight >= 1) {
     const ids = new Map<number, number>();
@@ -947,7 +955,7 @@ async function openMob(id: number, push = true): Promise<void> {
     <div class="d-price"><span>${m.cap ? money(m.perHour) : '<span class="flat">—</span>'}</span><span class="d-chg flat">gold per hour</span><span></span></div>
     <div class="d-price"><span>${m.cap ? kphText(m.kph) : '<span class="flat">—</span>'}</span><span class="d-chg flat">kills per hour</span><span></span></div>
     </div>
-    ${m.fight >= 1 || m.unsafe ? `<p class="d-note">${joinText(m)}</p>` : ''}
+    ${m.fight >= 1 || m.unsafe || ownDamage(m) > S.health ? `<p class="d-note">${joinText(m)}</p>` : ''}
     <div id="spawnmap"></div>
     <h3 class="d-h">Loot Table <span class="tools">
       <input id="loot-q" type="search" placeholder="Filter items…" value="${esc(S.loot.q)}">
