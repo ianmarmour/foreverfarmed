@@ -48,14 +48,14 @@ export function levels(facts: string[]): { lv?: [number, number] } {
   return m ? { lv: [+m[1]!, +(m[2] ?? m[1])!] } : {};
 }
 
-/** A table's items: how many of the corpses looted had each, and how many at a time on average ("1-3": 2). */
+/** A table's items: how many of the corpses looted had each, and how many at a time on average and at most ("1-3": 2, 3). */
 export function table(t: Report['wowhead']['tables'][number]): WowheadTable {
   const of = Math.max(0, ...t.rows.map((r) => r.outOf ?? 0));
   const items: WowheadTable['items'] = {};
   for (const r of t.rows) {
     if (r.drops === null || !r.outOf) continue; // no count published
     const [least = 1, most = least] = (r.stack ?? '1').split('-').map(Number);
-    items[r.id] = least + most > 2 ? [Math.round((r.drops / r.outOf) * of), (least + most) / 2] : [Math.round((r.drops / r.outOf) * of)];
+    items[r.id] = least + most > 2 ? [Math.round((r.drops / r.outOf) * of), (least + most) / 2, most] : [Math.round((r.drops / r.outOf) * of)];
   }
   return { of, items };
 }

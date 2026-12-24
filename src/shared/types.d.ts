@@ -140,10 +140,12 @@ export interface Icons {
 export type Tips = Record<string, ([0 | 1 | 2 | 3, string] | [0 | 1 | 2 | 3, string, string])[]>;
 
 /** Herb and ore nodes for gathering routes (public/data/nodes.json). */
+export type NodeYield = [item: number, pct: number, units: number, amounts?: number[]];
 export interface NodesFile {
-  /** node object -> [name, 'h' herb | 'o' ore, skill needed, yields [item, % of gathers it comes up in, units per gather], typical respawn s,
+  /** node object -> [name, 'h' herb | 'o' ore, skill needed, yields [item, % of gathers it comes up in, units per gather on average,
+   *  for a herb node's herbs the least a gather gives, then the % of gathers giving that many, one more, ...], typical respawn s,
    *  gathers a node gives before it's gone (on average; ore veins take several swings)] */
-  types: Record<string, [string, 'h' | 'o', number, [number, number, number][], number, number]>;
+  types: Record<string, [string, 'h' | 'o', number, NodeYield[], number, number]>;
   /** zone (area id) -> its map in world yards (box [minX, minY, maxX, maxY]; x runs north, y west), every node site
    *  [x %, y % on the zone map, the nodes that can grow there, height in world yards when known], and per node the share
    *  of its sites up at once. pools: which of a node's pools each of its sites is in, in the sites' order, when there are
@@ -185,7 +187,7 @@ export interface RoutesIndex {
   /** damage a second the fights are in the loops' lap times at */
   dps: number;
   /** the nodes on the loops, as in nodes.json: what a gather yields, respawn seconds, gathers a node */
-  types: Record<string, [[number, number, number][], number, number]>;
+  types: Record<string, [NodeYield[], number, number]>;
   /** zone (area id) -> per combination: the loop's index in the zone's file (routes/<zone>.json), or -1 for none */
   zones: Record<string, { name: string; combos: number[]; loops: RouteSummary[] }>;
 }
@@ -260,8 +262,9 @@ export type DungeonPools = Record<string, { boss: DungeonPool; trash: DungeonPoo
 export interface RealsFile { crate: number; cost: number; opened: number; items: [number, number][] }
 /** source/wowhead.json (wowhead.ts): what Wowhead's WoW Forever database has recorded, read by hand for the mobs, crates
  *  and chests our own sources know too little of ("npc:<id>", "item:<id>", "object:<id>"). of: corpses looted (or crates
- *  opened, corpses skinned); items: how many of those had it, and how many at a time when that isn't one; coin: copper
+ *  opened, corpses skinned); items: how many of those had it, and how many at a time when that isn't one (on average, and at
+ *  most); coin: copper
  *  a corpse; rank: 0 normal, 1 elite, 2 rare elite, 3 boss, 4 rare; pins: where an object stands, or a mob of one of
  *  the new dungeons placed from its pins (lib/pinned.ts) was looted, map name -> [x %, y %][]. */
-export interface WowheadTable { of: number; items: Record<string, [number, number?]> }
+export interface WowheadTable { of: number; items: Record<string, [n: number, each?: number, most?: number]> }
 export type WowheadFile = Record<string, { name: string; day: string; rank?: number; lv?: [number, number]; coin?: number; drops?: WowheadTable; skin?: WowheadTable; pins?: Record<string, [number, number][]> }>;

@@ -1316,8 +1316,9 @@ function ridden([rideAt, spots, skill, roadHp, pools]: RouteSummary, ix: RoutesI
 }
 /** Forever's new nodes whose yields are estimates (nodes.ts): Heavy Thorium Vein. */
 const ESTIMATED_NODES = new Set([-4201]);
-/** Forever's Scarce materials (Wowhead marks them; Bountiful Harvest makes each rank 20% likelier): Stranglevine. */
-const SCARCE = new Set([249274]);
+/** Forever's Scarce materials (Bountiful Harvest makes each rank 20% likelier), one a tier of herbs: Frilled Lichen, Rosecap,
+ *  Stranglevine. */
+const SCARCE = new Set([249399, 249424, 249274]);
 /** Lotus Claw: Death Lotus from any herb gathered in Mount Hyjal; 7% of Demonsage gathers had one (Wowhead's looter). */
 const LOTUS = { item: 248822, chance: 0.07, zone: '616' };
 /** A precomputed loop at this house's prices. */
@@ -1397,8 +1398,11 @@ async function openRoute(zone: string): Promise<void> {
   const estimated = [...new Set(seen.flatMap((i) => sites[i]![2].filter((id) => ESTIMATED_NODES.has(id) && nodes.types[id]?.[1] === g.node).map((id) => nodes.types[id]![0])))];
   const line = legs.flatMap((l) => l[3]).join(' ').replace(/(\d+) (\d+)/g, '$1,$2');
   const lapMin = sum.lap / 60;
-  // How an hour's herbs come from its plants: "31 plants × 4".
-  const gives = (id: number, u: number): string => { const n = sum.from.get(id) ?? 0; return n >= 0.5 ? `<small>${n < 10 ? +n.toFixed(1) : fmtInt(n)} ${g.node === 'h' ? 'plants' : 'veins'} × ${+(u / n).toFixed(1)}</small>` : ''; };
+  // How an hour's herbs come from its plants: "31 plants, 2–6 each" (a pick is a roll; the hour counts its average).
+  const amounts = new Map(seen.flatMap((i) => sites[i]![2].flatMap((id) => nodes.types[id]?.[3] ?? [])).flatMap(([item, , , a]) => (a ? [[item, a] as const] : [])));
+  const rangeText = ([least = 1, ...chances]: number[]): string => `${least}–${least + chances.length - 1}`;
+  const roll = [...amounts.values()][0];
+  const gives = (id: number, u: number): string => { const n = sum.from.get(id) ?? 0; return n >= 0.5 ? `<small>${n < 10 ? +n.toFixed(1) : fmtInt(n)} ${g.node === 'h' ? 'plants' : 'veins'}${amounts.has(id) ? `, ${rangeText(amounts.get(id)!)} each` : ` × ${+(u / n).toFixed(1)}`}</small>` : ''; };
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
     <div class="d-head"><div><div class="d-name">${esc(map[1])}</div><div class="d-sub">${g.skill} ${set.skill} · ${houseLabel()}</div></div></div>
@@ -1421,7 +1425,8 @@ async function openRoute(zone: string): Promise<void> {
     <h3 class="d-h">${g.list}</h3>
     <div class="loot"><div class="lh herbs"><span>${g.item}</span><span>Per Hour</span><span>Gold / Hour</span></div>
       ${items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<span class="lx"><b class="q-${itemRef(id).q}">${esc(itemName(id))}</b>${gives(id, u)}</span></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
-    <p class="d-note">Ride the line and watch the minimap: a ${g.node === 'h' ? 'plant' : 'vein'} up within ${ix.sight} yards shows there. Turn off for those at the marked spots, and ride past the spots with nothing up. That's ${durText(sum.ride)} on the line and ${durText(sum.lap - sum.ride)} turning off and ${g.node === 'h' ? 'picking' : 'mining'} a lap${sum.hp >= 1 ? ', fights included' : ''} (${g.node === 'h' ? `${set.stopSecs} s a plant` : `2 s a swing, several swings a vein${set.remount ? `, ${set.remount} s to remount` : ''}`}). ${sum.hp >= 1 ? `About ${durText(sum.hp / S.dps)} of each lap is fighting mobs, ones you ride past and ones by the spots (at ${fmtInt(S.dps)} DPS); the route rides around their camps where that's quicker. ` : ''}A picked ${g.node === 'h' ? 'plant' : 'vein'} comes back about 5 minutes later somewhere in its part of the zone, often out of sight of this loop${sum.swaps ? `; each of ${sum.swaps} layer swap${sum.swaps > 1 ? 's' : ''} an hour finds them all back` : S.hops ? '; layer swaps don\'t pay on a loop this long' : ''}. Grey dots are ${g.spots} this loop leaves out.${g.node === 'o' ? ' Many veins are in caves and mines: the route rides into them.' : ''} ${g.node === 'h' ? 'Hover a spot to see what can grow there.' : 'Hover a spot to see which veins it can have.'}${estimated.length ? ` ${esc(estimated.join(', '))} ${estimated.length > 1 ? 'are' : 'is'} new in Forever: what ${estimated.length > 1 ? 'they give' : 'it gives'} a gather is estimated until it's recorded.` : ''}</p>`;
+    ${roll ? `<p class="d-note">A plant gives ${rangeText(roll).replace('–', ' to ')} herbs: ${roll.slice(1).map((c, i) => `${roll[0]! + i} (${Math.round(c)}%)`).join(', ')}.</p>` : ''}
+    <p class="d-note">Ride the line and watch the minimap: a ${g.node === 'h' ? 'plant' : 'vein'} up within ${ix.sight} yards shows there. Turn off for those at the marked spots, and ride past the spots with nothing up. That's ${durText(sum.ride)} on the line and ${durText(sum.lap - sum.ride)} turning off and ${g.node === 'h' ? 'picking' : 'mining'} a lap${sum.hp >= 1 ? ', fights included' : ''} (${g.node === 'h' ? `${set.stopSecs} s a plant${set.remount ? `, ${set.remount} of them to remount` : ''}` : `2 s a swing, several swings a vein${set.remount ? `, ${set.remount} s to remount` : ''}`}). ${sum.hp >= 1 ? `About ${durText(sum.hp / S.dps)} of each lap is fighting mobs, ones you ride past and ones by the spots (at ${fmtInt(S.dps)} DPS); the route rides around their camps where that's quicker. ` : ''}A picked ${g.node === 'h' ? 'plant' : 'vein'} comes back about 5 minutes later somewhere in its part of the zone, often out of sight of this loop${sum.swaps ? `; each of ${sum.swaps} layer swap${sum.swaps > 1 ? 's' : ''} an hour finds them all back` : S.hops ? '; layer swaps don\'t pay on a loop this long' : ''}. Grey dots are ${g.spots} this loop leaves out.${g.node === 'o' ? ' Many veins are in caves and mines: the route rides into them.' : ''} ${g.node === 'h' ? 'Hover a spot to see what can grow there.' : 'Hover a spot to see which veins it can have.'}${estimated.length ? ` ${esc(estimated.join(', '))} ${estimated.length > 1 ? 'are' : 'is'} new in Forever: what ${estimated.length > 1 ? 'they give' : 'it gives'} a gather is estimated until it's recorded.` : ''}</p>`;
   const r = { legs: legs.map(([site, stop, secs, l]) => ({ site, stop, secs, line: l })) };
   // The timeline: the rider never stops. A spot's expected gathering time (only some spots have a herb up) is spread
   // over the ride after it, so a loop still takes its full time.

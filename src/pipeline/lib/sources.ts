@@ -16,6 +16,7 @@ export const LANGS = Object.keys(LOCALES) as Lang[];
 const QUESTIE = 'https://raw.githubusercontent.com/Questie/QuestieDB/master/';
 const DROPTABLES = 'https://raw.githubusercontent.com/valcheffnet/DropTables/main/data/';
 const GATHERMATE = 'https://raw.githubusercontent.com/Nevcairiel/';
+const EGLINK = 'https://raw.githubusercontent.com/JIVESCORP/eg-link-output-wowf/main/data/';
 const NORGANNON = 'https://raw.githubusercontent.com/zmarotrix/NorgannonDB/main/data/';
 const WAGO = 'https://wago.tools';
 const WAGO_TABLES = ['ItemSparse', 'Item', 'AreaTable', 'UiMap', 'Lock', 'FactionTemplate', 'ItemAppearance', 'ItemModifiedAppearance'] as const;
@@ -289,6 +290,31 @@ export class Sources {
     const shared = JSON.parse((await this.get(DROPTABLES + 'shared.json', 'droptables/shared.json'))!) as Omit<DropTables, 'questItems'>;
     const quest = await this.get(DROPTABLES + 'quest-items.json', 'droptables/quest-items.json', false);
     return { ...shared, questItems: new Set(quest ? (JSON.parse(quest) as { items: number[] }).items : []) };
+  }
+
+  /** What gathering gave players on each build of the live game, newest first: node object -> [gathers, item -> units].
+   *  Recorded by EG Link (Efficient Games, CC BY 4.0). Only the builds from `since` on. */
+  async gathers(since: string): Promise<[string, Map<number, [number, Map<number, number>]>][]> {
+    const index = await this.get(EGLINK + 'index.json', 'eglink/index.json', false);
+    if (!index) return [];
+    const builds = Object.entries((JSON.parse(index) as { products: { wowf?: Record<string, { loot?: unknown }> } }).products.wowf ?? {})
+      .filter(([b, sets]) => sets.loot && cmpBuild(b, since) >= 0).map(([b]) => b).sort(cmpBuild).reverse();
+    const out: [string, Map<number, [number, Map<number, number>]>][] = [];
+    for (const b of builds.slice(0, 8)) {
+      const text = await this.get(`${EGLINK}wowf/${b}/loot.json`, `eglink/${b}.json`, false);
+      if (!text) continue;
+      const nodes = new Map<number, [number, Map<number, number>]>();
+      // "object:<id>|spell:<gathering spell>", and the same with "|group"
+      for (const [key, w] of Object.entries((JSON.parse(text) as { sources: Record<string, { windows: number; items?: Record<string, { quantity?: number }> }> }).sources)) {
+        const id = /^object:(\d+)\|spell:/.exec(key)?.[1];
+        if (!id) continue;
+        const at = nodes.get(+id) ?? nodes.set(+id, [0, new Map()]).get(+id)!;
+        at[0] += w.windows;
+        for (const [item, x] of Object.entries(w.items ?? {})) at[1].set(+item, (at[1].get(+item) ?? 0) + (x.quantity ?? 0));
+      }
+      out.push([b, nodes]);
+    }
+    return out;
   }
 
   digest(): string {
