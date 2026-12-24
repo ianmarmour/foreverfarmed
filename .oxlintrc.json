@@ -52,7 +52,10 @@
         "min": 2,
         "properties": "never",
         "exceptions": [
-          "_"
+          "_",
+          "x",
+          "y",
+          "z"
         ]
       }
     ],
