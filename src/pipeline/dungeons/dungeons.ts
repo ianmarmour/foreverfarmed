@@ -12,7 +12,7 @@ import { readGatheringLocks } from '../gathering-lock.ts';
 import { roundTo } from '../round.ts';
 import { type ClassicWorld, readClassicWorld } from '../sources/classic.ts';
 import { findClientTables, readClientTable } from '../sources/client-tables.ts';
-import { readRecordedKills } from '../sources/drop-tables.ts';
+import { countRecordedKills, readDropTables } from '../sources/drop-tables.ts';
 import { type DungeonGuide, parseDungeonGuide, readDungeonText, readRealGuide } from '../sources/dungeon-guide.ts';
 import { readQuestieNpcs } from '../sources/questie.ts';
 import { type WowheadRecord, readWowheadRecords } from '../sources/wowhead.ts';
@@ -115,7 +115,7 @@ const readSources = async (context: PipelineContext): Promise<DungeonSources> =>
   const { types: nodeTypes } = readData(path.join(context.dataFolder, 'nodes.json'), nodeCatalogSchema);
   const corpses = new Map([...npcs].map(([mobId, { loot }]) => [mobId, loot?.total ?? 0]));
   const calmIds = new Set([...(await readQuestieNpcs(context))].filter(([, { friendlyTo }]) => friendlyTo).map(([mobId]) => mobId));
-  const bossSources: BossSources = { mobs: new Map(mobs.map((mob) => [mob.id, mob])), records: { kills: await readRecordedKills(context), corpses }, standing: countStanding(world), calmIds };
+  const bossSources: BossSources = { mobs: new Map(mobs.map((mob) => [mob.id, mob])), records: { kills: countRecordedKills(await readDropTables(context)), corpses }, standing: countStanding(world), calmIds };
   const objectSources: ObjectSources = { world, locks, nodeTypes };
   const readGuide = (place: string): DungeonGuide =>
     parseDungeonGuide(readDungeonText(place, context), (mobId) => (isWellRecorded(corpses, mobId) ? new Set(npcs.get(mobId)?.loot?.drops.keys()) : null));

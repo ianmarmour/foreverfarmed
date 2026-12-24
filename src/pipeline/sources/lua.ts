@@ -100,5 +100,8 @@ const listTables = (table: LuaTable): readonly (readonly [id: number, row: LuaTa
     .flatMap(([key, value]): (readonly [number, LuaTable])[] => (typeof key === 'number' && isTable(value) ? [[key, value]] : []))
     .toSorted(([first], [second]) => first - second);
 
-export { getNumber, getTable, getText, listTables, parseLuaTable };
+/** The numbers in a list. */
+const listNumbers = (table: LuaTable): readonly number[] => [...table.values()].filter((value) => typeof value === 'number');
+
+export { getNumber, getTable, getText, listNumbers, listTables, parseLuaTable };
 export type { LuaTable, LuaValue };

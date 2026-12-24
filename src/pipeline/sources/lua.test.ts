@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getNumber, getTable, getText, listTables, parseLuaTable } from './lua.ts';
+import { getNumber, getTable, getText, listNumbers, listTables, parseLuaTable } from './lua.ts';
 
 describe('parseLuaTable', () => {
   it('numbers values without a key from 1', () => {
@@ -33,6 +33,10 @@ describe('the values of a table', () => {
     expect(getText(table, 5)).toBe('');
     expect(getTable(table, 'missing').size).toBe(0);
     expect(getNumber(getTable(table, 'rows'), 1)).toBe(4);
+  });
+
+  it('lists the numbers in a list', () => {
+    expect(listNumbers(parseLuaTable('{3, "a", 5, nil}'))).toEqual([3, 5]);
   });
 
   it('lists the rows by number', () => {

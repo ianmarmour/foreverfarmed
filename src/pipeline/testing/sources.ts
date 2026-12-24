@@ -22,7 +22,18 @@ const createCreature = (changes: Partial<ClassicCreature> = {}): ClassicCreature
 
 const createObject = (changes: Partial<ClassicObject> = {}): ClassicObject => ({ name: 'Dreamfoil', loot: new Map(), lockId: 29, spawnCount: 1, uses: [1, 1], ...changes });
 
-const createWorld = (changes: Partial<ClassicWorld> = {}): ClassicWorld => ({ creatures: new Map(), objects: new Map(), objectSpawns: new Map(), instanceSpawns: new Map(), pools: new Map(), ...changes });
+const createWorld = (changes: Partial<ClassicWorld> = {}): ClassicWorld => ({
+  items: new Map(),
+  creatures: new Map(),
+  objects: new Map(),
+  objectSpawns: new Map(),
+  instanceSpawns: new Map(),
+  pools: new Map(),
+  fishing: new Map(),
+  craftedItemIds: new Set(),
+  vendorItemIds: new Set(),
+  ...changes,
+});
 
 /** A page of Wowhead with how many of `total` gathers gave each item. */
 const createRecord = (name: string, total: number, drops: Readonly<Record<number, readonly [seen: number, average: number, most: number]>>): WowheadRecord => {

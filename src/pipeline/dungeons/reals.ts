@@ -10,7 +10,7 @@ const createExchange = ({ offers }: RealGuide, crates: ReadonlyMap<number, Wowhe
   for (const { itemId: crate, cost } of offers) {
     const loot = crates.get(crate)?.loot;
     if (!loot) continue;
-    const items = [...loot.drops].map(([itemId, { seen, average }]) => ({ itemId, units: roundTo((seen / loot.total) * average, 4) }));
+    const items = [...loot.drops].map(([itemId, { seen, average }]) => ({ itemId, units: roundTo((seen / loot.total) * (average ?? 1), 4) }));
     return { crate, cost, opened: loot.total, items };
   }
   return null;

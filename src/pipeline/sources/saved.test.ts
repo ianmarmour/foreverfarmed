@@ -10,12 +10,15 @@ describe('compareBuilds', () => {
 });
 
 describe('readClassicWorld', () => {
-  it('reads the saved file', () => {
-    const { creatures, objects, objectSpawns, pools } = readClassicWorld();
+  it('reads the saved file', { timeout: 30_000 }, () => {
+    const { items, creatures, objects, objectSpawns, pools, fishing, craftedItemIds, vendorItemIds } = readClassicWorld();
     expect(objects.get(1618)).toMatchObject({ name: 'Peacebloom', uses: [1, 1] });
     expect(objectSpawns.get(1618)?.length).toBe(objects.get(1618)?.spawnCount);
     expect(creatures.get(1)).toMatchObject({ level: 1, mapId: null });
     expect(pools.size).toBeGreaterThan(1000);
+    expect(items.get(17)).toEqual({ name: 'Martin Fury', vendorPrice: 0, bindsOnPickup: false, classId: 4, subclassId: 4, quality: 6, stackSize: 1 });
+    expect(fishing.get(1)?.get(6289)?.chance).toBe(0.4);
+    expect([craftedItemIds.has(118), vendorItemIds.has(159)]).toEqual([true, true]);
   });
 });
 
