@@ -1705,7 +1705,7 @@ async function renderDungeons(): Promise<void> {
 function renderDungeonTable(): void {
   const [skey, sdir] = D.sort ?? DUNGEON_SORT;
   $('#dgrid thead').innerHTML = head(dungeonCols(), skey, sdir, 'dsort');
-  $('#dhint').textContent = `A full clear by a group of five: every mob, boss, chest and bit of ground loot, every drop rolled with everyone on greed, so you get a fifth of it all. Gold is your share. Up to ${RESETS_PER_HOUR} instances an hour.`;
+  $('#dhint').textContent = `A full clear by a group of five: every mob, boss, chest and bit of ground loot, every drop rolled with everyone on greed, so you get a fifth of it all. Up to ${RESETS_PER_HOUR} instances an hour.`;
   const picked = (r: DungeonRow): number => r.chest + r.ground + r.gather;
   const val = (r: DungeonRow): number => (skey === 'perRun' ? r.perRun : skey === 'secs' ? r.secs : skey === 'boss' ? r.boss : skey === 'trash' ? r.trash : skey === 'coin' ? r.coin : skey === 'boxes' ? picked(r) : r.perHour);
   const q = norm(D.q);
@@ -1755,23 +1755,23 @@ function openDungeon(name: string): void {
   const kindName = { c: 'Chest', g: 'Ground', h: 'Herb', o: 'Ore' } as const;
   const list = (title: string, kinds: string, empty: string): string => {
     const boxes = r.boxes.filter((b) => kinds.includes(b.kind) && b.perOpen > 0);
-    return `<h3 class="d-h">${title}</h3>${boxes.length ? `<div class="loot"><div class="lh dung"><span>${kinds.length > 1 ? 'Node' : 'Name'}</span><span>How Many</span><span>Your Share Each</span></div>
+    return `<h3 class="d-h">${title}</h3>${boxes.length ? `<div class="loot"><div class="lh dung"><span>${kinds.length > 1 ? 'Node' : 'Name'}</span><span>How Many</span><span>Gold Each</span></div>
       ${boxes.slice(0, 8).map((b) => `<div class="lr dung"><span class="li"><b>${esc(b.name)}</b>${kinds.length > 1 ? ` <small class="flat">${kindName[b.kind]}</small>` : ''}</span><span>${+b.n.toFixed(1)}</span><span class="gold">${share(b.perOpen)}</span></div>`).join('')}</div>` : `<p class="d-note">${empty}</p>`}`;
   };
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
     <div class="d-head"><div><div class="d-name">${esc(r.name)}</div><div class="d-sub">${r.group}-player dungeon${r.lv[1] ? ` · level ${r.lv[0] === r.lv[1] ? r.lv[0] : `${r.lv[0]}–${r.lv[1]}`}` : ''} · ${fmtInt(r.kills)} kills</div></div></div>
     <div class="d-prices">
-      <div class="d-price"><span>${money(r.perHour)}</span><span class="d-chg flat">gold per hour, your share</span><span></span></div>
-      <div class="d-price"><span>${share(r.perRun)}</span><span class="d-chg flat">gold per run, your share (${money(r.perRun, true)} for the group)</span><span></span></div>
+      <div class="d-price"><span>${money(r.perHour)}</span><span class="d-chg flat">gold per hour</span><span></span></div>
+      <div class="d-price"><span>${share(r.perRun)}</span><span class="d-chg flat">gold per run</span><span></span></div>
       <div class="d-price"><span>${durText(r.secs)}</span><span class="d-chg flat">per run at ${fmtInt(S.gdps)} group DPS</span><span></span></div>
     </div>
     <h3 class="d-h">Where the gold comes from</h3>
     <div class="dbar">${shown.map(([, v, c]) => `<i style="width:${(v / r.perRun) * 100}%;background:${c}"></i>`).join('')}</div>
     <div class="dkey">${shown.map(([n, v, c]) => `<span><b style="color:${c}">●</b> ${n} ${share(v)}</span>`).join('')}</div>
     <h3 class="d-h">Boss value</h3>
-    ${r.bosses.length ? `<div class="loot"><div class="lh dung boss"><span>Boss</span><span title="What this boss is worth to each player a run, on average: its coin split, its items rolled for. A rare or summoned boss counts for as many runs as have it">Avg Gold / Person</span><span title="The boss's most valuable drop, and your chance of winning it a run (its drop chance, shared by the group's greed rolls)">Best Drop</span></div>
-      ${r.bosses.slice(0, 8).map((b) => { const m = S.mobById.get(b.id); return `<div class="lr dung boss" data-mob="${b.id}"><span class="li"><b>${esc(m ? mobName(m) : String(b.id))}</b>${b.n < 0.95 ? ` <small class="flat">${pct(b.n * 100)} of runs</small>` : ''}</span><span class="gold">${share(b.perKill * b.n)}</span><span>${b.best ? `<span class="ic-q q-${itemRef(b.best[0]).q}" title="${esc(itemName(b.best[0]))}">${icon(b.best[0], 20)}</span> <b class="q-${itemRef(b.best[0]).q}">${esc(itemName(b.best[0]))}</b><small>${pct((b.best[1] * b.n) / r.group)} yours a run</small>` : '<span class="flat">—</span>'}</span></div>`; }).join('')}</div>` : '<p class="d-note">No bosses known here yet.</p>'}
+    ${r.bosses.length ? `<div class="loot"><div class="lh dung boss"><span>Boss</span><span title="What this boss is worth to each player a run, on average: its coin split, its items rolled for. A rare or summoned boss counts for as many runs as have it">Avg Gold</span><span title="The boss's most valuable drop, and your chance of winning it a run (its drop chance, shared by the group's greed rolls)">Best Drop</span></div>
+      ${r.bosses.slice(0, 8).map((b) => { const m = S.mobById.get(b.id); return `<div class="lr dung boss" data-mob="${b.id}"><span class="li"><b>${esc(m ? mobName(m) : String(b.id))}</b>${b.n < 0.95 ? ` <small class="flat">${pct(b.n * 100)} of runs</small>` : ''}</span><span class="gold">${share(b.perKill * b.n)}</span><span>${b.best ? `<span class="ic-q q-${itemRef(b.best[0]).q}" title="${esc(itemName(b.best[0]))}">${icon(b.best[0], 20)}</span> <b class="q-${itemRef(b.best[0]).q}">${esc(itemName(b.best[0]))}</b><small>${pct((b.best[1] * b.n) / r.group)} a run</small>` : '<span class="flat">—</span>'}</span></div>`; }).join('')}</div>` : '<p class="d-note">No bosses known here yet.</p>'}
     <h3 class="d-h">Boss pool <span class="tools">
       <input id="dloot-q" type="search" placeholder="Filter items…" value="${esc(D.lootQ)}">
       <span class="seg"><button data-dlootby="value" aria-pressed="${D.lootBy === 'value'}">By value</button><button data-dlootby="chance" aria-pressed="${D.lootBy === 'chance'}">By chance</button></span>
@@ -1781,7 +1781,7 @@ function openDungeon(name: string): void {
     <div id="dloot-trash">${dungeonPool(r, 'trash')}</div>
     ${list('Chests &amp; crates', 'c', r.few ? 'Not known for Forever\'s new dungeons yet.' : 'No chests or crates known here.')}
     ${r.boxes.some((b) => b.kind === 'h' || b.kind === 'o') ? list('Herb &amp; ore nodes', 'ho', '') : ''}
-    <p class="d-note">A full clear by ${r.group} players at ${fmtInt((S.gdps * r.group) / GROUP)} group DPS: ${durText(r.time.fight)} fighting (each mob's health ÷ that), ${durText(r.time.walk)} walking between packs${D.data?.[r.name]?.packs ? ` (${fmtInt(D.data[r.name]!.packs!)} packs)` : ''}, ${durText(r.time.loot)} looting and rolling (${LOOT_SECS_CORPSE} s a corpse, ${ROLL_SECS} s a greed roll on each uncommon or better drop), ${durText(r.time.drink)} drinking (${Math.round(DRINK_SHARE * 60)} s for each minute of fighting)${r.time.open >= 1 ? `, and ${durText(r.time.open)} opening chests and picking up loot (${OPEN_SECS} s each)` : ''}. Every drop is rolled with everyone on greed (common items go round robin, coin is split), so your share is ${r.group === 5 ? 'a fifth' : `a ${r.group}th`} of all of it; bind-on-pickup items count at their vendor price. Up to ${RESETS_PER_HOUR} instances an hour. Click a boss for its whole loot table.</p>`;
+    <p class="d-note">A full clear by ${r.group} players at ${fmtInt((S.gdps * r.group) / GROUP)} group DPS: ${durText(r.time.fight)} fighting (each mob's health ÷ that), ${durText(r.time.walk)} walking between packs${D.data?.[r.name]?.packs ? ` (${fmtInt(D.data[r.name]!.packs!)} packs)` : ''}, ${durText(r.time.loot)} looting and rolling (${LOOT_SECS_CORPSE} s a corpse, ${ROLL_SECS} s a greed roll on each uncommon or better drop), ${durText(r.time.drink)} drinking (${Math.round(DRINK_SHARE * 60)} s for each minute of fighting)${r.time.open >= 1 ? `, and ${durText(r.time.open)} opening chests and picking up loot (${OPEN_SECS} s each)` : ''}. Every drop is rolled with everyone on greed (common items go round robin, coin is split), so you get ${r.group === 5 ? 'a fifth' : `a ${r.group}th`} of all of it; bind-on-pickup items count at their vendor price. Up to ${RESETS_PER_HOUR} instances an hour. Click a boss for its whole loot table.</p>`;
   showDrawer();
   sync();
 }
