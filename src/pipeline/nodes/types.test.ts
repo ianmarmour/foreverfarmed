@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { createObject, createWorld } from '../testing/sources.ts';
 import type { Row } from '../table.ts';
-import { createObject, createSpawn, createWorld } from './samples.ts';
+import { createSpawn } from './samples.ts';
 import { listNodeTypes } from './types.ts';
 
 const locks: readonly Row[] = [

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { createObject, createRecord, createWorld } from '../testing/sources.ts';
 import type { CatalogSources } from './catalog.ts';
 import { createNodeCatalog } from './catalog.ts';
-import { FELWOOD, createArea, createObject, createRecord, createSpawn, createType, createWorld } from './samples.ts';
+import { FELWOOD, createArea, createSpawn, createType } from './samples.ts';
 
 const HYJAL = 616;
 const HYJAL_MAP = 1450;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FELWOOD, createArea, createSite, createSpawn, createWorld } from './samples.ts';
+import { createWorld } from '../testing/sources.ts';
+import { FELWOOD, createArea, createSite, createSpawn } from './samples.ts';
 import { assignPools } from './site-pools.ts';
 import { findClosestSpawn, matchKinds, mergeSites, pickSpawns, placeNode, placePins } from './sites.ts';
 import { createSpawnPools } from './spawn-pools.ts';
