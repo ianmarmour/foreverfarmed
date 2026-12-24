@@ -20,7 +20,7 @@ import { boxOf, findRoute, floorsNear, pullsOf, type Pack, type Run, type Spawn 
 import { floorAt, placeOf, spread } from './lib/inside.ts';
 import { OUT, ROOT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
-const VERSION = 8; // bump when the rules change, to work every dungeon out again
+const VERSION = 12; // bump when the rules change, to work every dungeon out again
 const log = logger('dungeon-routes');
 const dir = path.join(STATE, 'dungeons'), outDir = path.join(OUT, 'dungeon-maps');
 const D = readJson<DungeonsFile | null>(path.join(OUT, 'dungeons.json'), null), S = readJson<DungeonSpawns | null>(path.join(dir, 'spawns.json'), null);
@@ -163,7 +163,7 @@ for (const name of Object.keys(S.runs)) {
     run.order = (id) => (!ordered(id) ? -1 : ORDER[id] ?? order.get((mobs.get(id)?.[1] ?? '').toLowerCase()) ?? -1);
     const [least, most] = boxOf(run), r = findRoute(run, await solidsOf(from.client, map, [least[0], least[1], most[0], most[1]]));
     // The picture's corner (north-west) and size: the way and the packs, with some of what's around.
-    const way = r.way.map((f) => placeOf(r.g, f)), all = [...way, ...r.packs.flatMap((p) => p.mobs.map((m) => m.at))];
+    const way = r.line, all = [...way, ...r.packs.flatMap((p) => p.mobs.map((m) => m.at))];
     const edge = (k: 0 | 1, sign: 1 | -1): number => Math.ceil(all.reduce((m, p) => Math.max(m, sign * p[k]), -Infinity)) + FLOORS;
     const north = edge(0, 1), west = edge(1, 1), size: [number, number] = [edge(1, -1) + west, edge(0, -1) + north];
     const page = (p: readonly number[]): Point => [round(west - p[1]!, 1), round(north - p[0]!, 1), round(p[2]!, 1)];

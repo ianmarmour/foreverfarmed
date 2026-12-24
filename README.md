@@ -65,7 +65,8 @@ plus:
   for gold: from the entrance to each boss there every run that groups kill (recorded at least half as often as the
   dungeon's most killed ones), in the client's own order of fights unless another saves over a minute, and to the last
   one. It counts walking (7 yards a second) and the whole fight with every pack that would notice the group (18 yards
-  from a mob of its level, a yard more or less for each level, 5 at least): a pack that can be walked around is left. Other
+  from a mob of its level, a yard more or less for each level, 5 at least): a pack that can be walked around is left. Between
+  stops the way keeps to the middle of corridors and up to 10 yards off a big room's walls, past the same packs. Other
   bosses and quest stops (AllTheThings' quests inside, for a mob or object with up to three spots) are taken along when
   they add up to a minute. What opens a boss's door is killed first, such as Sunken Temple's balcony trolls (`GATES`).
   The panel shows it on the game's own map of the inside, from above or in 3D, like Mythic Dungeon Tools: numbered

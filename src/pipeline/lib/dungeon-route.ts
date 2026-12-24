@@ -4,15 +4,19 @@
 //   The way: the quickest through every boss the group is after: walking, plus the whole fight with every pack that would
 //     notice it (packs that can be walked around are left standing). The bosses come in the game's own order unless going
 //     against it saves more than SWAP seconds, and the last one ends the run.
+//   Between two stops it keeps to the middle of the passage: each leg is laid again near the quickest one, past the same
+//     packs, with walls costing extra up to MIDDLE yards away, and then drawn straight where that's no nearer to a wall.
 //   What opens a boss's door is killed before it (gates).
 //   Optional bosses and quest stops are taken when they make the run at most SIDE seconds longer (a boss's own fight aside).
-import { around, floorAt, insideOf, leapTo, markWalk, placeOf, quickest, reachable, spread, type Inside } from './inside.ts';
+import { CELL, around, floorAt, insideOf, leapTo, markWalk, placeOf, quickest, reachable, spread, type Inside } from './inside.ts';
 
 const SPEED = 7; // yards a second on foot
 const PACK = 9;
 const DPS = 1200, DRINK = 1.25, CORPSE = 1.5, START = 3; // a fight: health ÷ the group's damage, drinking with it, looting, getting to it
 const SWAP = 60, SIDE = 60;
 const BESIDE_WAY = 25; // yards: what a script brings this close to the way is fought
+const MIDDLE = 10, HUG = 4; // yards: how far from a wall the way likes to be, and how much further (times) hugging one counts as
+const ASIDE = 16; // yards: how far a leg may be from the quickest one to get there
 const EDGE = 60; // yards of map read around the spawns
 
 type Point = [number, number, number];
@@ -39,7 +43,7 @@ export interface Run {
   order: (id: number) => number;
 }
 export interface Pack { mobs: Spawn[]; n: number; boss: number; floor: number; secs: number; scripted: boolean; /** where on the way it's pulled (an index into way; -1: left standing) */ at: number; /** yards off the way */ off: number }
-export interface Route { g: Inside; way: number[]; yards: number; packs: Pack[]; quests: { key: string; at: number; spot: Point }[]; /** spawns no way leads to */ lost: Spawn[]; /** bosses it skips */ skipped: number[]; /** bosses and gates it can't get to */ missed: number[] }
+export interface Route { g: Inside; way: number[]; /** where the way runs: a place for each of its floors, without the grid's corners */ line: Point[]; yards: number; packs: Pack[]; quests: { key: string; at: number; spot: Point }[]; /** spawns no way leads to */ lost: Spawn[]; /** bosses it skips */ skipped: number[]; /** bosses and gates it can't get to */ missed: number[] }
 
 export function boxOf(run: Run): [Point, Point] {
   const all = [run.door, ...run.spawns.map((s) => s.at), ...run.scripted.map((s) => s.at)];
@@ -225,18 +229,28 @@ export function findRoute(run: Run, solids: Float32Array[]): Route {
     }
   });
   // Walk it, with what's dead dead.
-  const way = [door], quests: Route['quests'] = [];
+  const way = [door], line = [placeOf(g, door)], quests: Route['quests'] = [], walls = offWalls(g), quick = 1 / SPEED;
+  const hugging = (f: number): number => HUG * (1 - walls[f]! / MIDDLE) ** 2;
   const kill = (k: number): void => { dead.add(k); if (packs[k]!.at < 0) packs[k]!.at = way.length - 1; };
   const enter = (f: number): void => { for (const k of sets[zone[f]!]!) kill(k); };
   enter(door);
   for (const [s, k] of list) {
-    const from = way[way.length - 1]!, x = s.spots[k]!, { prev } = go(from, [x.floor]), leg: number[] = [];
-    for (let f = x.floor; f !== from && f >= 0; f = prev[f]!) leg.push(f);
-    for (const f of leg.reverse()) { way.push(f); enter(f); }
+    const from = way[way.length - 1]!, x = s.spots[k]!, { prev } = go(from, [x.floor]), fast = back(prev, from, x.floor);
+    // The same leg down the middle: near the quickest one, and past no pack that one leaves standing.
+    const near = spread(g, fast, ASIDE), met = new Set(fast.flatMap((f) => sets[zone[f]!]!));
+    const extra = (i: number, j: number): number => {
+      let v = near[j] === Infinity ? 1 : 0;
+      if (zone[j] && zone[j] !== zone[i]) for (const p of sets[zone[j]!]!) if (!dead.has(p) && !met.has(p) && !sets[zone[i]!]!.includes(p)) v += 60 + packs[p]!.secs;
+      return v;
+    };
+    const mid = back(quickest(g, from, [x.floor], SPEED, (i, j) => hugging(j) * CELL * quick + extra(i, j)).prev, from, x.floor);
+    const leg = straighten(g, mid, hugging, (i, j) => extra(i, j) * SPEED);
+    line.push(...smooth(g, leg, walls).slice(1));
+    for (const f of leg.slice(1)) { way.push(f); enter(f); }
     if (x.pack >= 0) kill(x.pack);
     if (s.quest) quests.push({ key: s.quest, at: way.length - 1, spot: x.at });
   }
-  const places = way.map((f) => placeOf(g, f)), off = spread(g, way);
+  const places = line, off = spread(g, way);
   for (const p of packs) {
     p.off = off[p.floor]!;
     if (p.at >= 0 || !p.scripted || p.off > BESIDE_WAY) continue;
@@ -244,7 +258,72 @@ export function findRoute(run: Run, solids: Float32Array[]): Route {
     p.at = places.reduce((best, b, i) => (far(b) < far(places[best]!) ? i : best), 0);
   }
   const yards = places.reduce((t, p, i) => t + (i ? Math.hypot(p[0] - places[i - 1]![0], p[1] - places[i - 1]![1]) : 0), 0);
-  return { g, way, yards, packs: packs.filter((p) => p.mobs.length), quests, lost, skipped, missed };
+  return { g, way, line, yards, packs: packs.filter((p) => p.mobs.length), quests, lost, skipped, missed };
+}
+
+/** From the floors before each floor: the way from one to another, both ends included. */
+function back(prev: Int32Array, from: number, to: number): number[] {
+  const leg: number[] = [];
+  for (let f = to; f !== from && f >= 0; f = prev[f]!) leg.push(f);
+  return [...leg, from].reverse();
+}
+/** Yards from every floor to the nearest wall or edge, up to MIDDLE. */
+function offWalls(g: Inside): Float32Array {
+  const n = g.cell.length, off = new Float32Array(n).fill(MIDDLE), wall = new Int32Array(n).fill(-1);
+  const far = (a: number, b: number): number => { const r = (g.cell[a]! / g.cols) | 0, q = (g.cell[b]! / g.cols) | 0; return Math.hypot(r - q, g.cell[a]! - r * g.cols - (g.cell[b]! - q * g.cols)) * CELL; };
+  let edge: number[] = [];
+  for (let i = 0; i < n; i++) if (g.room[i] === 0) { off[i] = 0; wall[i] = i; edge.push(i); }
+  while (edge.length) { // each floor hands on the wall it's nearest to
+    const more: number[] = [];
+    for (const i of edge) for (let d = 0; d < 8; d++) { const j = g.next[i * 8 + d]!; if (j < 0) continue; const v = far(j, wall[i]!); if (v < off[j]! - 1e-3) { off[j] = v; wall[j] = wall[i]!; more.push(j); } }
+    edge = more;
+  }
+  return off;
+}
+/** A leg with straight stretches wherever walking straight costs no more: `toll` is how much longer than it is a yard on a
+ *  floor counts, `extra` what stepping from one floor to the next adds (yards). */
+function straighten(g: Inside, leg: number[], toll: (f: number) => number, extra: (i: number, j: number) => number): number[] {
+  const DIR = new Map([[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]].map(([r, k], d) => [r! * 3 + k!, d]));
+  const at = (f: number): [number, number] => { const r = (g.cell[f]! / g.cols) | 0; return [r, g.cell[f]! - r * g.cols]; };
+  /** the floors straight from one to another, and what they cost (null: something's between them) */
+  const direct = (from: number, to: number): [number[], number] | null => {
+    const [r0, k0] = at(from), [r1, k1] = at(to), n = Math.max(Math.abs(r1 - r0), Math.abs(k1 - k0)), yard = (Math.hypot(r1 - r0, k1 - k0) * CELL) / n, list: number[] = [];
+    let f = from, r = r0, k = k0, cost = 0;
+    for (let i = 1; i <= n; i++) {
+      const rr = Math.round(r0 + ((r1 - r0) * i) / n), kk = Math.round(k0 + ((k1 - k0) * i) / n), j = g.next[f * 8 + DIR.get((rr - r) * 3 + kk - k)!]!;
+      if (j < 0) return null;
+      cost += yard * (1 + toll(j)) + extra(f, j); list.push(j); f = j; r = rr; k = kk;
+    }
+    return f === to ? [list, cost] : null;
+  };
+  const cost = [0];
+  for (let i = 1; i < leg.length; i++) { const [a, b] = at(leg[i - 1]!), [c, d] = at(leg[i]!); cost.push(cost[i - 1]! + Math.hypot(a - c, b - d) * CELL * (1 + toll(leg[i]!)) + extra(leg[i - 1]!, leg[i]!)); }
+  const out = [leg[0]!];
+  for (let i = 0; i < leg.length - 1;) {
+    let to = i + 1, by = [leg[to]!];
+    for (let j = Math.min(leg.length - 1, i + 160); j > i + 2; j -= 3) { const s = direct(leg[i]!, leg[j]!); if (s && s[1] <= (cost[j]! - cost[i]!) * 1.01) { to = j; by = s[0]; break; } }
+    out.push(...by); i = to;
+  }
+  return out;
+}
+/** A leg's places without the grid's corners: each the middle of those up to 8 yards before and after it, or fewer where
+ *  that would cut through a wall (and next to such a spot: how many changes little by little, or it would kink). */
+function smooth(g: Inside, leg: number[], walls: Float32Array): Point[] {
+  const n = leg.length;
+  let line = leg.map((f) => placeOf(g, f));
+  const middle = (i: number, r: number): Point => {
+    let x = 0, y = 0, z = 0, w = 0;
+    for (let k = i - r; k <= i + r; k++) { const v = r + 1 - Math.abs(k - i), q = line[k]!; x += q[0] * v; y += q[1] * v; z += q[2] * v; w += v; }
+    return [x / w, y / w, z / w];
+  };
+  const fits = (i: number, at: Point): boolean => { const f = floorAt(g, ...at, 1.5); return f >= 0 && walls[f]! >= Math.min(2, walls[leg[i]!]! * 0.7); };
+  for (let pass = 0; pass < 2; pass++) {
+    const reach = line.map((_, i) => { let r = Math.min(16, i, n - 1 - i); while (r > 0 && !fits(i, middle(i, r))) r -= r > 6 ? 2 : 1; return r; }); // the ends stay where they are
+    for (let i = 1; i < n; i++) reach[i] = Math.min(reach[i]!, reach[i - 1]! + 1);
+    for (let i = n - 2; i >= 0; i--) reach[i] = Math.min(reach[i]!, reach[i + 1]! + 1);
+    line = line.map((_, i) => middle(i, reach[i]!));
+  }
+  return line;
 }
 
 export interface Pull { at: number; boss: number; packs: Pack[] }
@@ -252,7 +331,7 @@ const MOST = 8, SOON = 16, CLOSE = 24;
 /** The packs pulled, put together the way a group does: packs reached within SOON yards of walking and CLOSE to each other
  *  are one pull, up to MOST mobs and one boss. In order. */
 export function pullsOf(r: Route): Pull[] {
-  const places = r.way.map((f) => placeOf(r.g, f)), walked = [0];
+  const places = r.line, walked = [0];
   for (let i = 1; i < places.length; i++) walked.push(walked[i - 1]! + Math.hypot(places[i]![0] - places[i - 1]![0], places[i]![1] - places[i - 1]![1]));
   const gap = (a: Pack, b: Pack): number => Math.min(...a.mobs.flatMap((p) => b.mobs.map((q) => Math.hypot(p.at[0] - q.at[0], p.at[1] - q.at[1], (p.at[2] - q.at[2]) * 2))));
   const pulls: Pull[] = [];
