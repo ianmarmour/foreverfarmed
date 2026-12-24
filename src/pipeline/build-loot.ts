@@ -782,6 +782,7 @@ const version: Version = {
   sources: [
     { title: 'WoW Forever client data', repo: 'https://wago.tools', rev: W.build },
     { title: 'Forever Drop Tables contributors', repo: 'https://github.com/valcheffnet/DropTables', licence: 'CC BY-SA 4.0' },
+    { title: 'EG Link, data from Efficient Games', repo: 'https://github.com/JIVESCORP/eg-link-output-wowf', licence: 'CC BY 4.0' },
     { title: 'QuestieDB (Forever)', repo: 'https://github.com/Questie/QuestieDB', licence: 'GPL-3.0' },
     { title: 'AllTheThings (WoW Forever)', repo: 'https://github.com/ATTWoWAddon/AllTheThings', licence: 'MIT', ...(A.commit ? { rev: A.commit.slice(0, 7) } : {}) },
     { title: 'CMaNGOS classic-db', repo: 'https://github.com/cmangos/classic-db', licence: 'GPL-3.0' },
