@@ -2,7 +2,7 @@
 // data/h/<region>-<house>.json (one auction house, refreshed hourly). Compiled to public/app.js by `npm run web`.
 // Views live in the URL hash as plain names: #us-110, #us-110-items, #us-110-mob-1837, #us-110-item-2589.
 import type {
-  Category, DungeonsFile, FightsFile, HouseFile, Icons, ItemRow, Items, Kind, Maps, Meta, MobRow, MobSource, Names, NodesFile, PoolChunk, PoolEntry, RealsFile, RouteLines, RoutesIndex, RouteSummary, Source, SourceKind, Tips, Version,
+  Category, DungeonPools, DungeonsFile, FightsFile, HouseFile, Icons, ItemRow, Items, Kind, Maps, Meta, MobRow, MobSource, Names, NodesFile, PoolChunk, PoolEntry, RealsFile, RouteLines, RoutesIndex, RouteSummary, Source, SourceKind, Tips, Version,
 } from '../shared/types.d.ts';
 
 /** A panel to go back to: a mob's, a route's or a dungeon's, scrolled where it was, with its own way back (up). */
@@ -1597,6 +1597,7 @@ const DRINK_SHARE = 0.25; // seconds of drinking for each second of fighting (15
 const OPEN_SECS = 3; // opening a chest or picking up loot on the ground, or gathering a node
 const D = {
   data: null as DungeonsFile | null,
+  pools: null as DungeonPools | null,
   reals: null as RealsFile | null,
   rows: [] as DungeonRow[],
   sort: null as Sort | null,
@@ -1637,6 +1638,23 @@ const dungeonCols = (): Col[] => [
 ];
 const dungeonOn = (): boolean => !$('#dungeons').hidden;
 /** Each dungeon's run at this house and the settings: what it's worth to one of the five, and how long it takes. */
+/** Everything a run drops from its bosses and from its trash: [item, units a run], from every mob's full loot table (its
+ *  skins with them while they count). With a Minimum Drop Percent, only the drops each mob has at least that often. */
+function runDrops(name: string, d: DungeonsFile[string]): { boss: Map<number, number>; trash: Map<number, number> } {
+  const units = { boss: new Map<number, number>(), trash: new Map<number, number>() }, skins = S.builtSkin;
+  const add = (to: Map<number, number>, item: number, u: number): void => void to.set(item, (to.get(item) ?? 0) + u);
+  if (S.cut > 0 && S.allPools) {
+    const boss = new Set(d.bosses);
+    for (const [id, n] of d.mobs) {
+      const p = S.allPools[id], to = boss.has(id) ? units.boss : units.trash;
+      for (const list of [p?.l, skins ? p?.s : undefined]) for (const [item, chance, perKill, f] of list ?? []) if (!(f & 1) && perKill && chance >= S.cut) add(to, item, perKill * n);
+    }
+    return units;
+  }
+  const p = D.pools?.[name];
+  for (const k of ['boss', 'trash'] as const) for (const list of [p?.[k], skins ? p?.skins[k] : undefined]) for (const [item, u] of list ?? []) add(units[k], item, u);
+  return units;
+}
 function computeDungeons(): void {
   if (!D.data) return;
   const rowOf = new Map(S.mobRows.map((r) => [r.id, r]));
@@ -1646,7 +1664,7 @@ function computeDungeons(): void {
   D.rows = Object.entries(D.data).map(([name, d]): DungeonRow => {
     const group = d.group ?? GROUP, gdps = (S.gdps * group) / GROUP;
     let secs = 0, trash = 0, boss = 0, coin = 0, chest = 0, ground = 0, gather = 0, kills = 0, fight = 0, rolls = 0, real = 0;
-    const bosses: DungeonBoss[] = [], drops = new Map<number, number>(), units = { boss: new Map<number, number>(), trash: new Map<number, number>() };
+    const bosses: DungeonBoss[] = [], drops = new Map<number, number>(), units = runDrops(name, d);
     const listed = new Set(d.bosses), daily = new Set(d.reals);
     for (const [id, n] of d.mobs) {
       const r = rowOf.get(id);
@@ -1660,18 +1678,19 @@ function computeDungeons(): void {
       coin += c * n;
       if (isBoss) boss += (perKill - c) * n; else trash += (perKill - c) * n;
       let best: [number, number] | null = null, bestV = 0;
-      const into = isBoss ? units.boss : units.trash;
-      for (const [item, , perKill2, f] of r.notable) if (!(f & 1)) into.set(item, (into.get(item) ?? 0) + perKill2 * n);
       for (const [item, pct, perKill2, f] of r.notable) {
         if (f & 1 || pct < S.cut) continue;
         const v = perKill2 * unitValue(item);
-        if (itemRef(item).q !== 'poor' && itemRef(item).q !== 'common') rolls += (n * pct) / 100;
-        drops.set(item, (drops.get(item) ?? 0) + v * n);
         if (v > bestV) { bestV = v; best = [item, pct]; }
       }
       const r1 = daily.has(id) ? realV * group : 0;
       real += r1 * n;
       if (isBoss) bosses.push({ id, n, perKill: perKill + r1, best });
+    }
+    for (const list of [units.boss, units.trash]) for (const [item, u] of list) {
+      drops.set(item, (drops.get(item) ?? 0) + u * unitValue(item));
+      const q = itemRef(item).q;
+      if (q !== 'poor' && q !== 'common') rolls += u;
     }
     const boxes: DungeonBox[] = [];
     for (const [bname, kind, , n, loot] of d.boxes) {
@@ -1702,6 +1721,7 @@ function computeDungeons(): void {
 async function renderDungeons(): Promise<void> {
   if (!S.data) return;
   D.data ??= await get<DungeonsFile>('data/dungeons.json').catch((): DungeonsFile => ({}));
+  D.pools ??= await get<DungeonPools>('data/dungeon-pools.json').catch((): DungeonPools => ({}));
   D.reals ??= await get<RealsFile>('data/reals.json').catch(() => null);
   computeDungeons();
   renderDungeonTable();
@@ -1730,12 +1750,15 @@ function renderDungeonTable(): void {
       <td class="col-ah">${share(picked(r), r.group)}</td>
       <td class="col-drops l"><div class="chips-ic">${r.top.map((id) => `<span class="ic-q q-${itemRef(id).q}" title="${esc(itemName(id))}">${icon(id, 28)}</span>`).join('')}</div></td></tr>`).join('');
 }
+const POOL_ROWS = 60;
 /** Every drop of a dungeon's bosses (or its trash) combined, laid out like a mob's loot table: how many drop a run, how many sell a day,
  *  and your share of its gold an hour (a greed roll in five: a fifth of it). */
 function dungeonPool(r: DungeonRow, which: 'boss' | 'trash'): string {
   const q = norm(D.lootQ);
-  const rows = r.pools[which].map(([id, u]) => ({ id, u, v: u * unitValue(id) })).filter((x) => x.u >= 0.001 && (!q || norm(itemName(x.id)).includes(q)))
-    .sort((a, b) => (D.lootBy === 'chance' ? b.u - a.u : b.v - a.v) || b.v - a.v).slice(0, 60);
+  const all = r.pools[which].map(([id, u]) => ({ id, u, v: u * unitValue(id) })).filter((x) => (!q || norm(itemName(x.id)).includes(q)))
+    .sort((a, b) => (D.lootBy === 'chance' ? b.u - a.u : b.v - a.v) || b.v - a.v);
+  // The likeliest or most valuable ones, and what the others add up to.
+  const rows = all.slice(0, POOL_ROWS), rest = all.slice(POOL_ROWS).reduce((v, x) => v + x.v, 0);
   return `<div class="loot"><div class="lh"><span>Item</span><span>A Run</span><span>Sells / Day</span><span>Gold / Hour</span></div>${rows.map((x) => {
     const ref = itemRef(x.id);
     return `<div class="lr${x.v < 1 ? ' dim' : ''}" data-item="${x.id}">
@@ -1743,7 +1766,7 @@ function dungeonPool(r: DungeonRow, which: 'boss' | 'trash'): string {
       <span>${x.u >= 10 ? fmtInt(x.u) : x.u >= 1 ? x.u.toFixed(1) : x.u >= 0.01 ? x.u.toFixed(2) : '<0.01'}</span>
       <span>${ref.sold ? fmtInt(ref.sold) : '<span class="flat">—</span>'}</span>
       <span class="gold">${x.v >= 1 ? money((x.v * r.runs) / r.group) : '<span class="flat">—</span>'}${ref.sold || !x.v ? '' : `<small>${S.items[x.id]?.[4] ? 'vendor' : 'no vendor price'}</small>`}</span></div>`;
-  }).join('') || '<div class="lr sub"><span>No item matches.</span></div>'}</div>`;
+  }).join('') || '<div class="lr sub"><span>No item matches.</span></div>'}${all.length > POOL_ROWS ? `<div class="lr total"><span class="li">${fmtInt(all.length - POOL_ROWS)} more items</span><span></span><span></span><span class="gold">${money((rest * r.runs) / r.group)}</span></div>` : ''}</div>`;
 }
 function renderPools(r: DungeonRow): void {
   $('#dloot-boss').innerHTML = dungeonPool(r, 'boss');

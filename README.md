@@ -182,7 +182,7 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 | `src/shared/types.d.ts` | the data files' types, shared by the scripts and the page |
 | `src/web/app.ts` | the page (compiled to `public/app.js`) |
 | `src/pipeline/wowhead.ts` | files what the wowhead tool in ianmarmour/loot-ledger read on Wowhead's WoW Forever database (`npm run wowhead -- report.json`) in `source/wowhead.json`: drops of the mobs our own sources have few kills of, and what crates hold. Run by hand, never by the hourly job |
-| `src/pipeline/dungeons.ts` | the Dungeons tab's data: `public/data/dungeons.json` (each dungeon's mobs, and its lootable objects from the 1.12 tables) |
+| `src/pipeline/dungeons.ts` | the Dungeons tab's data: `public/data/dungeons.json` (each dungeon's mobs, and its lootable objects from the 1.12 tables), `dungeon-pools.json` (everything a run drops, from every mob's full loot table) and `reals.json` (what an Undermine Real buys) |
 | `src/pipeline/build-loot.ts` | the Forever loot database: `public/data/loot/`. A short list of player-reported facts (`REPORTED`: how many of a mob there are and its respawn) corrects mobs no source covers, such as one that walks about and so shows up at several NorgannonDB positions |
 | `src/pipeline/fetch-ah.ts` | every auction house: `public/data/h/`, `public/data/meta.json` |
 | `src/pipeline/icons.ts` | item icons as sprite sheets: `public/data/icons/` (one request per sheet instead of one per icon) |

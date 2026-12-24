@@ -206,6 +206,10 @@ export interface FightsFile { mobs: Record<string, [number, number, number]>; pu
  *  mobs (one a run doesn't always have counts in part); few: Forever's new dungeon, with no 1.12 data: how many of each mob a run has comes from the
  *  recorded kills. */
 export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number, number][]; bosses?: number[]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][]][]; packs?: number; walk?: number; group?: number; reals?: number[]; few?: 1 }>;
+/** dungeon-pools.json (dungeons.ts): everything a run of each dungeon drops, its bosses' loot tables combined and its
+ *  trash's, from every mob's full table (mobs.json holds only each one's likeliest drops): [item, units a run][]. skins:
+ *  what skinning every corpse adds. */
+export type DungeonPools = Record<string, { boss: [number, number][]; trash: [number, number][]; skins: { boss: [number, number][]; trash: [number, number][] } }>;
 /** reals.json (dungeons.ts): what a Tarnished Undermine Real buys. crate: the crate Booty Bay's Undermine Trader sells
  *  for cost Reals; items: what one holds on average, [item, units]; opened: how many openings that comes from. A
  *  dungeon's reals (above) are its bosses that give each player one, once a day. */

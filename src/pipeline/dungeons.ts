@@ -1,10 +1,10 @@
-// Dungeons as farms: public/data/dungeons.json, for the Dungeons tab. Per dungeon: its mobs and how many of each
+// Dungeons as farms: public/data/dungeons.json, for the Dungeons tab (and dungeon-pools.json, all a run drops). Per dungeon: its mobs and how many of each
 // (public/data/loot/mobs.json: their loot and value come from there, priced by the page), and what else can be looted
 // inside: chests and crates, loot lying on the ground (plans, books, parcels) and herb and ore nodes. Those come from
 // the 1.12 tables (every lootable object's spawns, with its map, and its loot table): Forever's new dungeons have none.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { DungeonsFile, MobRow, RealsFile, WowheadFile } from '../shared/types.d.ts';
+import type { DungeonPools, DungeonsFile, MobRow, PoolChunk, PoolEntry, RealsFile, Version, WowheadFile } from '../shared/types.d.ts';
 import { attDungeon, type AttDungeon } from './lib/att.ts';
 import { loadClassic } from './lib/classic.ts';
 import { Sources } from './lib/sources.ts';
@@ -86,7 +86,9 @@ function settleBosses(name: string, d: DungeonsFile[string]): number {
   const listed = new Set(attOf(place).bosses);
   const rank = (id: number): number => rowOf.get(id)?.[4] ?? 0;
   const rare = (id: number): boolean => rank(id) === 2 || rank(id) === 4;
-  const oneOff = (id: number, n: number): boolean => rank(id) >= 1 && n <= 1 && standing(id) <= 1;
+  // One whose level this step filled in has a filled-in rank too: that says nothing (and a second run would read its own guess).
+  const guessed = (id: number): boolean => { const m = rowOf.get(id); return !m || !m[3] || !!(m[10] & ESTIMATED); };
+  const oneOff = (id: number, n: number): boolean => rank(id) >= 1 && !guessed(id) && n <= 1 && standing(id) <= 1;
   const usual = middle(d.mobs.filter(([id, n]) => !rare(id) && standing(id) === 1 && (listed.has(id) || oneOff(id, n))).map(([id]) => killsOf(id)).filter((k) => k > 0));
   const seen = (id: number): number => killsOf(id) / usual;
   const bosses = new Set(d.mobs.filter(([id, n]) => listed.has(id) || rare(id) || (oneOff(id, n) && (usual < 5 || seen(id) <= 2))).map(([id]) => id));
@@ -274,6 +276,20 @@ for (const [place, list] of fresh) out[place] = newDungeon(place, list, missedTr
 for (const d of Object.values(out)) { const reals = d.mobs.map(([id]) => id).filter((id) => realBosses.has(id)); if (reals.length) d.reals = reals; }
 writeJson(path.join(OUT, 'dungeons.json'), out);
 if (crates[0]) writeJson(path.join(OUT, 'reals.json'), crates[0]);
+// Everything a run drops, its bosses' tables and its trash's combined: what the page prices a dungeon's drops from.
+const tables: PoolChunk = {};
+for (let i = 0; i < readJson<Version | null>(path.join(OUT, 'loot', 'version.json'), null)!.pools; i++) Object.assign(tables, readJson<PoolChunk>(path.join(OUT, 'loot', `pool/${i}.json`), {}));
+const combined = (list: [number, number][], table: 'l' | 's'): [number, number][] => {
+  const units = new Map<number, number>();
+  for (const [id, n] of list) for (const [item, , perKill, f] of tables[id]?.[table] ?? ([] as PoolEntry[])) if (!(f & 1) && perKill) units.set(item, (units.get(item) ?? 0) + perKill * n);
+  return [...units].map(([item, u]): [number, number] => [item, +u.toPrecision(4)]);
+};
+const pools: DungeonPools = {};
+for (const [name, d] of Object.entries(out)) {
+  const boss = new Set(d.bosses), of = { boss: d.mobs.filter(([id]) => boss.has(id)), trash: d.mobs.filter(([id]) => !boss.has(id)) };
+  pools[name] = { boss: combined(of.boss, 'l'), trash: combined(of.trash, 'l'), skins: { boss: combined(of.boss, 's'), trash: combined(of.trash, 's') } };
+}
+writeJson(path.join(OUT, 'dungeon-pools.json'), pools);
 log(`Reals: ${Object.values(out).reduce((s, d) => s + (d.reals?.length ?? 0), 0)} daily bosses in ${Object.values(out).filter((d) => d.reals).length} dungeons${crates[0] ? `, ${crates[0].cost} buy a crate (${crates[0].items.length} items, ${crates[0].opened} opened)` : ''}`);
 // The mobs' own rows take what this step worked out, so a mob's details, Grinding and Dungeons agree: how many a run has
 // of each boss, and of every mob the loot step knows no spawn of. Forever's new raids: AllTheThings' bosses, once a lockout.
