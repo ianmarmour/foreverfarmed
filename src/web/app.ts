@@ -1764,7 +1764,7 @@ function openDungeon(name: string): void {
     <div class="d-prices">
       <div class="d-price"><span>${money(r.perHour)}</span><span class="d-chg flat">gold per hour</span><span></span></div>
       <div class="d-price"><span>${share(r.perRun)}</span><span class="d-chg flat">gold per run</span><span></span></div>
-      <div class="d-price"><span>${durText(r.secs)}</span><span class="d-chg flat">per run at ${fmtInt(S.gdps)} group DPS</span><span></span></div>
+      <div class="d-price"><span>${durText(r.secs)}</span><span class="d-chg flat">per run</span><span></span></div>
     </div>
     <h3 class="d-h">Where the gold comes from</h3>
     <div class="dbar">${shown.map(([, v, c]) => `<i style="width:${(v / r.perRun) * 100}%;background:${c}"></i>`).join('')}</div>
