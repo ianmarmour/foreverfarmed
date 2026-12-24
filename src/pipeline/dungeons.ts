@@ -64,12 +64,14 @@ function newDungeon(place: string, list: MobRow[], missedTrash: number, missedWo
   const byWowhead = missedWowhead > 0 && here.filter((id) => lootedOf(id) >= 100).length >= Math.max(3, here.length * 0.7);
   const count = byWowhead ? lootedOf : killsOf, missed = byWowhead ? missedWowhead : missedTrash, once = middle(here.map(count).filter((k) => k > 0));
   if (!level || here.length < 3 || !once) return null;
+  // A rare is a boss some runs have, looted by all five like one.
+  const boss = new Set([...here, ...list.filter((m) => m[4] === 2 || m[4] === 4).map((m) => m[0])]);
   const rows = list.map((m): [number, number] => {
     const n = count(m[0]) / once;
-    return [m[0], round(here.includes(m[0]) ? (n >= SURE ? 1 : n) : n * missed, 2)];
+    return [m[0], round(boss.has(m[0]) ? (n >= SURE ? 1 : n) : n * missed, 2)];
   }).filter(([, n]) => n > 0);
-  for (const m of list) estimate(m, level, typicalHp(level, here.includes(m[0])), here.includes(m[0]));
-  return { lv: [level, level], mobs: rows, bosses: here, boxes: [], few: 1 };
+  for (const m of list) estimate(m, level, typicalHp(level, boss.has(m[0])), boss.has(m[0]));
+  return { lv: [level, level], mobs: rows, bosses: rows.map(([id]) => id).filter((id) => boss.has(id)), boxes: [], few: 1 };
 }
 
 /** How many of a mob stand in a dungeon at once: its spawn points there (one shared by several mobs counts in part). */

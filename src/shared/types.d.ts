@@ -213,6 +213,6 @@ export interface RealsFile { crate: number; cost: number; opened: number; items:
 /** source/wowhead.json (wowhead.ts): what Wowhead's WoW Forever database has recorded, read by hand for the mobs, crates
  *  and chests our own sources know too little of ("npc:<id>", "item:<id>", "object:<id>"). of: corpses looted (or crates
  *  opened, corpses skinned); items: how many of those had it, and how many at a time when that isn't one; coin: copper
- *  a corpse; rank: 0 normal, 1 elite, 2 rare elite, 3 boss, 4 rare. */
+ *  a corpse; rank: 0 normal, 1 elite, 2 rare elite, 3 boss, 4 rare; pins: where an object stands, map name -> [x %, y %][]. */
 export interface WowheadTable { of: number; items: Record<string, [number, number?]> }
-export type WowheadFile = Record<string, { name: string; day: string; rank?: number; lv?: [number, number]; coin?: number; drops?: WowheadTable; skin?: WowheadTable }>;
+export type WowheadFile = Record<string, { name: string; day: string; rank?: number; lv?: [number, number]; coin?: number; drops?: WowheadTable; skin?: WowheadTable; pins?: Record<string, [number, number][]> }>;

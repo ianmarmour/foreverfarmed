@@ -1,5 +1,5 @@
 // Drops recorded on Wowhead's WoW Forever database, for the mobs our own sources have only a few kills of (Forever's
-// new dungeons) and for what a crate or satchel holds. The pages are read by hand, never by the hourly job, with the
+// new dungeons), for what a crate or satchel holds, and for the herb nodes only Forever has (what they give, and where). The pages are read by hand, never by the hourly job, with the
 // wowhead tool in ianmarmour/loot-ledger; this files its reports in source/wowhead.json, one line a mob, which the loot
 // and dungeon steps read:
 //
@@ -18,7 +18,7 @@ interface Report {
   kind: string;
   id: number;
   wowhead: {
-    fetchedAt: string; name: string; facts: string[];
+    fetchedAt: string; name: string; facts: string[]; maps: { name: string; coords: [number, number][] }[];
     tables: { kind: string; total: number; rows: { id: number; drops: number | null; outOf: number | null; displayedPct: string; stack?: string }[] }[];
   };
 }
@@ -71,6 +71,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       name: w.name, day: w.fetchedAt.slice(0, 10),
       ...(r.kind === 'npc' ? { rank: rankOf(w.facts), ...levels(w.facts) } : {}),
       ...(coin ? { coin } : {}), ...(drops ? { drops } : {}), ...(skin ? { skin } : {}),
+      ...(r.kind === 'object' && w.maps.length ? { pins: Object.fromEntries(w.maps.map((m) => [m.name, m.coords])) } : {}),
     };
     added++;
   }

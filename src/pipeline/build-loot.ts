@@ -375,6 +375,19 @@ interface Recorded {
   coinOpened: number;
   lootShare: number;
 }
+/** How many of an item a drop usually is, for Wowhead's counts of drops without stack sizes: over all recorded ones
+ *  (five or more), else 1.12's. */
+const usualStack = new Map<string, number>();
+{
+  const acc = new Map<string, [number, number]>();
+  for (const m of Object.values(DT)) for (const b of Object.values(m.buckets ?? {})) for (const [i, x] of Object.entries(b.items ?? {})) {
+    const a = acc.get(i) ?? [0, 0];
+    a[0] += x.qty ?? x.drops ?? 0;
+    a[1] += x.drops ?? 0;
+    acc.set(i, a);
+  }
+  for (const [i, [qty, drops]] of acc) if (drops >= 5) usualStack.set(i, qty / drops);
+}
 const COIN_SHARE = 0.73; // of corpses that carry coin at all (over 41 mobs with 15 or more coin drops recorded)
 /** Sums a recorded mob's buckets (by group size): kills, lootable and opened corpses, per-item drops and quantity,
  *  coin; and the corpses Wowhead has recorded, where source/wowhead.json has the mob. */
@@ -403,7 +416,8 @@ function recorded(id: number): Recorded | null {
   r.lootShare = r.kills > 0 ? Math.min(1, r.lootable / r.kills) : 1;
   if (w?.drops) {
     r.opened += w.drops.of;
-    for (const [i, [n, stack = 1]] of Object.entries(w.drops.items)) {
+    for (const [i, [n, listed]] of Object.entries(w.drops.items)) {
+      const stack = listed ?? usualStack.get(i) ?? itemRatio.get(+i) ?? 1;
       if (isQuestItem(+i, C.creatures[id]?.loot?.[i])) continue; // only counted for players on the quest
       const a = r.items.get(+i) ?? { drops: 0, qty: 0 };
       a.drops += n;
@@ -492,7 +506,7 @@ for (const npc of npcIds) {
   // Skinning: Forever recordings once 10+ corpses were skinned, else the 1.12 skinning table.
   const own = DT[npc]?.skins, more = WH[`npc:${npc}`]?.skin;
   const sk = more ? { skinned: more.of + (own?.skinned ?? 0), items: Object.fromEntries([...new Set([...Object.keys(more.items), ...Object.keys(own?.items ?? {})])].map((i) => {
-    const [n, stack = 1] = more.items[i] ?? [0], o = own?.items?.[i];
+    const [n, stack = usualStack.get(i) ?? 1] = more.items[i] ?? [0], o = own?.items?.[i];
     return [i, { drops: n + (o?.drops ?? 0), qty: n * stack + (o?.qty ?? o?.drops ?? 0) }];
   })) } : own;
   const skinned = sk?.skinned ?? 0;

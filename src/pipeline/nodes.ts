@@ -4,8 +4,10 @@
 //     one time and Mithril the next) is listed once per node there; those become one site with a list of nodes.
 //     Zones QuestieDB has no spots for yet (Forever's new zones: Mount Hyjal, Riverglades, Shen'dralas, Zephras Isle)
 //     take theirs from GatherMate2_Data (its Forever node positions, taken from Wowhead's map pins), matched to the
-//     nodes by name (a name is the 1.12 object of that name that spawns most, not its rare event copies). Its Forever-only nodes have no 1.12 data: Demonsage's yields are Wowhead's recorded ones; Marefoil's
-//     and Heavy Thorium Vein's skill, yields and swings are estimates from the nearest 1.12 nodes until one is recorded.
+//     nodes by name (a name is the 1.12 object of that name that spawns most, not its rare event copies). Its Forever-only nodes have no 1.12 data:
+//     Demonsage's and Marefoil's yields are the gathers Wowhead has recorded (source/wowhead.json, with Marefoil's spots,
+//     which GatherMate2_Data has none of); Heavy Thorium Vein's skill, yields and swings are estimates from the nearest
+//     1.12 nodes until one is recorded.
 //   up at once and respawn: CMaNGOS 1.12 (source/classic.json.gz). Its pools keep only some of a zone's spawns of a node
 //     up; that share, from the 1.12 spawns inside the zone, applies to Forever's sites. A node 1.12 doesn't have in the
 //     zone takes its share across every zone; one 1.12 doesn't have at all counts as always up.
@@ -13,11 +15,11 @@
 //   zone map % <-> world yards: the client's UiMapAssignment (state/maps, saved by npm run maps).
 import path from 'node:path';
 import fs from 'node:fs';
-import type { FightsFile, HostileFile, Maps, NodesFile } from '../shared/types.d.ts';
+import type { FightsFile, HostileFile, Maps, NodesFile, WowheadFile } from '../shared/types.d.ts';
 import { dpsByLevel, loadClassic, type ClassicNode } from './lib/classic.ts';
 import { aggroRadius } from './lib/paths.ts';
 import { Sources, parseCsv } from './lib/sources.ts';
-import { OUT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
+import { OUT, ROOT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
 const SAME_SITE = 3; // yards: points this close are one spot
 const HEIGHT_MATCH = 10; // yards: a Forever spot and a 1.12 spawn this close are the same spawn
@@ -159,15 +161,20 @@ const gmData = (text: string): Map<number, [number, number, number][]> => {
 };
 // Forever-only nodes: estimates from the nearest 1.12 nodes (made-up object ids below zero, by GatherMate2's id).
 const ofName = (n: string) => Object.entries(out.types).find(([, t]) => t[0] === n);
-const topHerbs = Object.values(out.types).filter((t) => t[1] === 'h' && t[2] >= 270);
-const herbUnits = round(median(topHerbs.map((t) => t[3][0]?.[2] ?? 1)), 2);
+const WH = readJson<WowheadFile>(path.join(ROOT, 'source', 'wowhead.json'), {});
+/** What a node gives, from the gathers Wowhead has recorded: [item, % of gathers, units a gather]. The lotuses are left
+ *  out: Black Lotus is added below as the hotfix has it, and Death Lotus comes with the Lotus Claw glove enchant, so
+ *  the page adds it when that's chosen. */
+const LOTUSES = new Set([13468, 248822]);
+const gathered = (object: number): [number, number, number][] => {
+  const t = WH[`object:${object}`]?.drops;
+  return t ? Object.entries(t.items).filter(([item, [n]]) => !LOTUSES.has(+item) && n / t.of >= 0.02).map(([item, [n, each = 1]]): [number, number, number] => [+item, round((n / t.of) * 100, 1), round((n / t.of) * each, 3)]) : [];
+};
 const rich = ofName('Rich Thorium Vein')?.[1];
 const ESTIMATED: Record<string, NodesFile['types'][string]> = {
-  // Demonsage: what 1,616 gathers gave, recorded by Wowhead's WoW Forever looter (each 1-3, so 2 a time): Mountain
-  // Silversage 94%, Demonsage 88%, Stranglevine (a Scarce material) 12%. Death Lotus (7%) comes with the Lotus Claw glove
-  // enchant, so the page adds it when that's chosen.
-  '-4401': ['Demonsage', 'h', 300, [[13465, 94, 1.88], [248821, 88, 1.76], [249274, 12, 0.12]], 300, 1],
-  '-4402': ['Marefoil', 'h', 300, [[248823, 100, herbUnits]], 300, 1],
+  // Each gives a 1.12 herb and its own: Mountain Silversage and Demonsage, Dreamfoil and Marefoil.
+  '-4401': ['Demonsage', 'h', 300, gathered(566786), 300, 1],
+  '-4402': ['Marefoil', 'h', 300, gathered(566788), 300, 1],
   ...(rich ? { '-4201': ['Heavy Thorium Vein', 'o', 300, rich[3].map(([item, p, n]): [number, number, number] => [item === 10620 ? 248815 : item, p, n]), rich[4], rich[5]] as NodesFile['types'][string] } : {}),
 };
 // Blizzard's December 17, 2026 hotfix, which 1.12's loot and Wowhead's record come before: "the average number of herbs
@@ -206,6 +213,9 @@ for (const [kind, data, sec] of [['h', GM.herbs, 'Herb Gathering'], ['o', GM.ore
     if (!zone || !where || questieZones.has(zone)) continue;
     const z = (out.zones[zone] ??= { map: where.map, box: where.box, sites: [], up: {} });
     const [minX, minY, maxX, maxY] = where.box, yx = (maxY - minY) / 100, yy = (maxX - minX) / 100;
+    // Marefoil, which GatherMate2_Data has no spots of: Wowhead's map pins.
+    const marefoil = kind === 'h' ? WH['object:566788']?.pins?.[maps[zone]?.[1] ?? ''] ?? [] : [];
+    if (marefoil.length && !list.some(([, , gid]) => gid === 4402)) list.push(...marefoil.map(([x, y]): [number, number, number] => [x, y, 4402]));
     for (const [px, py, gid] of list) {
       const ids = typesFor.get(gid);
       if (!ids) { gmUnknown++; continue; }
