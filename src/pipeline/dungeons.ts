@@ -43,14 +43,23 @@ for (const m of mobs) {
   if (m[6] === 'd' && c?.hp && c.level && c.rank === 1 && (n >= 3 || n === 1)) eliteHp.push({ level: c.level, hp: c.hp, boss: n === 1 });
 }
 const typicalHp = (level: number, boss: boolean): number => middle(eliteHp.filter((e) => e.boss === boss && Math.abs(e.level - level) <= 3).map((e) => e.hp));
+const ESTIMATED = 64; // the mob row's flag: its level and health are the dungeon's typical ones
+/** Fills in a mob no source has a level for: its level, health and rank (all elites in there), and a boss up once. */
+function estimate(m: MobRow, level: number, hp: number, boss: boolean, rank = 1): void {
+  if (!m[3] || m[10] & ESTIMATED) { m[2] = m[3] = level; m[10] |= ESTIMATED; }
+  m[4] ||= rank;
+  m[15] ||= hp;
+  if (boss) m[14] ||= 1;
+}
 function newDungeon(place: string, list: MobRow[], missedTrash: number): DungeonsFile[string] | null {
   const { level, bosses } = attOf(place);
   const here = bosses.filter((id) => list.some((m) => m[0] === id)), once = middle(here.map(killsOf).filter((k) => k > 0));
   if (!level || here.length < 3 || !once) return null;
-  const rows = list.map((m): [number, number, number] => {
-    const boss = here.includes(m[0]), n = killsOf(m[0]) / once;
-    return [m[0], round(boss ? Math.min(1, n) : n * missedTrash, 2), typicalHp(level, boss)];
+  const rows = list.map((m): [number, number] => {
+    const n = killsOf(m[0]) / once;
+    return [m[0], round(here.includes(m[0]) ? Math.min(1, n) : n * missedTrash, 2)];
   }).filter(([, n]) => n > 0);
+  for (const m of list) estimate(m, level, typicalHp(level, here.includes(m[0])), here.includes(m[0]));
   return { lv: [level, level], mobs: rows, bosses: here, boxes: [], few: 1 };
 }
 
@@ -235,4 +244,13 @@ const missed = Object.entries(out).map(([name, d]) => settleBosses(name, d)).fil
 log(`trash is recorded ${round(missedTrash, 1)} times less fully than bosses (${missed.length} dungeons, ${round(Math.min(...missed), 1)} to ${round(Math.max(...missed), 1)})`);
 for (const [place, list] of fresh) out[place] = newDungeon(place, list, missedTrash) ?? entry(list, (m) => Math.max(1, m[7]), []);
 writeJson(path.join(OUT, 'dungeons.json'), out);
+// The mobs' own rows take what this step worked out, so a mob's details, Grinding and Dungeons agree: how many a run has
+// of each boss, and of every mob the loot step knows no spawn of. Forever's new raids: AllTheThings' bosses, once a lockout.
+const aRun = new Map<number, number>(), bossIds = new Set(Object.values(out).flatMap((d) => d.bosses ?? []));
+for (const d of Object.values(out)) for (const [id, n] of d.mobs) aRun.set(id, (aRun.get(id) ?? 0) + n);
+for (const [id, n] of aRun) { const m = rowOf.get(id)!; if (bossIds.has(id) || !m[14] || m[10] & ESTIMATED) m[14] = round(n, 2); }
+for (const d of Object.values(out)) for (const [id] of d.mobs) { const m = rowOf.get(id)!, boss = bossIds.has(id); if (!m[3]) estimate(m, d.lv[1], typicalHp(d.lv[1], boss), boss); }
+for (const place of ['Hyjal Summit', 'Barrow Deeps'])
+  for (const id of attOf(place).bosses) { const m = rowOf.get(id); if (m && m[5] === place) estimate(m, 63, 0, true, 3); }
+writeJson(path.join(OUT, 'loot', 'mobs.json'), mobs);
 log(`${Object.keys(out).length} dungeons, ${Object.values(out).reduce((s, d) => s + d.boxes.length, 0)} kinds of lootable object in them`);

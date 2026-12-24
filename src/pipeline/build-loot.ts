@@ -26,7 +26,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Category, Items, Kind, MobRow, PoolChunk, PoolEntry, Quality, Source, Sources as ItemSources, Version } from '../shared/types.d.ts';
-import { attDungeon, loadAtt } from './lib/att.ts';
+import { attDungeon, attDungeonNames, loadAtt } from './lib/att.ts';
 import { api, token, type LocalizedName } from './lib/blizzard.ts';
 import { CLASSIC_FILE, dpsByLevel, loadClassic, type LootTable } from './lib/classic.ts';
 import { LANGS, type Lang, Sources } from './lib/sources.ts';
@@ -477,7 +477,8 @@ for (const npc of npcIds) {
 }
 
 /* ---------- mobs ---------- */
-const npcName = (id: number): string | null => Q.npc.get(id)?.name || creatureName(id)?.en || DT[id]?.name || A.npc[id]?.[0] || N.get(id)?.name || null;
+const attNames = attDungeonNames(path.join(STATE, 'src'));
+const npcName = (id: number): string | null => Q.npc.get(id)?.name || creatureName(id)?.en || DT[id]?.name || A.npc[id]?.[0] || N.get(id)?.name || attNames.get(id) || null;
 const mobs: MobRow[] = [];
 for (const [npc, list] of pools) {
   // No name anywhere (Drop Tables recorded it by number only): kept for now if enough players recorded it to place it.
