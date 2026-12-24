@@ -21,9 +21,18 @@ const downloadClientFile = async (fileId: number | string): Promise<Buffer> => {
   return file;
 };
 
+/** Which version of a table to download. */
+interface TableOptions {
+  /** The language of its texts, such as `deDE`. Leave it out for English. */
+  readonly locale?: string;
+  /** Whether to add what Blizzard changed since the build came out. */
+  readonly hasHotfixes?: boolean;
+}
+
 /** Downloads a table of the game client as comma-separated text. */
-const downloadClientTable = async (name: string, build: string): Promise<string> => {
-  const file = await download(`https://wago.tools/db2/${name}/csv?build=${build}`);
+const downloadClientTable = async (name: string, build: string, { locale, hasHotfixes }: TableOptions = {}): Promise<string> => {
+  const query = [`build=${build}`, ...(locale ? [`locale=${locale}`] : []), ...(hasHotfixes ? ['useHotfixes'] : [])];
+  const file = await download(`https://wago.tools/db2/${name}/csv?${query.join('&')}`);
   const text = file?.toString('utf8') ?? '';
   if (!/^(\w+,)*ID,/.test(text)) throw new Error(`wago.tools doesn't have the table ${name} of build ${build}.`);
   return text;

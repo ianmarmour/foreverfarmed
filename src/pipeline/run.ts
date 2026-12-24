@@ -8,6 +8,7 @@ import { iconsStep } from './pictures/icons.ts';
 import { mapsStep } from './pictures/maps.ts';
 import { minimapStep } from './pictures/minimap.ts';
 import type { PipelineStep, StepName } from './step.ts';
+import { tipsStep } from './tooltips/tips.ts';
 
 /** A step that is still a script of its own. */
 const createScriptStep = (name: StepName, script: string): PipelineStep => ({
@@ -24,7 +25,7 @@ const STEPS: readonly PipelineStep[] = [
   createScriptStep('loot', 'build-loot.ts'),
   auctionsStep,
   iconsStep,
-  createScriptStep('tips', 'tips.ts'),
+  tipsStep,
   mapsStep,
   createScriptStep('nodes', 'nodes.ts'),
   createScriptStep('dungeons', 'dungeons.ts'),
