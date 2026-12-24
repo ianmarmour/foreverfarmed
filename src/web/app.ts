@@ -1696,7 +1696,7 @@ function renderDungeonTable(): void {
   const share = (c: number, g: number): string => money(c / g, true);
   $('#dgrid tbody').innerHTML = !rows.length ? '<tr><td class="empty" colspan="8">No dungeon matches. Try another search.</td></tr>' : rows.map((r, i) => `<tr data-dungeon="${esc(r.name)}">
       <td class="rk col-rk">${i + 1}</td>
-      <td class="item mob"><b>${esc(r.name)}</b><small>${r.lv[1] ? `level ${r.lv[0] === r.lv[1] ? r.lv[0] : `${r.lv[0]}–${r.lv[1]}`} · ` : ''}${fmtInt(r.kills)} kills${r.few ? ' · <span class="few" title="One of Forever\'s new dungeons: only a few sightings of each mob so far, and no chests known.">few records</span>' : ''}</small></td>
+      <td class="item mob"><b>${esc(r.name)}</b><small>${r.lv[1] ? `level ${r.lv[0] === r.lv[1] ? r.lv[0] : `${r.lv[0]}–${r.lv[1]}`} · ` : ''}${fmtInt(r.kills)} kills</small></td>
       <td class="gold big">${money(r.perHour, true)}</td>
       <td>${share(r.perRun, r.group)}</td>
       <td class="col-lap">${durText(r.secs)}</td>
@@ -1740,7 +1740,7 @@ function openDungeon(name: string): void {
   };
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
-    <div class="d-head"><div><div class="d-name">${esc(r.name)}</div><div class="d-sub">${r.group}-player dungeon${r.lv[1] ? ` · level ${r.lv[0]}–${r.lv[1]}` : ''} · ${fmtInt(r.kills)} kills${r.few ? ' · few records' : ''}</div></div></div>
+    <div class="d-head"><div><div class="d-name">${esc(r.name)}</div><div class="d-sub">${r.group}-player dungeon${r.lv[1] ? ` · level ${r.lv[0]}–${r.lv[1]}` : ''} · ${fmtInt(r.kills)} kills</div></div></div>
     <div class="d-prices">
       <div class="d-price"><span>${money(r.perHour)}</span><span class="d-chg flat">gold per hour, your share</span><span></span></div>
       <div class="d-price"><span>${share(r.perRun)}</span><span class="d-chg flat">gold per run, your share (${money(r.perRun, true)} for the group)</span><span></span></div>
