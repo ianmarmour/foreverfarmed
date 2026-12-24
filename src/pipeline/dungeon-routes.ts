@@ -40,9 +40,12 @@ const DOORS: Record<string, Point> = {
   'Scarlet Monastery Graveyard': [1687.27, 1050.09, 18.68], 'Scarlet Monastery Library': [253.67, -206.62, 18.68], 'Scarlet Monastery Armory': [1608.1, -318.92, 18.67], 'Scarlet Monastery Cathedral': [853.18, 1319.18, 18.67],
   'Lower Blackrock Spire': [78.35, -226.84, 49.77], 'Upper Blackrock Spire': [78.35, -226.84, 49.77], 'Blackrock Depths': [456.93, 34.09, -68.09], Scholomance: [190.82, 126.33, 137.23],
   'Stratholme Live': [3392.84, -3364.44, 142.97], 'Stratholme Undead': [3590.87, -3643.22, 138.49], Maraudon: [755.08, -617.7, -32.92],
-  "The Shaper's Terrace": [-5908.3, -998.3, 8.6], // by the pond everyone jumps into
+  "The Shaper's Terrace": [-5908.3, -998.3, 8.6], 'Hall of Thanes': [-103.8, 5.3, 510.9], // by the pond everyone jumps into; the foot of the stairs from Ironforge
   'Dire Maul East': [47.45, -153.67, -2.71], 'Dire Maul West': [-65.66, 159.56, -3.46], 'Dire Maul North': [254.92, -19.46, -2.56],
 };
+/** Doors that stay closed, by the way a written guide goes round them (Warcraft Tavern's): Faldrim's hall is entered from the
+ *  west corridor and left by the south-eastern one. */
+const SHUT: Record<string, Point[]> = { 'Hall of Thanes': [[9, 0, 500], [99, 0, 500], [-12, -30, 487]] };
 /** Where a script brings a boss (or moves him before he's fought), from CMaNGOS' scripts and summon tables; for one that
  *  comes with another mob, that mob. */
 const SCRIPTED: Record<number, Point | number> = {
@@ -139,9 +142,9 @@ function runOf(name: string): { run: Run; ordered: (id: number) => boolean; rate
   const ids = [...new Set([...spawns, ...scripted].map((s) => s.id))], stops = questStops(name);
   const option = (id: number): boolean => bosses.has(id) && !goal(id) && (n.get(id) ?? 0) >= SURE;
   return {
-    run: { door: DOORS[name]!, spawns, scripted, quests: stops.map((s, i) => ({ key: String(i), at: s.at })), gates, level: d.lv[1] || 60, mob: fact, boss: (id) => bosses.has(id), goal, option, order: () => -1, after: (id) => AFTER[id] ?? 0, want },
+    run: { door: DOORS[name]!, ...(SHUT[name] ? { shut: SHUT[name] } : {}), spawns, scripted, quests: stops.map((s, i) => ({ key: String(i), at: s.at })), gates, level: d.lv[1] || 60, mob: fact, boss: (id) => bosses.has(id), goal, option, order: () => -1, after: (id) => AFTER[id] ?? 0, want },
     // One a quest summons has no place in the order.
-    ordered: (id) => here.has(id) || listed.has(id) || !!ORDER[id], rate, also, stops, facts: [map, DOORS[name], spawns, scripted, also, stops, gates, d.lv, ids.map((id) => [id, fact(id), bosses.has(id), goal(id), AFTER[id] ?? 0, round(want(id), 1)]), S!.runs[name]!.things, d.boxes.map((b) => b[5])],
+    ordered: (id) => here.has(id) || listed.has(id) || !!ORDER[id], rate, also, stops, facts: [map, DOORS[name], ...(SHUT[name] ? [SHUT[name]] : []), spawns, scripted, also, stops, gates, d.lv, ids.map((id) => [id, fact(id), bosses.has(id), goal(id), AFTER[id] ?? 0, round(want(id), 1)]), S!.runs[name]!.things, d.boxes.map((b) => b[5])],
   };
 }
 

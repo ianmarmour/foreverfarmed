@@ -174,6 +174,8 @@ export type ShapesFile = number[][];
 export interface RoutesIndex {
   /** when the loops were worked out (unix seconds) */
   built: number;
+  /** yards off a loop that a node still shows on the minimap */
+  sight: number;
   /** the settings worked out: a combination's number is
    *  ((hops * speeds.length + speed) * falls.length + fall) * skills.length + skill */
   hops: number[];
@@ -187,13 +189,15 @@ export interface RoutesIndex {
   /** zone (area id) -> per combination: the loop's index in the zone's file (routes/<zone>.json), or -1 for none */
   zones: Record<string, { name: string; combos: number[]; loops: RouteSummary[] }>;
 }
-/** What an hour of a loop is worked out from (web/picks.ts): [seconds riding a lap, spots, highest skill on it, health of the
+/** What an hour of a loop is worked out from (web/picks.ts): [seconds riding a lap, spots in sight, highest skill on it, health of the
  *  mobs fought on the way (in the riding seconds, at the reference damage a second, routes.ts's DPS), per pool of a node:
- *  [node, how many it keeps up, the share of its spots on the loop, health of the mobs fought at one of its nodes][]]. */
-export type RouteSummary = [number, number, number, number, [number, number, number, number][]];
-/** One zone's loops (public/data/routes/<zone>.json), to draw: per loop, stop by stop: [site, seconds at the stop,
- *  seconds riding to the next stop, the line ridden (x, y pairs in hundredths of a percent of the zone map)]. */
-export type RouteLines = [number, number, number, number[]][][];
+ *  [node, how many it keeps up, the share of its spots in sight, health of the mobs fought at one of its nodes, seconds it takes
+ *  to turn off for one][]]. */
+export type RouteSummary = [number, number, number, number, [number, number, number, number, number][]];
+/** One zone's loops (public/data/routes/<zone>.json), to draw: per loop, the sites in sight that are ridden to when a node is up, and
+ *  stop by stop [site, seconds spent on nodes on the way to the next stop, seconds riding there, the line ridden (x, y pairs in
+ *  hundredths of a percent of the zone map)]. */
+export type RouteLines = [number[], [number, number, number, number[]][]][];
 
 /** Mobs that attack a level-60 gatherer, per zone (state/terrain/hostile.json, made by nodes.ts for paths.ts):
  *  [x %, y % of the zone map, level, health, elite (1) or not (0)]. */
@@ -254,6 +258,7 @@ export interface RealsFile { crate: number; cost: number; opened: number; items:
 /** source/wowhead.json (wowhead.ts): what Wowhead's WoW Forever database has recorded, read by hand for the mobs, crates
  *  and chests our own sources know too little of ("npc:<id>", "item:<id>", "object:<id>"). of: corpses looted (or crates
  *  opened, corpses skinned); items: how many of those had it, and how many at a time when that isn't one; coin: copper
- *  a corpse; rank: 0 normal, 1 elite, 2 rare elite, 3 boss, 4 rare; pins: where an object stands, map name -> [x %, y %][]. */
+ *  a corpse; rank: 0 normal, 1 elite, 2 rare elite, 3 boss, 4 rare; pins: where an object stands, or a mob of one of
+ *  the new dungeons placed from its pins (lib/pinned.ts) was looted, map name -> [x %, y %][]. */
 export interface WowheadTable { of: number; items: Record<string, [number, number?]> }
 export type WowheadFile = Record<string, { name: string; day: string; rank?: number; lv?: [number, number]; coin?: number; drops?: WowheadTable; skin?: WowheadTable; pins?: Record<string, [number, number][]> }>;

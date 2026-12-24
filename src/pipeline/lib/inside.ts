@@ -159,6 +159,13 @@ export const placeOf = (g: Inside, i: number): [number, number, number] => {
   return [g.x0 - (r + 0.5) * CELL, g.y0 - (k + 0.5) * CELL, g.z[i]!];
 };
 
+/** Shuts a door the game keeps closed: nothing leads onto the floors within some yards of it any more. */
+export function shut(g: Inside, [x, y, z]: [number, number, number], yards = 5): void {
+  const closed = new Uint8Array(g.cell.length);
+  for (let i = 0; i < closed.length; i++) { const p = placeOf(g, i); if (Math.hypot(p[0] - x, p[1] - y) <= yards && Math.abs(p[2] - z) < 6) closed[i] = 1; }
+  for (const links of [g.next, g.drop]) for (let i = 0; i < links.length; i++) if (links[i]! >= 0 && closed[links[i]!]) links[i] = -1;
+}
+
 /** Every floor that can be walked to (or dropped to) from one: 1. */
 export function reachable(g: Inside, from: number): Uint8Array {
   const ok = new Uint8Array(g.cell.length), todo = [from];

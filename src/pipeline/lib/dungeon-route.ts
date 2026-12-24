@@ -11,7 +11,7 @@
 //     what's right next to it (NEXT yards) always when none of it is elite: nobody hugs a wall to get around a few lashers.
 //   What opens a boss's door is killed before it (gates).
 //   Optional bosses and quest stops are taken when they make the run at most SIDE seconds longer (a boss's own fight aside).
-import { CELL, around, floorAt, insideOf, leapTo, markWalk, placeOf, quickest, reachable, spread, type Inside } from './inside.ts';
+import { CELL, around, floorAt, insideOf, leapTo, markWalk, placeOf, quickest, reachable, shut, spread, type Inside } from './inside.ts';
 
 const SPEED = 7; // yards a second on foot
 const PACK = 9;
@@ -29,6 +29,8 @@ type Point = [number, number, number];
 export interface Spawn { id: number; at: Point; /** how many of it are there on average */ n: number }
 export interface Run {
   door: Point;
+  /** doors that stay closed */
+  shut?: Point[];
   /** everything that stands there */
   spawns: Spawn[];
   /** what a script brings: it notices no one, and is fought where it comes */
@@ -63,6 +65,7 @@ export function boxOf(run: Run): [Point, Point] {
 
 export function findRoute(run: Run, solids: Float32Array[]): Route {
   const g = insideOf(solids, boxOf(run).flat() as [number, number, number, number, number, number]);
+  for (const at of run.shut ?? []) shut(g, at);
   const door = floorAt(g, ...run.door, 6);
   if (door < 0) throw new Error('no floor at the entrance');
   let ok = reachable(g, door);

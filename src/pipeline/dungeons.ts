@@ -8,6 +8,7 @@ import path from 'node:path';
 import type { DungeonsFile, DungeonSpawns, MobRow, RealsFile, WowheadFile } from '../shared/types.d.ts';
 import { attDungeon, type AttDungeon } from './lib/att.ts';
 import { loadClassic } from './lib/classic.ts';
+import { PINNED, spotsOf } from './lib/pinned.ts';
 import { Sources } from './lib/sources.ts';
 import { ROOT, OUT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
@@ -301,6 +302,11 @@ const GUIDED: Record<string, { map: number; bosses: [number, number, number, num
     [261809, -5845.3, -1597.2, 37], [261993, -6097.1, -1900.1, 53], // Nanaya, King Op
   ] },
 };
+// Others from Wowhead's map pins of what was looted there: as many spots of each mob as a run has of it.
+for (const [place, { map, name, top, left, high, wide, above }] of Object.entries(PINNED)) {
+  const mobs = (out[place]?.mobs ?? []).flatMap(([id, n]) => { const pins = (WH[`npc:${id}`]?.pins?.[name] ?? []).map(([x, y]): [number, number] => [top - (y / 100) * high, left - (x / 100) * wide]), spots = spotsOf(pins, Math.max(1, Math.round(n))); return spots.map(([x, y]): [number, number, number, number, number] => [id, round(x, 1), round(y, 1), above, round(n / spots.length, 3)]); });
+  if (mobs.length) spawned[place] = { map, place, calm: [], mobs, things: [] };
+}
 for (const [place, { map, bosses }] of Object.entries(GUIDED)) { const here = new Set(out[place]?.bosses); if (here.size) spawned[place] = { map, place, calm: [], mobs: bosses.filter(([id]) => here.has(id)).map(([id, x, y, z]) => [id, x, y, z, 1]), things: [] }; }
 for (const d of Object.values(out)) { const reals = d.mobs.map(([id]) => id).filter((id) => realBosses.has(id)); if (reals.length) d.reals = reals; }
 writeJson(path.join(OUT, 'dungeons.json'), out);

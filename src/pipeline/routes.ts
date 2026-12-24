@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { HouseFile, Items, Maps, NodesFile, PathsFile, RouteLines, RoutesIndex, RouteSummary, ShapesFile } from '../shared/types.d.ts';
 import { REF_DPS } from './lib/paths.ts';
-import { bestRoute, type RouteInput } from './lib/routes.ts';
+import { bestRoute, SIGHT, type RouteInput } from './lib/routes.ts';
 import { OUT, ROOT, STATE, logger, readJson, writeJson } from './lib/util.ts';
 
 const SPEEDS = [7, 9.8, 11.2, 14]; // walking, travel form, mount, epic mount (yards a second)
@@ -55,7 +55,7 @@ const doneFile = path.join(STATE, 'terrain', 'routes.json');
 const started = Date.now(), BUDGET = (Number(process.env.ROUTES_MINUTES) || 12) * 60_000;
 let left = 0;
 // ROUTES_ZONES=40,361 works out only those zones (for trying changes, or a share of them, several at once); the rest are
-// left as they are.
+// left as they are (then once without it, for any zone lost when two saved the index at the same moment).
 const only = process.env.ROUTES_ZONES ? new Set(process.env.ROUTES_ZONES.split(',')) : null;
 const done = readJson<Record<string, string>>(doneFile, {}), did: Record<string, string> = {};
 
@@ -65,9 +65,9 @@ for (const { kind, skills, pathSuffix, dir, label } of [
 ]) {
   fs.mkdirSync(dir, { recursive: true });
   const indexFile = path.join(dir, 'index.json');
-  const was = readJson<RoutesIndex | null>(indexFile, null), old = was?.types ? was : null; // one from before the pools: all worked out again
+  const was = readJson<RoutesIndex | null>(indexFile, null), old = was?.sight === SIGHT ? was : null; // another sight, or a file from before it: all worked out again
   const stale = !old || now - old.built > WEEK; // prices: once a week
-  const index: RoutesIndex = { built: stale ? now : old!.built, hops: HOPS, speeds: SPEEDS, falls: FALLS, skills, dps: DPS, types: {}, zones: {} };
+  const index: RoutesIndex = { built: stale ? now : old!.built, sight: SIGHT, hops: HOPS, speeds: SPEEDS, falls: FALLS, skills, dps: DPS, types: {}, zones: {} };
   let worked = 0;
   for (const [zone, z] of Object.entries(nodes.zones)) {
     const pathsFile = path.join(OUT, 'paths', `${zone}${pathSuffix}.json`), shapesFile = path.join(OUT, 'paths', `${zone}${pathSuffix}.shapes.json`);
@@ -88,7 +88,7 @@ for (const { kind, skills, pathSuffix, dir, label } of [
     const shapes = readJson<ShapesFile>(shapesFile, []);
     const combos: number[] = [], loops: RouteSummary[] = [], lines: RouteLines = [], seen = new Map<string, number>();
     // Each setting's winner seeds the search for the settings that can ride it too (layering on, a higher skill).
-    const won = new Map<string, number[]>(), times: RouteInput['times'] = new Map(), same = new Map<string, number>();
+    const won = new Map<string, number[]>(), ways: RouteInput['ways'] = new Map(), same = new Map<string, number>();
     HOPS.forEach((hops, h) => SPEEDS.forEach((speed) => FALLS.forEach((_, f) => skills.forEach((skill, k) => {
       // A skill step that opens nothing new here has the loop of the one before.
       const as = `${hops}|${speed}|${f}|${ids.filter((id) => nodes.types[id]![2] <= skill)}`, twin = same.get(as);
@@ -97,14 +97,14 @@ for (const { kind, skills, pathSuffix, dir, label } of [
       // Each stop: gathering (2 s, or 2 s a swing at a vein), then 3 s to summon a mount again, or a global cooldown back
       // into travel form.
       const remountSecs = speed >= 11 ? 3 : speed > 7 ? 1.5 : 0;
-      const r = bestRoute({ zone: z, types: nodes.types, paths, shapes, valueOf, polishMs: 120, tries, times }, { kind, skill, speed, fall: f, gatherSecs: GATHER, remountSecs, dps: DPS, hops });
+      const r = bestRoute({ zone: z, types: nodes.types, paths, shapes, valueOf, tries, ways }, { kind, skill, speed, fall: f, gatherSecs: GATHER, remountSecs, dps: DPS, hops });
       if (!r || r.perHour <= 0) { same.set(as, -1); combos.push(-1); return; }
       won.set(`${h}|${speed}|${f}|${k}`, r.order);
       // Settings that end on the same loop share it: the same lap, yields and lines (a loop's yields change with the
       // skill and its times with the fall setting, so only an exact match is shared).
-      const top = Math.max(...r.order.flatMap((i) => z.sites[i]![2].map((id) => (nodes.types[id]?.[1] === kind ? nodes.types[id]![2] : 0))));
-      const summary: RouteSummary = [Math.round(r.rideSecs), r.order.length, top, Math.round(r.roadHp), r.pools.map(([id, up, on, hp]) => [id, +up.toFixed(2), +on.toFixed(3), Math.round(hp)])];
-      const drawn = r.legs.map((l): [number, number, number, number[]] => [l.site, +l.stop.toFixed(1), +l.secs.toFixed(1), l.line]);
+      const top = Math.max(...r.seen.flatMap((i) => z.sites[i]![2].map((id) => (nodes.types[id]?.[1] === kind ? nodes.types[id]![2] : 0))));
+      const summary: RouteSummary = [Math.round(r.rideSecs), r.seen.length, top, Math.round(r.roadHp), r.pools.map(([id, up, on, hp, aside]) => [id, +up.toFixed(2), +on.toFixed(3), Math.round(hp), +aside.toFixed(1)])];
+      const drawn: RouteLines[number] = [r.seen, r.legs.map((l) => [l.site, +l.stop.toFixed(1), +l.secs.toFixed(1), l.line])];
       const sig = crypto.createHash('sha1').update(JSON.stringify([summary, drawn])).digest('hex');
       let at = seen.get(sig);
       if (at === undefined) {
@@ -124,7 +124,7 @@ for (const { kind, skills, pathSuffix, dir, label } of [
   }
   // The others, as they are by now: another process may have worked them out.
   const latest = only ? readJson<RoutesIndex | null>(indexFile, null) : null;
-  if (latest?.types) index.zones = Object.fromEntries(Object.keys(nodes.zones).flatMap((z) => { const v = index.zones[z] ?? latest.zones[z]; return v ? [[z, v]] : []; }));
+  if (latest?.sight === SIGHT) index.zones = Object.fromEntries(Object.keys(nodes.zones).flatMap((z) => { const v = index.zones[z] ?? latest.zones[z]; return v ? [[z, v]] : []; }));
   for (const z of Object.values(index.zones)) for (const l of z.loops) for (const [id] of l[4]) { const t = nodes.types[id]; if (t) index.types[id] = [t[3], t[4], t[5]]; }
   writeJson(indexFile, index);
   log(`${label}${worked} zones worked out, ${Object.keys(index.zones).length} in all${stale ? ' (prices refreshed)' : ''}${left ? `, ${left} left for the next run (out of time)` : ''}`);

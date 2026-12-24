@@ -9,10 +9,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { WowheadFile, WowheadTable } from '../shared/types.d.ts';
+import { PINNED } from './lib/pinned.ts';
 import { ROOT, logger, readJson } from './lib/util.ts';
 
 const log = logger('wowhead');
 const FILE = path.join(ROOT, 'source', 'wowhead.json');
+const PLACED = new Set(Object.values(PINNED).map((p) => p.name)); // dungeons whose mobs' pins are kept
 /** The part of the tool's report read here. */
 interface Report {
   kind: string;
@@ -71,7 +73,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       name: w.name, day: w.fetchedAt.slice(0, 10),
       ...(r.kind === 'npc' ? { rank: rankOf(w.facts), ...levels(w.facts) } : {}),
       ...(coin ? { coin } : {}), ...(drops ? { drops } : {}), ...(skin ? { skin } : {}),
-      ...(r.kind === 'object' && w.maps.length ? { pins: Object.fromEntries(w.maps.map((m) => [m.name, m.coords])) } : {}),
+      ...((maps) => (maps.length ? { pins: Object.fromEntries(maps.map((m) => [m.name, m.coords])) } : {}))(r.kind === 'object' ? w.maps : w.maps.filter((m) => PLACED.has(m.name))),
     };
     added++;
   }

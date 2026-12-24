@@ -2,10 +2,11 @@
 // speed and fall setting, valued at reference prices. Pure computation: npm run routes works out every zone's loops with it
 // ahead of time (src/pipeline/routes.ts).
 //
-// A loop is ridden over and over. Each lap: ride every leg (terrain paths from public/data/paths, ground and swim
-// yards), and stop at each site that has a node up (gathering, then remounting; an ore vein takes several swings, each
-// with its own loot). How many an hour finds is src/web/picks.ts: a node's pools keep a share of its spots up
-// (public/data/nodes.json), and a picked one comes back after its respawn anywhere in its pool, on the loop or off it.
+// A loop is a line past the zone's clusters, ridden over and over. The minimap shows which spots in sight of it have a node
+// up, and only those are ridden to: off the line, gather (an ore vein takes several swings, each with its own loot), remount
+// and on. The line runs over terrain paths (public/data/paths, ground and swim yards) from stop to stop, a few of the spots;
+// a node worth less than its time is left. How many an hour finds is src/web/picks.ts: a node's pools keep a share of their
+// spots up (public/data/nodes.json), and a picked one comes back after its respawn anywhere in its pool, in sight or not.
 // Mobs cost time: riding past them (the seconds the paths file gives each leg: fights
 // worked out at its reference damage a second), and fighting the ones in reach of a site when stopping there (their
 // health at the character's damage a second, elites the same; a site where that pull would overwhelm the gatherer is skipped).
@@ -39,20 +40,24 @@ export interface RouteInput {
   paths: PathsFile;
   /** the zone's leg lines, to draw the route (without them the route's lines are empty) */
   shapes?: number[][];
-  /** seconds to spend polishing the winning loop (0 for a quick answer, as when ranking every zone) */
-  polishMs?: number;
   /** what one unit of an item earns, in copper (0: nothing) */
   valueOf: (item: number) => number;
-  /** loops to start from as well (site indices, as Route.order): ones found for nearby settings, so a setting that can
-   *  ride them never ends up with a worse loop */
+  /** lines to start from as well (site indices, as Route.order): ones found for nearby settings, so a setting that can ride
+   *  them never ends up with a worse one */
   tries?: number[][];
-  /** kept between calls for a zone: the travel times between its sites, by travel settings and sites */
-  times?: Map<string, Float64Array[]>;
+  /** kept between calls for a zone: the ways between its sites and what's seen from them, by travel settings and sites */
+  ways?: Map<string, Ways>;
 }
 
+/** Between a zone's usable sites: the seconds it takes, the way there (per site it starts from, each zone site's one before),
+ *  and per pair the sites seen on the way with the seconds it takes to turn off for them. */
+export interface Ways { secs: Float64Array[]; prev: Int32Array[]; seen: Map<number, [number, number][]> }
+
 export interface Route {
-  /** the loop, as site indices (into the zone's sites), in riding order; it closes back to the first */
+  /** the line's stops, as site indices (into the zone's sites), in riding order; it closes back to the first */
   order: number[];
+  /** the sites in sight of it that are ridden to when a node is up */
+  seen: number[];
   lapSecs: number;
   rideSecs: number;
   /** what an hour earns (copper) */
@@ -60,17 +65,18 @@ export interface Route {
   /** health of the mobs fought on the way a lap (in rideSecs at the paths file's reference damage a second, which the
    *  settings' dps should match) */
   roadHp: number;
-  /** per pool of a node: [node, how many it keeps up, the share of its spots on the loop, health of the mobs fought at one
-   *  of its nodes] */
-  pools: [number, number, number, number][];
-  /** the loop to draw and animate, stop by stop in riding order: the site, the seconds spent there on average
-   *  (gathering and remounting when a herb is up), then the line ridden to the next stop (x, y pairs in hundredths of a
+  /** per pool of a node: [node, how many it keeps up, the share of its spots in sight, health of the mobs fought at one of its
+   *  nodes, seconds it takes to turn off for one] */
+  pools: [number, number, number, number, number][];
+  /** the loop to draw and animate, stop by stop in riding order: the site, the seconds spent on average
+   *  on what's up along the way to the next (turning off, gathering, remounting), then the line ridden to the next stop (x, y pairs in hundredths of a
    *  percent of the zone map) and the seconds that ride takes */
   legs: { site: number; stop: number; line: number[]; secs: number }[];
 }
 
 const SWIM = 4.72; // yards a second
 const RESPAWN = 300; // seconds, the usual herb timer
+export const SIGHT = 100; // yards: how far off the minimap shows a node (GatherMate2's tracking distance)
 
 /** A pool of one kind of node: how many it keeps up, respawn seconds, what a node of it earns. */
 interface Pool { type: number; up: number; respawn: number; value: number }
@@ -115,8 +121,8 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   }
   const idx = new Map(sites.map((x, k) => [x.i, k]));
   const n = sites.length;
-  const timesOf = `${s.speed}|${s.fall}|${sites.map((x) => x.i)}`, T = input.times?.get(timesOf) ?? sites.map((x) => fromOne(x.i, adj, idx, n));
-  input.times?.set(timesOf, T);
+  const timesOf = `${s.speed}|${s.fall}|${sites.map((x) => x.i)}`, ways = input.ways?.get(timesOf) ?? ((all): Ways => ({ secs: all.map((x) => x.secs), prev: all.map((x) => x.prev), seen: new Map() }))(sites.map((x) => fromOne(x.i, adj, idx, n, zone.sites.length))), T = ways.secs;
+  input.ways?.set(timesOf, ways);
 
   // Keep the largest set of sites that can all reach each other (a pocket you can't ride out of can't be on a loop).
   const group = strongGroups(T);
@@ -131,156 +137,216 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
   const nearCache = new Map<number, number[]>();
   const closest = (a: number): number[] => {
     let l = nearCache.get(a);
-    if (!l) { l = keep.filter((x) => x !== a).sort((x, y) => sym(a, x) - sym(a, y)).slice(0, 16); nearCache.set(a, l); }
+    if (!l) { l = keep.filter((x) => x !== a).sort((x, y) => sym(a, x) - sym(a, y)).slice(0, 8); nearCache.set(a, l); }
     return l;
   };
 
-  // Loops to try: the whole zone, and loops of a few sizes around its richest spots (where the most herb value lies
-  // within a short ride). Each is trimmed of detours that don't pay; the one earning the most an hour wins.
-  const starts: number[][] = [keep];
-  const near = (k: number, secs: number): number[] => keep.filter((j) => sym(k, j) <= secs);
-  const seeds = keep.map((k) => [k, near(k, 60).reduce((v, j) => v + sites[j]!.value, 0)] as const).sort((a, b) => b[1] - a[1]);
-  const picked: number[] = [];
-  for (const [k] of seeds) {
-    if (picked.length >= 8) break;
-    if (picked.some((p) => sym(p, k) < 120)) continue; // seeds at least two minutes apart
-    picked.push(k);
-    for (const secs of [150, 300, 600]) { const set = near(k, secs); if (set.length >= 4 && set.length < keep.length) starts.push(set); }
-  }
-  let tour: number[] = [], bestRate = -1;
-  for (const set of starts) {
-    const t = trim(twoOpt(nearestTour(set, sym), sym, closest));
-    const rate = hour(t).value;
-    if (rate > bestRate) { bestRate = rate; tour = t; }
-  }
-  // The loops given to try, in their own riding order (less any site this setting can't use).
-  const kept = new Set(keep);
-  for (const order of input.tries ?? []) {
-    const own = order.map((i) => idx.get(i)).filter((k): k is number => k !== undefined && kept.has(k));
-    if (own.length < 3) continue;
-    const t = trim(twoOpt(own, sym, closest));
-    const rate = hour(t).value;
-    if (rate > bestRate) { bestRate = rate; tour = t; }
-  }
-  // Polish the winner: local moves until none helps, then shake it up and retry a while, keeping any shorter loop.
-  tour = input.polishMs ? polish(improve(tour, sym), sym, input.polishMs) : improve(tour, sym);
-
-  // Ride it whichever way round is quicker (drops make some legs one way).
-  const ride = (t: number[]): number => t.reduce((sum, k, at) => sum + T[k]![t[(at + 1) % t.length]!]!, 0);
-  const back = [...tour].reverse();
-  if (ride(back) < ride(tour)) tour = back;
-  if (!Number.isFinite(ride(tour))) return null;
-
-  const rideSecs = ride(tour);
-  const best = hour(tour, rideSecs);
-  let roadHp = 0;
-  // The line of each ride: the legs from one stop to the next (a ride may pass other herb spots on the way).
-  const drawn = tour.map((k, at) => {
-    const a = sites[k]!.i, b = sites[tour[(at + 1) % tour.length]!]!.i;
-    const line: number[] = [];
-    const hops = chain(a, b, adj);
-    hops.forEach(([x, y]) => {
-      roadHp += hpOf.get(`${x}>${y}`) ?? 0;
-      const pts = input.shapes?.[shapeOf.get(`${x}>${y}`) ?? -1] ?? [];
-      line.push(...(line.length ? pts.slice(2) : pts)); // the joins are shared
-    });
-    return { site: a, stop: stopSecs(sites[k]!, best.share), line, secs: T[k]![tour[(at + 1) % tour.length]!]! };
-  });
-  return {
-    legs: drawn,
-    order: tour.map((k) => sites[k]!.i),
-    lapSecs: best.lap, rideSecs, perHour: best.value, roadHp,
-    pools: best.on.flatMap((on, p): [number, number, number, number][] => (on > 0 ? [[pools[p]!.type, pools[p]!.up, Math.min(1, on), tour.reduce((h, k) => h + sites[k]!.hp * chanceOf(sites[k]!, p), 0) / (on * pools[p]!.up)]] : [])),
+  /** The hops of the quickest way from stop a to stop b over the legs: [from, to] site indices. */
+  const hopsOf = (a: number, b: number): [number, number][] => { const out: [number, number][] = [], start = sites[a]!.i; for (let v = sites[b]!.i, p = ways.prev[a]![v]!; v !== start && p >= 0; v = p, p = ways.prev[a]![v]!) out.push([p, v]); return out.reverse(); };
+  /** The line between them, x and y pairs in hundredths of a percent of the map. */
+  const lineOf = (a: number, b: number): number[] => { const line: number[] = []; for (const [x, y] of hopsOf(a, b)) { const pts = input.shapes?.[shapeOf.get(`${x}>${y}`) ?? -1] ?? []; for (let i = line.length ? 2 : 0; i < pts.length; i++) line.push(pts[i]!); } return line; }; // the joins are shared
+  const wide = (zone.box[3] - zone.box[1]) / 10000, high = (zone.box[2] - zone.box[0]) / 10000; // yards a hundredth of a percent
+  const at = sites.map((x): [number, number] => [zone.sites[x.i]![0] * 100 * wide, zone.sites[x.i]![1] * 100 * high]);
+  /** The sites seen on the way from a to b, with the seconds it takes to turn off for each: at least what the terrain adds to
+   *  that way, and what bending off to it takes from where it comes into sight. */
+  const seenOn = (a: number, b: number): [number, number][] => {
+    const key = a < b ? a * n + b : b * n + a, known = ways.seen.get(key);
+    if (known) return known;
+    const line = lineOf(a, b), xs = [at[a]![0]], ys = [at[a]![1]], out: [number, number][] = [];
+    for (let i = 0; i + 1 < line.length; i += 2) { xs.push(line[i]! * wide); ys.push(line[i + 1]! * high); }
+    xs.push(at[b]![0]); ys.push(at[b]![1]);
+    const west = Math.min(...xs) - SIGHT, east = Math.max(...xs) + SIGHT, north = Math.min(...ys) - SIGHT, south = Math.max(...ys) + SIGHT;
+    for (const k of keep) {
+      const [x, y] = at[k]!;
+      if (!sites[k]!.value || x < west || x > east || y < north || y > south) continue;
+      let near = Infinity;
+      for (let i = 1; i < xs.length; i++) {
+        const dx = xs[i]! - xs[i - 1]!, dy = ys[i]! - ys[i - 1]!, f = Math.max(0, Math.min(1, ((x - xs[i - 1]!) * dx + (y - ys[i - 1]!) * dy) / (dx * dx + dy * dy || 1)));
+        near = Math.min(near, (xs[i - 1]! + f * dx - x) ** 2 + (ys[i - 1]! + f * dy - y) ** 2);
+      }
+      if (near < SIGHT * SIGHT) out.push([k, k === a || k === b ? 0 : Math.max(0, sym(a, k) + sym(k, b) - sym(a, b), (2 * (SIGHT - Math.sqrt(SIGHT * SIGHT - near))) / s.speed)]);
+    }
+    ways.seen.set(key, out);
+    return out;
   };
 
-  function chanceOf(x: Site, pool: number): number { return x.nodes.find((n) => n.pool === pool)?.chance ?? 0; }
-  /** Seconds a visit stops for, with a share of each pool's nodes on the loop up. */
-  function stopSecs(x: Site, share: number[]): number { return x.nodes.reduce((t, n) => t + n.chance * n.secs * share[n.pool]!, 0); }
-  /** An hour of a loop: what it earns, a lap's seconds, and per pool the share of its spots on it and the share of those up. */
-  function hour(t: number[], rideSecs = t.reduce((sum, k, at) => sum + sym(k, t[(at + 1) % t.length]!), 0)): { value: number; lap: number; on: number[]; share: number[] } {
-    const on = pools.map(() => 0), secs = pools.map(() => 0);
-    for (const k of t) for (const n of sites[k]!.nodes) { on[n.pool]! += n.chance; secs[n.pool]! += n.chance * n.secs; }
+  /** Seconds round a line, and the line the way round that's quicker (drops make some legs one way). */
+  const ridden = (t: number[]): number => t.reduce((sum, k, i) => sum + T[k]![t[(i + 1) % t.length]!]!, 0);
+  const quicker = (t: number[]): number[] => { const back = [...t].reverse(); return ridden(back) < ridden(t) ? back : t; };
+
+  /** An hour of a line: what it earns, a lap's seconds, per pool the share of its spots picked at and the share of those up;
+   *  each site's asides ([seconds, from which leg], the shortest first); what a node had to earn a second to be picked, and
+   *  what a second of a lap turned out to be worth. */
+  interface Hour { value: number; lap: number; floor: number; mark: number; ride: number; on: number[]; share: number[]; asides: Map<number, [number, number][]>; earns: (shorter: 0 | 1, pool: number, on: number) => number }
+  const timers = [...new Set(pools.map((p) => p.respawn))], timer = pools.map((p) => timers.indexOf(p.respawn)), GRID = 64;
+  const pays = (pool: number, secs: number, floor: number): boolean => pools[pool]!.value > 0 && pools[pool]!.value >= floor * secs;
+  function hour(t: number[], floor: number): Hour {
+    const ride = ridden(t), asides = new Map<number, [number, number][]>(), on = pools.map(() => 0), secs = pools.map(() => 0);
+    t.forEach((a, i) => { for (const [k, aside] of seenOn(a, t[(i + 1) % t.length]!)) { const l = asides.get(k); if (l) l.push([aside, i]); else asides.set(k, [[aside, i]]); } });
+    for (const [k, l] of asides) {
+      if (l.length > 1) l.sort((x, y) => x[0] - y[0]);
+      for (const x of sites[k]!.nodes) if (pays(x.pool, x.secs + l[0]![0], floor)) { on[x.pool]! += x.chance; secs[x.pool]! += x.chance * (x.secs + l[0]![0]); }
+    }
     const patches = pools.map((p, i): Patch => ({ up: p.up, on: p.up ? Math.min(1, on[i]! / p.up) : 0, respawn: p.respawn, secs: on[i] ? secs[i]! / on[i]! : 0 }));
-    const { lap, nodes } = hourOf(rideSecs, patches, s.hops);
-    return { value: nodes.reduce((v, n, i) => v + n * pools[i]!.value, 0), lap, on: patches.map((p) => p.on), share: nodes.map((n, i) => (on[i] ? (n * lap) / 3600 / on[i]! : 0)) };
+    const { lap, nodes } = hourOf(ride, patches, s.hops);
+    // To weigh a change without all this again, an hour is looked up: what a pool gives by the share of its spots picked at,
+    // for laps as long as now and a fifth shorter.
+    const tables = [1, 0.8].map((f) => timers.map((r) => Float64Array.from({ length: GRID + 2 }, (_, q) => found(Math.min(1, q / GRID), r, lap * f, s.hops))));
+    const earns = (shorter: 0 | 1, pool: number, some: number): number => { const p = pools[pool]!, q = p.up ? Math.max(0, Math.min(1, some / p.up)) * GRID : 0, i = Math.floor(q), v = tables[shorter]![timer[pool]!]!; return p.up * p.value * (v[i]! + (q - i) * (v[i + 1]! - v[i]!)); };
+    const gain = on.reduce((v, x, p) => v + earns(1, p, x) - earns(0, p, x), 0);
+    return { value: nodes.reduce((v, x, i) => v + x * pools[i]!.value, 0), lap, floor, mark: Math.max(0, gain) / (0.2 * 3600), ride, on, share: nodes.map((x, i) => (on[i] ? (x * lap) / 3600 / on[i]! : 1)), asides, earns };
   }
 
-  // Drop what doesn't pay: a run of consecutive spots (one spot, or a whole side valley ridden in and back out) whose
-  // removal makes the loop earn more an hour: its nodes against the ride and stops it saves. Repeat until no run's removal
-  // helps, re-tidying the loop as it shrinks. To weigh a removal without a pass over the loop, an hour is looked up: what a
-  // pool gives by the share of its spots on the loop, for laps as long as now and a fifth shorter.
-  function trim(start: number[]): number[] {
-    const timers = [...new Set(pools.map((p) => p.respawn))], cls = pools.map((p) => timers.indexOf(p.respawn)), GRID = 64;
-    let tour = start, was = hour(tour);
-    for (let round = 0; round < 200 && tour.length > 3; round++) {
-      const n = tour.length, tables = [1, 0.8].map((f) => timers.map((r) => Float64Array.from({ length: GRID + 2 }, (_, q) => found(Math.min(1, q / GRID), r, was.lap * f, s.hops))));
-      const earns = (at: 0 | 1, pool: number, on: number): number => { const q = Math.max(0, on) * GRID, i = Math.floor(q), t = tables[at]![cls[pool]!]!; return pools[pool]!.up * pools[pool]!.value * (t[i]! + (q - i) * (t[i + 1]! - t[i]!)); };
-      const now = [0, 1].map((at) => was.on.reduce((v, on, p) => v + earns(at as 0 | 1, p, on), 0)), stop = tour.map((k) => stopSecs(sites[k]!, was.share)), left = [...was.on];
-      let best: [number, number] | null = null, bestRate = now[0]! * (1 + 1e-9);
-      for (let at = 0; at < n; at++) {
-        const before = tour[(at - 1 + n) % n]!, touched = new Set<number>();
-        let inside = 0, stops = 0, v0 = now[0]!, v1 = now[1]!;
-        for (let len = 1; len <= Math.min(40, n - 3); len++) {
-          const k = tour[(at + len - 1) % n]!;
-          for (const { pool, chance } of sites[k]!.nodes) {
-            const on = left[pool]!, less = on - chance / pools[pool]!.up;
-            v0 += earns(0, pool, less) - earns(0, pool, on); v1 += earns(1, pool, less) - earns(1, pool, on);
-            left[pool] = less; touched.add(pool);
-          }
-          stops += stop[(at + len - 1) % n]!;
-          if (len > 1) inside += sym(tour[(at + len - 2) % n]!, k);
-          const after = tour[(at + len) % n]!;
-          const saved = sym(before, tour[at]!) + inside + sym(k, after) - sym(before, after) + stops, rate = v0 + (v1 - v0) * Math.min(3, saved / (0.2 * was.lap));
-          if (rate > bestRate) { bestRate = rate; best = [at, len]; }
+  /** An hour of a line at the better of two floors: the one before, and what a second was worth with it. */
+  const weigh = (t: number[], was: Hour): Hour => { const a = hour(t, was.floor), b = hour(t, was.mark); return b.value > a.value ? b : a; };
+
+  /** The one change to a line that helps most: a stop (or a run of them, such as a side valley) left out, or one put in or
+   *  moved. */
+  const stamp = new Int32Array(n), fresh = new Float64Array(n), change = new Float64Array(pools.length), hit = new Int32Array(n), moved = new Int32Array(pools.length), marked = new Uint8Array(pools.length);
+  let turn = 0;
+  function better(t: number[], was: Hour): number[] | null {
+    const m = t.length, now = [0, 1].map((f) => was.on.reduce((v, on, p) => v + was.earns(f as 0 | 1, p, on), 0)), legs = t.map((a, i) => seenOn(a, t[(i + 1) % m]!));
+    /** What an hour earns with `count` legs from `first` on replaced by others, about. */
+    const guess = (first: number, count: number, others: [number, number][]): number => {
+      let saved = 0, v0 = now[0]!, v1 = now[1]!, hits = 0, moves = 0;
+      turn++;
+      const some = (k: number, aside: number, sign: number): void => {
+        for (const x of sites[k]!.nodes) {
+          const secs = x.secs + aside;
+          if (!pays(x.pool, secs, was.floor)) continue;
+          change[x.pool]! += sign * x.chance;
+          saved -= sign * x.chance * was.share[x.pool]! * secs;
+          if (!marked[x.pool]) { marked[x.pool] = 1; moved[moves++] = x.pool; }
         }
-        for (const p of touched) left[p] = was.on[p]!;
+      };
+      for (const [a, b] of others) { saved -= T[a]![b]!; for (const [k, aside] of seenOn(a, b)) if (stamp[k] !== turn) { stamp[k] = turn; fresh[k] = aside; hit[hits++] = k; } else if (aside < fresh[k]!) fresh[k] = aside; }
+      for (let i = 0; i < count; i++) { const leg = (first + i) % m; saved += T[t[leg]!]![t[(leg + 1) % m]!]!; for (const [k] of legs[leg]!) if (stamp[k] !== turn) { stamp[k] = turn; fresh[k] = Infinity; hit[hits++] = k; } }
+      for (let h = 0; h < hits; h++) {
+        const k = hit[h]!, l = was.asides.get(k), old = l ? l[0]![0] : Infinity;
+        let is = fresh[k]!;
+        if (l) for (const [aside, leg] of l) { if (aside >= is) break; if ((leg - first + m) % m >= count) { is = aside; break; } }
+        if (is === old) continue;
+        if (old < Infinity) some(k, old, -1);
+        if (is < Infinity) some(k, is, 1);
       }
-      if (!best) break;
-      const [at, len] = best;
-      let next = tour.filter((_, i) => (i - at + n) % n >= len);
-      if (round % 10 === 9) next = twoOpt(next, sym, closest);
-      const is = hour(next);
-      if (is.value <= was.value) break;
-      tour = next; was = is;
+      for (let q = 0; q < moves; q++) { const p = moved[q]!, on = was.on[p]!, is = on + change[p]!; v0 += was.earns(0, p, is) - was.earns(0, p, on); v1 += was.earns(1, p, is) - was.earns(1, p, on); change[p] = 0; marked[p] = 0; }
+      return v0 + (v1 - v0) * Math.max(-3, Math.min(3, saved / (0.2 * was.lap)));
+    };
+    let top = now[0]! * (1 + 1e-6), best: (() => number[]) | null = null;
+    for (const len of [1, 2, 3, 5, 8, 13, 21, 34]) if (len <= m - 3) for (let i = 0; i < m; i += len > 3 ? len >> 1 : 1) {
+      const v = guess((i - 1 + m) % m, len + 1, [[t[(i - 1 + m) % m]!, t[(i + len) % m]!]]);
+      if (v > top) { top = v; best = () => t.filter((_, j) => (j - i + m) % m >= len); }
     }
-    return twoOpt(tour, sym, closest);
+    if (best) return best();
+    const on = new Set(t);
+    for (let i = 0; i < m; i++) {
+      const a = t[i]!, b = t[(i + 1) % m]!;
+      for (const k of new Set([...closest(a), ...closest(b)])) {
+        if (on.has(k)) continue;
+        const v = guess(i, 1, [[a, k], [k, b]]);
+        if (v > top) { top = v; best = () => [...t.slice(0, i + 1), k, ...t.slice(i + 1)]; }
+      }
+      for (const k of closest(b)) {
+        if (on.has(k)) continue;
+        const v = guess(i, 2, [[a, k], [k, t[(i + 2) % m]!]]);
+        if (v > top) { top = v; best = () => t.map((x) => (x === b ? k : x)); }
+      }
+    }
+    return best ? (best as () => number[])() : null;
   }
+  interface Line { t: number[]; is: Hour }
+  /** A line made better, change by change, for some rounds. */
+  function work(start: Line, rounds: number): Line {
+    let { t, is } = start;
+    for (let round = 1; round <= rounds; round++) {
+      const change = better(t, is);
+      if (!change) break;
+      const next = quicker(change);
+      let to: Line = { t: next, is: weigh(next, is) };
+      if (round % 6 === 0) { const tidy = quicker(twoOpt(next, sym, closest)), x = weigh(tidy, is); if (x.value > to.is.value) to = { t: tidy, is: x }; }
+      if (to.is.value <= is.value) break;
+      ({ t, is } = to);
+    }
+    return { t, is };
+  }
+  const line = (stops: number[]): Line => { const t = quicker(stops); return { t, is: weigh(t, hour(t, 0)) }; };
+
+  // Lines to start from: the ones given, the whole zone and a few sizes around its richest spots (where the most value lies
+  // within a short ride), past the clusters that hold the most until every spot is in sight. The best few are worked on.
+  const kept = new Set(keep);
+  const given = (input.tries ?? []).map((order) => order.map((i) => idx.get(i)).filter((k): k is number => k !== undefined && kept.has(k))).filter((t) => t.length > 2).map((t) => line(twoOpt(t, sym, closest)));
+  const about = new Map(keep.map((k) => [k, keep.filter((j) => Math.hypot(at[k]![0] - at[j]![0], at[k]![1] - at[j]![1]) < 0.8 * SIGHT)]));
+  const cover = (set: number[]): number[] => {
+    const left = new Set(set), stops: number[] = [], worthOf = new Map(set.map((k) => [k, about.get(k)!.reduce((v, j) => v + (left.has(j) ? sites[j]!.value : 0), 0)]));
+    while (left.size) {
+      let best = -1, top = -1;
+      for (const [k, v] of worthOf) if (v > top) { top = v; best = k; }
+      stops.push(best);
+      worthOf.delete(best);
+      for (const j of about.get(best)!) if (left.delete(j)) for (const k of about.get(j)!) { const v = worthOf.get(k); if (v !== undefined) worthOf.set(k, v - sites[j]!.value); }
+      left.delete(best);
+    }
+    return stops;
+  };
+  const near = (k: number, secs: number): number[] => keep.filter((j) => sym(k, j) <= secs), starts: number[][] = [keep], picked: number[] = [];
+  for (const [k] of keep.map((k) => [k, near(k, 60).reduce((v, j) => v + sites[j]!.value, 0)] as const).sort((a, b) => b[1] - a[1])) {
+    if (picked.length >= 6) break;
+    if (picked.some((p) => sym(p, k) < 120)) continue; // at least two minutes apart
+    picked.push(k);
+    for (const secs of [40, 100, 200, 400]) { const set = near(k, secs).sort((a, b) => sym(k, a) - sym(k, b)); if (set.length > 2 && set.length < keep.length) starts.push(set); }
+  }
+  // And single clusters: the spots around the richest few.
+  const middles: number[] = [];
+  for (const [k] of keep.map((k) => [k, about.get(k)!.reduce((v, j) => v + sites[j]!.value, 0)] as const).sort((a, b) => b[1] - a[1])) {
+    if (middles.length >= 4) break;
+    if (middles.some((m) => about.get(m)!.includes(k))) continue;
+    middles.push(k);
+    starts.push([...about.get(k)!].sort((a, b) => sym(k, a) - sym(k, b)));
+  }
+  // (An area that's all in sight of a stop or two starts from its spots themselves: a line has three stops at least.)
+  let lines = starts.map((set) => { const t = cover(set); return t.length > 2 ? t : set.slice(0, 8); }).filter((t) => t.length > 2).map((t) => work(line(twoOpt(nearestTour(t, sym), sym, closest)), 5));
+  if (!lines.length) lines = [line(twoOpt(nearestTour(keep, sym), sym, closest))]; // a handful of spots
+  let best = [...given, ...lines.sort((a, b) => b.is.value - a.is.value).slice(0, 3)].map((l) => work(l, 200)).reduce((a, b) => (b.is.value > a.is.value ? b : a));
+  const tidy = quicker(improve(best.t, sym)), again = work({ t: tidy, is: weigh(tidy, best.is) }, 50);
+  if (again.is.value > best.is.value) best = again;
+
+  const { t: tour, is } = best, rideSecs = is.ride;
+  if (!Number.isFinite(rideSecs)) return null;
+  // What's picked at, from the leg it's the shortest ride aside from.
+  const on = pools.map(() => ({ n: 0, hp: 0, aside: 0 })), spent = tour.map(() => 0), seen: number[] = [];
+  for (const [k, [first]] of is.asides) {
+    const [aside, leg] = first!, picks = sites[k]!.nodes.filter((x) => pays(x.pool, x.secs + aside, is.floor));
+    if (picks.length) seen.push(sites[k]!.i);
+    for (const x of picks) { const o = on[x.pool]!; o.n += x.chance; o.hp += x.chance * sites[k]!.hp; o.aside += x.chance * aside; spent[leg]! += x.chance * is.share[x.pool]! * (x.secs + aside); }
+  }
+  let roadHp = 0;
+  const legsOf = tour.map((k, i) => {
+    const next = tour[(i + 1) % tour.length]!;
+    for (const [x, y] of hopsOf(k, next)) roadHp += hpOf.get(`${x}>${y}`) ?? 0;
+    return { site: sites[k]!.i, stop: spent[i]!, line: lineOf(k, next), secs: T[k]![next]! };
+  });
+  return {
+    legs: legsOf, order: tour.map((k) => sites[k]!.i), seen: seen.sort((a, b) => a - b), lapSecs: is.lap, rideSecs, perHour: is.value, roadHp,
+    pools: on.flatMap((o, p): Route['pools'] => (o.n > 0 ? [[pools[p]!.type, pools[p]!.up, Math.min(1, o.n / pools[p]!.up), o.hp / o.n, o.aside / o.n]] : [])),
+  };
 }
 
-/** Shortest travel times from one site to every site in idx (Dijkstra over the legs). */
-function fromOne(start: number, adj: Map<number, [number, number][]>, idx: Map<number, number>, n: number): Float64Array {
-  const out = new Float64Array(n).fill(Infinity);
+/** Shortest travel times from one site to every site in idx (Dijkstra over the legs), and each site's one before on the way. */
+function fromOne(start: number, adj: Map<number, [number, number][]>, idx: Map<number, number>, n: number, all: number): { secs: Float64Array; prev: Int32Array } {
+  const secs = new Float64Array(n).fill(Infinity), prev = new Int32Array(all).fill(-1);
   const best = new Map<number, number>([[start, 0]]);
   const heap: [number, number][] = [[0, start]];
   while (heap.length) {
     const [t, v] = pop(heap);
     if (t > (best.get(v) ?? Infinity)) continue;
     const k = idx.get(v);
-    if (k !== undefined) out[k] = t;
+    if (k !== undefined) secs[k] = t;
     for (const [w, dt] of adj.get(v) ?? []) {
       const nt = t + dt;
-      if (nt < (best.get(w) ?? Infinity)) { best.set(w, nt); push(heap, [nt, w]); }
+      if (nt < (best.get(w) ?? Infinity)) { best.set(w, nt); prev[w] = v; push(heap, [nt, w]); }
     }
   }
-  return out;
-}
-
-/** The hops of the quickest way from site a to site b over the legs: [from, to] pairs. */
-function chain(a: number, b: number, adj: Map<number, [number, number][]>): [number, number][] {
-  const best = new Map<number, number>([[a, 0]]), prev = new Map<number, number>();
-  const heap: [number, number][] = [[0, a]];
-  while (heap.length) {
-    const [t, v] = pop(heap);
-    if (v === b) break;
-    if (t > (best.get(v) ?? Infinity)) continue;
-    for (const [w, dt] of adj.get(v) ?? []) {
-      const nt = t + dt;
-      if (nt < (best.get(w) ?? Infinity)) { best.set(w, nt); prev.set(w, v); push(heap, [nt, w]); }
-    }
-  }
-  const hops: [number, number][] = [];
-  for (let v = b; v !== a && prev.has(v); v = prev.get(v)!) hops.unshift([prev.get(v)!, v]);
-  return hops;
+  return { secs, prev };
 }
 
 /** Groups of sites that can all reach each other (strongly connected), from the travel-time table. */
@@ -398,25 +464,6 @@ function improve(tour: number[], d: (a: number, b: number) => number): number[] 
     len = l;
   }
   return t;
-}
-
-/** Shake and retry: cut the loop in four places and rejoin it the other way (double bridge), tidy it, and keep it if
- *  it's shorter; repeat for a time budget. Seeded, so the same data gives the same loop. */
-function polish(tour: number[], d: (a: number, b: number) => number, ms: number): number[] {
-  const n = tour.length;
-  if (n < 8) return tour;
-  let best = tour, bestLen = loopLength(tour, d), seed = n * 7919 + 1;
-  const rand = (m: number): number => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % m; };
-  const end = Date.now() + ms;
-  while (Date.now() < end) {
-    const cuts = [rand(n), rand(n), rand(n)].sort((a, b) => a - b);
-    const [p, q, r] = cuts as [number, number, number];
-    if (p + 1 >= q || q + 1 >= r) continue;
-    const t = [...best.slice(0, p + 1), ...best.slice(q + 1, r + 1), ...best.slice(p + 1, q + 1), ...best.slice(r + 1)];
-    const tidy = improve(t, d), len = loopLength(tidy, d);
-    if (len < bestLen - 1e-6) { best = tidy; bestLen = len; }
-  }
-  return best;
 }
 
 const loopLength = (t: number[], d: (a: number, b: number) => number): number => t.reduce((s, k, i) => s + d(k, t[(i + 1) % t.length]!), 0);
