@@ -1168,6 +1168,9 @@ const H = {
   miniDrawn: null as { x: number; y: number; span: number; z: number; stale: boolean } | null,
   miniFrame: 0,
   fit: { z: 1, x: 0, y: 0 },
+  /** While the lap plays the view stays over the rider: whether it does (until the map is dragged), the zoom it's still
+   *  going to (0: there), and how far off the rider it still is (map %). */
+  follow: { on: false, to: 0, x: 0, y: 0 },
 };
 /** Show the route map at a zoom and position (kept inside the map). Dots, line and rider keep their size. */
 const MAX_ZOOM = 40;
@@ -1184,7 +1187,7 @@ function placeMinimap(): void {
   const { z, x, y } = H.view, span = 100 / z, d = H.miniDrawn;
   canvas.style.opacity = String(Math.min(0.92, Math.max(0, (z - 2.5) / 2.5)));
   if (z < 2.5) return;
-  const inside = d && x >= d.x - 0.01 && y >= d.y - 0.01 && x + span <= d.x + d.span + 0.01 && y + span <= d.y + d.span + 0.01;
+  const inside = d && Math.max(0, x) >= d.x - 0.01 && Math.max(0, y) >= d.y - 0.01 && Math.min(100, x + span) <= d.x + d.span + 0.01 && Math.min(100, y + span) <= d.y + d.span + 0.01;
   if (inside && z / d.z < 1.4 && d.z / z < 1.4 && !d.stale) return;
   if (!H.miniFrame) H.miniFrame = requestAnimationFrame(drawMinimap);
 }
@@ -1234,7 +1237,8 @@ function setView(v: { z: number; x: number; y: number }): void {
   // Zoomed all the way out is the loop's own view: the rest of the zone has nothing to show.
   if (v.z <= H.fit.z * 1.0001) v = H.fit;
   const z = Math.min(MAX_ZOOM, Math.max(1, v.z)), span = 100 / z;
-  H.view = { z, x: Math.min(100 - span, Math.max(0, v.x)), y: Math.min(100 - span, Math.max(0, v.y)) };
+  const past = H.follow.on && v !== H.fit ? span / 2 : 0; // a rider by the map's edge stays in the middle too
+  H.view = { z, x: Math.min(100 - span + past, Math.max(-past, v.x)), y: Math.min(100 - span + past, Math.max(-past, v.y)) };
   const el = document.getElementById('rview');
   if (!el) return;
   el.style.transform = `scale(${z}) translate(${-H.view.x}%, ${-H.view.y}%)`;
@@ -1245,6 +1249,8 @@ function setView(v: { z: number; x: number; y: number }): void {
 }
 /** Zoom by a factor, keeping the map point under (fx, fy) (0..1 across the frame) where it is. */
 function zoomAt(factor: number, fx = 0.5, fy = 0.5): void {
+  H.follow.to = 0;
+  if (H.follow.on) fx = fy = 0.5;
   const { z, x, y } = H.view, nz = Math.min(MAX_ZOOM, Math.max(1, z * factor));
   const px = x + (fx * 100) / z, py = y + (fy * 100) / z;
   setView({ z: nz, x: px - (fx * 100) / nz, y: py - (fy * 100) / nz });
@@ -1438,6 +1444,7 @@ async function openRoute(zone: string): Promise<void> {
     const z = Math.max(1, Math.min(8, 100 / ((maxX - minX) * 1.25 + 2), 100 / ((maxY - minY) * 1.25 + 2)));
     H.fit = { z, x: (minX + maxX) / 2 - 50 / z, y: (minY + maxY) / 2 - 50 / z };
   } else H.fit = { z: 1, x: 0, y: 0 };
+  H.follow.on = false;
   setView(H.fit);
   placeRider();
   renderHerbTable();
@@ -1485,15 +1492,29 @@ const RESET = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4
 const PLAYBACK = 10;
 const PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>';
 const clock = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-/** Put the rider where it is at the timeline's time, facing the way it rides. */
-function placeRider(): void {
-  const p = H.play, rider = document.getElementById('rider'), map = document.getElementById('rmap');
-  if (!rider || !map || !p.frames.length) return;
+/** Where the rider is at the timeline's time: [the frame, x, y (0.01% of the map)]. */
+function riderAt(): [number, number, number] {
+  const p = H.play;
   let lo = 0, hi = p.frames.length - 1;
   while (lo < hi) { const m = (lo + hi) >> 1; if (p.frames[m]![1] < p.t) lo = m + 1; else hi = m; }
   const [t0, t1, x0, y0, x1, y1] = p.frames[lo]!;
   const f = t1 > t0 ? Math.min(1, Math.max(0, (p.t - t0) / (t1 - t0))) : 0;
-  const x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f;
+  return [lo, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f];
+}
+const FOLLOW_YD = 900, GLIDE = 0.22; // the view over the rider is this wide, once it has glided there (seconds)
+/** The view over the rider, `secs` after it last was (dragged away from it: only the rider moves). */
+function followRider(secs: number): void {
+  const w = H.follow;
+  if (!w.on || !H.play.frames.length) return placeRider();
+  const left = Math.exp(-secs / GLIDE), [, x, y] = riderAt(), z = w.to ? H.view.z * (w.to / H.view.z) ** (1 - left) : H.view.z;
+  w.x *= left; w.y *= left;
+  setView({ z, x: x / 100 + w.x - 50 / z, y: y / 100 + w.y - 50 / z });
+}
+/** Put the rider where it is at the timeline's time, facing the way it rides. */
+function placeRider(): void {
+  const p = H.play, rider = document.getElementById('rider'), map = document.getElementById('rmap');
+  if (!rider || !map || !p.frames.length) return;
+  const [lo, x, y] = riderAt();
   // Facing: toward the point about 8 screen pixels ahead along the path (around the lap's end if need be). A
   // single segment of the smoothed line can be a unit or two long, too short to give a true heading.
   const sx = (map.clientWidth * H.view.z) / 10000, sy = (map.clientHeight * H.view.z) / 10000;
@@ -1528,9 +1549,10 @@ function placeRider(): void {
 function tick(now: number): void {
   const p = H.play;
   if (!p.on || !document.getElementById('rider')) { p.on = false; return; }
-  if (p.last) p.t = Math.min(p.total, p.t + ((now - p.last) / 1000) * PLAYBACK);
+  const secs = p.last ? (now - p.last) / 1000 : 0;
+  p.t = Math.min(p.total, p.t + secs * PLAYBACK);
   p.last = now;
-  placeRider();
+  followRider(secs);
   // One lap, then it stops at the end (play again starts over).
   if (p.t >= p.total) setPlaying(false);
   else requestAnimationFrame(tick);
@@ -1540,6 +1562,10 @@ function setPlaying(on: boolean): void {
   p.on = on && p.total > 0;
   p.last = 0;
   if (p.on && p.t >= p.total) p.t = 0;
+  if (p.on) {
+    const { z, x, y } = H.view, [, rx, ry] = riderAt(), to = Math.min(MAX_ZOOM, Math.max((H.mini.box[3] - H.mini.box[1]) / FOLLOW_YD, H.fit.z * 1.5));
+    H.follow = { on: true, to: z < to ? to : 0, x: x + 50 / z - rx / 100, y: y + 50 / z - ry / 100 };
+  }
   const b = document.getElementById('rplay');
   if (b) { b.innerHTML = p.on ? PAUSE : PLAY; b.setAttribute('aria-label', p.on ? 'Pause' : 'Play'); }
   if (p.on) requestAnimationFrame(tick);
@@ -1575,6 +1601,11 @@ document.addEventListener('pointermove', (e) => {
   const map = document.getElementById('rmap');
   if (!map) return;
   const b = map.getBoundingClientRect();
+  if (H.follow.on) { // dragged away from the rider: the view stays where it's put
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    H.follow.on = false;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: H.view.x, vy: H.view.y };
+  }
   setView({ z: H.view.z, x: drag.vx - ((e.clientX - drag.x) / b.width) * (100 / H.view.z), y: drag.vy - ((e.clientY - drag.y) / b.height) * (100 / H.view.z) });
 });
 const endDrag = (): void => { drag = null; document.getElementById('rmap')?.classList.remove('dragging'); };
@@ -1947,7 +1978,7 @@ document.addEventListener('click', (e) => {
   const route = target?.closest<HTMLElement>('[data-route]');
   if (route) { void openRoute(route.dataset.route!); return; }
   if (target?.closest('#rplay')) { setPlaying(!H.play.on); return; }
-  if (target?.closest('#rreset')) { setPlaying(false); H.play.t = 0; placeRider(); return; }
+  if (target?.closest('#rreset')) { setPlaying(false); H.play.t = 0; H.follow.on = false; setView(H.fit); return; }
   const zoom = target?.closest<HTMLElement>('[data-zoom]')?.dataset.zoom;
   if (zoom) { zoomAt(zoom === 'in' ? 2 : 0.5); return; }
   const t = target?.closest<HTMLElement>('[data-item],[data-mob],[data-mfilter],[data-unmfilter],[data-sort],[data-hsort],[data-region],[data-faction],[data-lootby],[data-dlootby],[data-more],[data-mapzone],#add,#clear,#more,#close,#scrim,#back');
@@ -2081,7 +2112,7 @@ document.addEventListener('input', (e) => {
     cutTyping = setTimeout(() => { $<HTMLInputElement>('#cut').value = t.value; setCut(cutOf(parseFloat(t.value))); }, 400);
     return;
   }
-  if (t.id === 'rscrub') { H.play.t = (+t.value / 1000) * H.play.total; placeRider(); return; }
+  if (t.id === 'rscrub') { H.play.t = (+t.value / 1000) * H.play.total; followRider(0); return; }
   if (t.id === 'dloot-q') { D.lootQ = t.value.trim(); const r = D.rows.find((x) => x.name === D.open); if (r) renderPools(r); return; }
   if (t.id === 'loot-q') {
     clearTimeout(lootTyping);
