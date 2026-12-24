@@ -1,0 +1,6 @@
+import { get, wdtId } from './geo.ts'; import { readMinimaps, TILE } from '/home/user/foreverfarmed/src/pipeline/lib/terrain.ts'; import { readBlp } from '/home/user/foreverfarmed/src/pipeline/lib/blp.ts';
+import { createRequire } from 'node:module'; const sharp = createRequire('/home/user/foreverfarmed/package.json')('sharp');
+const mm = readMinimaps(await get(wdtId.get(329)!)); const parts: { input: Buffer; left: number; top: number }[] = []; const cs = mm.map((m) => m[0]), rs = mm.map((m) => m[1]), c0 = Math.min(...cs), r0 = Math.min(...rs); let size = 0;
+for (const [c, r, id] of mm) { const b = readBlp(await get(id)); size = b.width; parts.push({ input: await sharp(b.rgba, { raw: { width: b.width, height: b.height, channels: 4 } }).png().toBuffer(), left: (c - c0) * b.width, top: (r - r0) * b.height }); console.log(c, r, id, b.width, b.height, 'x', ((32 - r) * TILE).toFixed(0), 'y', ((32 - c) * TILE).toFixed(0)); }
+const W = (Math.max(...cs) - c0 + 1) * size, H = (Math.max(...rs) - r0 + 1) * size; await sharp({ create: { width: W, height: H, channels: 4, background: '#000' } }).composite(parts).png().toFile('../mock/strat-all.png'); console.log(W, H);
+await sharp('../mock/strat-all.png').resize(1400).png().toFile('../mock/strat-view.png');

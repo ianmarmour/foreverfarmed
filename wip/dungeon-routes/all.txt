@@ -1,0 +1,23 @@
+The Stockade|34
+Ragefire Chasm|389
+Shadowfang Keep|33
+The Deadmines|36
+Wailing Caverns|43
+Razorfen Kraul|47
+Blackfathom Deeps|48
+Uldaman|70|Uldaman - Ent
+Gnomeregan|90|Gnomeregan - Ent
+Sunken Temple|109
+Razorfen Downs|129
+Scarlet Monastery Graveyard|189|Graveyard
+Scarlet Monastery Library|189|Library
+Scarlet Monastery Armory|189|Armory
+Scarlet Monastery Cathedral|189|Cathedral
+Upper Blackrock Spire|229
+Blackrock Depths|230
+Stratholme Live|329|Right Front
+Stratholme Undead|329|Back Door
+Maraudon|349|Purple
+Dire Maul East|429|East - Entering$
+Dire Maul West|429|West - Entering$
+Dire Maul North|429|North

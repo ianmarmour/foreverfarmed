@@ -1,0 +1,38 @@
+import fs from 'node:fs'; import { createRequire } from 'node:module'; const sharp = createRequire('/home/user/foreverfarmed/package.json')('sharp');
+const m = JSON.parse(fs.readFileSync('p-undead.json')), P = JSON.parse(fs.readFileSync('priced.json')), D = JSON.parse(fs.readFileSync('/home/user/foreverfarmed/public/data/dungeons.json'))[m.name];
+const val = new Map(P.mobs.map((x) => [x[0], x])), run = P.rows.find((r) => r.name === m.name + ' (boss run)'), full = P.rows.find((r) => r.name === m.name), bosses = new Set(D.bosses);
+// a rare counts for as often as it's there
+{ const spotsOf = new Map(); for (const p of m.packs) for (const id of p.ids) spotsOf.set(id, (spotsOf.get(id) ?? 0) + 1); const n = new Map(D.mobs); for (const p of m.packs) p.ws = p.ws.map((w, i) => (bosses.has(p.ids[i]) ? Math.min(w, (n.get(p.ids[i]) ?? 1) / spotsOf.get(p.ids[i])) : w)); }
+// the game's minimap picture around the route: strat-all.png starts at x 4266.7, y -2133.3 and has 512 pixels a tile
+{ const K = 512 / (1600 / 3), xs = m.line.map((p) => p[0]), ys = m.line.map((p) => p[1]), M = 260, x0 = Math.min(...xs) - M, x1 = Math.max(...xs) + M, y0 = Math.min(...ys) - M, y1 = Math.max(...ys) + M; // page yards: x east, y south
+  const px = (x) => (-6400 / 3 - (m.from[0] - x)) * K, py = (y) => (12800 / 3 - (m.from[1] - y)) * K; const meta = await sharp('../mock/strat-all.png').metadata(); const L = Math.max(0, Math.round(px(x0))), T = Math.max(0, Math.round(py(y0))), R = Math.min(meta.width, Math.round(px(x1))), B = Math.min(meta.height, Math.round(py(y1)));
+  await sharp('../mock/strat-all.png').extract({ left: L, top: T, width: R - L, height: B - T }).flatten({ background: '#000' }).webp({ quality: 82 }).toFile('../mock/map.webp'); const ux = (p) => m.from[0] + 6400 / 3 + p / K, uy = (p) => m.from[1] - 12800 / 3 + p / K; globalThis.PIC = [ux(L), uy(T), ux(R), uy(B)]; console.log('picture', R - L, B - T, globalThis.PIC.map(Math.round), 'from', m.from); }
+const cum = [0]; for (let i = 1; i < m.line.length; i++) cum.push(cum[i - 1] + Math.hypot(...m.line[i].map((v, k) => (v - m.line[i - 1][k]))));
+const gap = (a, b) => Math.min(...a.pts.flatMap((p) => b.pts.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1], (p[2] - q[2]) * 2)))), size = (p) => p.ws.reduce((s, w) => s + w, 0);
+const pulls = [];
+for (const p of m.packs.filter((p) => p.kill && p.way).sort((a, b) => a.hit - b.hit)) {
+  const l = pulls[pulls.length - 1];
+  if (l && cum[p.hit] - cum[l.at] <= 16 && l.packs.some((q) => gap(p, q) <= 24) && l.n + size(p) <= 8 && !(p.boss && l.boss)) { l.packs.push(p); l.n += size(p); l.boss ||= p.boss; } else pulls.push({ at: p.hit, packs: [p], n: size(p), boss: p.boss });
+}
+for (const p of m.packs.filter((p) => p.kill && !p.way)) { // off the way: with a pull beside it, or one of its own
+  const near = pulls.filter((l) => l.n + size(p) <= 8 && !l.boss && l.packs.some((q) => gap(p, q) <= 20)).sort((a, b) => a.n - b.n)[0];
+  if (near) { near.packs.push(p); near.n += size(p); } else pulls.push({ at: p.hit, packs: [p], n: size(p), boss: p.boss });
+}
+pulls.sort((a, b) => a.at - b.at || (a.boss ? 1 : 0) - (b.boss ? 1 : 0));
+// what a script brings: with the boss it comes with
+const stand = new Set(m.packs.flatMap((p) => p.ids)), scripted = D.mobs.filter(([id]) => !stand.has(id)); const sb = m.stops.find((s) => !stand.has(s.id));
+if (sb) { const i = pulls.findIndex((l) => l.packs.some((p) => p.ids.includes(m.stops[m.stops.indexOf(sb) + 1]?.id))); const at = m.ramstein; pulls.splice(i, 0, { at: pulls[i].at, boss: sb.id, script: 1, n: 0, packs: [{ ids: scripted.map((x) => x[0]), ws: scripted.map((x) => x[1]), pts: [at], hp: 0 }] }); }
+const hp = new Map(JSON.parse(fs.readFileSync('/home/user/foreverfarmed/public/data/loot/mobs.json')).map((x) => [x[0], x[15] || 0]));
+const spots = (packs) => { const by = new Map(); for (const p of packs) p.ids.forEach((id, i) => { const q = p.pts[i] ?? p.pts[0], k = q.join(); const s = by.get(k) ?? by.set(k, { q, m: [] }).get(k); s.m.push([id, p.ws[i]]); }); return [...by.values()].map((s) => [...s.q, s.m.some(([id]) => bosses.has(id)) ? 1 : 0, s.m.map(([id]) => id)]); };
+const out = pulls.map((l) => { const n = new Map(); for (const p of l.packs) p.ids.forEach((id, i) => n.set(id, (n.get(id) ?? 0) + p.ws[i])); const mobs = [...n].sort((a, b) => bosses.has(b[0]) - bosses.has(a[0]) || b[1] - a[1]); return { at: l.at, boss: l.boss || 0, s: l.script || 0, mobs: mobs.map(([id, w]) => [id, +w.toFixed(2)]), kills: mobs.reduce((s, [, w]) => s + w, 0), hp: mobs.reduce((s, [id, w]) => s + w * (hp.get(id) ?? 0), 0), gold: mobs.reduce((s, [id, w]) => s + w * (val.get(id)?.[2] ?? 0), 0), dots: l.script ? [[...m.ramstein, 1, [l.boss]]] : spots(l.packs) }; });
+const K = out.reduce((s, l) => s + l.kills, 0), H = out.reduce((s, l) => s + l.hp, 0), G = out.reduce((s, l) => s + l.gold, 0), walk = run.time.walk, len = cum[cum.length - 1];
+for (const l of out) { l.secs = Math.round(((run.time.fight + run.time.drink) * l.hp) / H + (run.time.loot * l.kills) / K); l.gold = Math.round(l.gold); l.kills = +l.kills.toFixed(1); delete l.hp; }
+const rate = run.perRun / run.secs;
+const left = m.packs.filter((p) => !p.kill).map((p) => { const gold = p.ids.reduce((s, id, i) => s + p.ws[i] * (val.get(id)?.[2] ?? 0), 0), secs = p.secs + (2 * Math.max(0, p.off)) / 7, n = new Map(); p.ids.forEach((id, i) => n.set(id, +((n.get(id) ?? 0) + p.ws[i]).toFixed(2))); return { dots: spots([p]), mobs: [...n], gold: Math.round(gold), secs: Math.round(secs), worth: !p.boss && gold / secs > rate ? 1 : 0 }; });
+const list = (dots) => { const n = new Map(); for (const d of dots) { const k = [...new Set(d[4])].sort((a, b) => a - b).join(); n.set(k, (n.get(k) ?? 0) + 1); } return [...n].map(([k, c]) => [c, k.split(',').map(Number)]).sort((a, b) => b[0] - a[0]); };
+for (const l of [...out, ...left]) l.list = list(l.dots);
+const names = Object.fromEntries([...new Set([...out, ...left].flatMap((l) => l.mobs.map((x) => x[0])))].map((id) => [id, val.get(id)?.[1] ?? '?']));
+fs.writeFileSync('../mock/run.json', JSON.stringify({ name: m.name, pic: globalThis.PIC, lv: D.lv, line: m.line, cum: cum.map((c) => +((c / len) * walk).toFixed(1)), pulls: out, left, names, run: { secs: Math.round(run.secs), gold: Math.round(G + run.chest), hour: Math.round(((G + run.chest) / run.secs) * 3600), open: Math.round(run.time.open), chests: Math.round(run.chest), kills: Math.round(K) }, mobs: D.mobs.map(([id, n]) => [val.get(id)?.[1] ?? '?', n, Math.round(n * (val.get(id)?.[2] ?? 0)), bosses.has(id) ? 1 : 0]).filter((x) => x[1] >= 0.1).sort((a, b) => b[2] - a[2]), rare: D.mobs.filter(([id, n]) => bosses.has(id) && n < 0.75).map(([id]) => id), full: { chests: Math.round(full.chest), open: Math.round(full.time.open), secs: Math.round(full.secs), gold: Math.round(full.perRun), hour: Math.round(full.perHour), kills: Math.round(full.kills) } }));
+fs.writeFileSync('../mock/floors.json', JSON.stringify([m.floors]));
+console.log(out.length, 'pulls', 'sizes', out.map((l) => Math.round(l.kills)).join(' '), '\nsum', (G / 1e4).toFixed(2), 'run', (run.perRun / 1e4).toFixed(2), 'chests', (run.chest / 1e4).toFixed(2), 'kills', K.toFixed(0), run.kills.toFixed(0), '| time', (out.reduce((s, l) => s + l.secs, 0) + walk + run.time.open).toFixed(0), run.secs.toFixed(0), '| left', left.length, 'worth', left.filter((l) => l.worth).length, 'gold', (left.filter((l) => l.worth).reduce((s, l) => s + l.gold, 0) / 1e4).toFixed(1), 'min', (left.filter((l) => l.worth).reduce((s, l) => s + l.secs, 0) / 60).toFixed(1));
+console.log(scripted.map(([id, n]) => (val.get(id)?.[1] ?? id) + ' ' + n).join(', '));
