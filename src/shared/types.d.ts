@@ -126,15 +126,18 @@ export interface HouseFile {
 
 /**
  * icons.json: where each icon sits on the sprite sheets data/icons/<sheet>.webp (cols icons of size px per row).
- * An item's icon key is its items.json icon, else items[id] here (looked up from the Blizzard API).
+ * An item's icon key is its items.json icon.
  */
 export interface Icons {
   size: number;
   cols: number;
   sheets: string[];
   at: Record<string, [number, number]>;
-  items: Record<string, string>;
 }
+
+/** tips/<language>/<n>.json: an item's in-game tooltip (item id % 64 = n), line by line: colour (0 white, 1 green: effects,
+ *  2 gold: set and flavour, 3 grey), the text, and what stands at the right end of the line (weapon speed, armor type). */
+export type Tips = Record<string, ([0 | 1 | 2 | 3, string] | [0 | 1 | 2 | 3, string, string])[]>;
 
 /** Herb and ore nodes for gathering routes (public/data/nodes.json). */
 export interface NodesFile {

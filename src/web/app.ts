@@ -2,7 +2,7 @@
 // data/h/<region>-<house>.json (one auction house, refreshed hourly). Compiled to public/app.js by `npm run web`.
 // Views live in the URL hash as plain names: #us-110, #us-110-items, #us-110-mob-1837, #us-110-item-2589.
 import type {
-  Category, DungeonsFile, FightsFile, HouseFile, Icons, ItemRow, Items, Kind, Maps, Meta, MobRow, MobSource, Names, NodesFile, PoolChunk, PoolEntry, RouteLines, RoutesIndex, RouteSummary, Source, SourceKind, Version,
+  Category, DungeonsFile, FightsFile, HouseFile, Icons, ItemRow, Items, Kind, Maps, Meta, MobRow, MobSource, Names, NodesFile, PoolChunk, PoolEntry, RouteLines, RoutesIndex, RouteSummary, Source, SourceKind, Tips, Version,
 } from '../shared/types.d.ts';
 
 /** A panel to go back to: a mob's, a route's or a dungeon's, scrolled where it was, with its own way back (up). */
@@ -223,7 +223,7 @@ const S = {
   data: null as HouseFile | null,
   byId: new Map<number, Row>(),
   names: { i: {}, n: {} } as Names,
-  icons: { size: 48, cols: 32, sheets: [], at: {}, items: {} } as Icons,
+  icons: { size: 48, cols: 32, sheets: [], at: {} } as Icons,
   q: '',
   lang: 'en' as Lang,
   limit: PAGE,
@@ -252,6 +252,8 @@ const S = {
   /** Mob values at the cutoff, worked out from allPools: key says for which cutoff, skinning and house. */
   cutVals: { key: '', vals: new Map<number, [number, number, [number, number][], number]>() },
   pools: new Map<number, Promise<PoolChunk>>(),
+  /** Item tooltips by file, as they're opened. */
+  tips: new Map<string, Promise<Tips>>(),
   maps: null as Promise<Maps> | null,
   /** The zone shown on the open mob's spawn map. */
   mapZone: '',
@@ -314,7 +316,7 @@ function ago(ts: number): string {
 }
 /** An item's icon from the sprite sheets (the page can't load images from other sites). */
 function icon(id: number, size = 28): string {
-  const key = S.items[id]?.[3] ?? S.icons.items[id];
+  const key = S.items[id]?.[3];
   const at = key ? S.icons.at[key] : undefined;
   const sheet = at ? S.icons.sheets[at[0]] : undefined;
   if (!at || !sheet) return `<span class="ic" style="width:${size}px;height:${size}px"></span>`;
@@ -775,6 +777,15 @@ function sourcesBlock(r: Row): string {
   return `<div class="loot"><div class="lh src"><span>Source</span><span class="sl">Location</span><span>Drop Chance</span></div>${rows}</div>`;
 }
 
+/** The item's in-game tooltip (tips.ts) under its name, once its file is here; nothing if Blizzard has none. */
+async function showTip(id: number): Promise<void> {
+  const file = `data/tips/${S.lang}/${id % 64}.json`;
+  if (!S.tips.has(file)) S.tips.set(file, get<Tips>(file).catch(() => ({})));
+  const lines = (await S.tips.get(file)!)[id], box = document.querySelector<HTMLElement>('#tip');
+  if (!lines?.length || !box || S.item !== id) return;
+  box.innerHTML = lines.map(([c, l, r]) => `<div class="t${c}"><span>${esc(l)}</span>${r ? `<span>${esc(r)}</span>` : ''}</div>`).join('');
+  box.hidden = false;
+}
 function openItem(id: number, push = true): void {
   if (!S.items[id]) return closeItem();
   const r = itemRef(id);
@@ -783,7 +794,7 @@ function openItem(id: number, push = true): void {
   const it = S.items[id];
   const cat = S.cats[r.cat]?.label ?? '';
   const flags = it?.[6] ?? 0;
-  const tags = [flags & 1 ? 'Binds when picked up' : '', flags & 4 ? 'New in Forever' : '', it?.[8] ? `Requires level ${it[8]}` : ''].filter(Boolean);
+  const own = [flags & 1 ? 'Binds when picked up' : '', it?.[8] ? `Requires level ${it[8]}` : ''].filter(Boolean); // its tooltip says these too
   const sell = it?.[4] ?? 0;
   const fromMob = S.back?.mob ? S.mobById.get(S.back.mob) : undefined;
   const from = fromMob ? mobName(fromMob) : S.back?.route ? H.rows.find((r) => r.zone === S.back?.route)?.name ?? 'the route' : S.back?.dungeon ?? '';
@@ -792,7 +803,8 @@ function openItem(id: number, push = true): void {
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
     ${from ? `<button class="back" id="back" aria-label="Back to ${esc(from)}" title="Back to ${esc(from)}">←</button>` : ''}
-    <div class="d-head">${icon(id, 56)}<div><div class="d-name q-${r.q}">${esc(itemName(id))}</div><div class="d-sub">${esc(cat)} · ${houseLabel()}${tags.length ? ` · ${esc(tags.join(' · '))}` : ''}</div></div></div>
+    <div class="d-head">${icon(id, 56)}<div><div class="d-name q-${r.q}">${esc(itemName(id))}</div><div class="d-sub">${esc(cat)} · ${houseLabel()}${flags & 4 ? ' · New in Forever' : ''}${own.length ? `<span class="d-own"> · ${esc(own.join(' · '))}</span>` : ''}</div></div></div>
+    <div class="d-tip" id="tip" hidden></div>
     <div class="d-prices coins">
     <div class="d-price"><span>${sell ? money(sell) : '<span class="flat">—</span>'}</span><span class="d-chg flat">Vendor Price</span><span></span></div>
     <div class="d-price"><span>${money(r.price)}</span><span class="d-chg flat" title="Average of the cheapest 15% of units listed">Auction Price</span><span class="d-chg">${r.price ? chg(r.chg) : `<span class="flat">not listed${r.gone ? `, last seen ${utc(r.gone)} UTC` : ''}</span>`}</span></div>
@@ -811,6 +823,7 @@ function openItem(id: number, push = true): void {
     ${S.lang !== 'en' && it ? `<div class="d-langs"><span>en</span><div>${esc(it[0])}</div></div>` : ''}
     <div class="d-links"><a href="https://www.wowhead.com/forever/item=${r.id}" target="_blank" rel="noopener">View on Wowhead ↗</a></div>`;
   showDrawer();
+  void showTip(id);
   $('#drawer').scrollTop = 0;
   if (push) sync();
 }

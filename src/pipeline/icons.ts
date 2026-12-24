@@ -1,6 +1,6 @@
 // Item icons as a few sprite sheets (public/data/icons/*.webp + public/data/icons.json), because the page is served
 // where it can't load images from other sites. Icons come from Blizzard's render CDN, keyed by the icon file id in
-// Forever's client (items.json); items without one are looked up once in the Blizzard API's item media.
+// Forever's client (items.json); one the CDN doesn't have is read from the client's own picture file (wago.tools).
 // Downloaded icons are kept in state/icons/ and the order of icons on the sheets is stable, so a new icon only
 // changes the last sheet.
 import crypto from 'node:crypto';
@@ -8,14 +8,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import type { Icons, Items } from '../shared/types.d.ts';
-import { api, token } from './lib/blizzard.ts';
+import { readBlp } from './lib/blp.ts';
 import { OUT, STATE, fetchRetry, logger, readJson, writeJson } from './lib/util.ts';
 
 const CDN = 'https://render.worldofwarcraft.com/forever-us/icons/56/';
 const SIZE = 48; // px per icon on the sheet (shown at 16 to 56 px)
 const COLS = 32;
 const PER_SHEET = COLS * COLS;
-const MEDIA_BUDGET = 400; // item media lookups per run
+const CLIENT = 'https://wago.tools/api/casc/';
 const RETRY = 3 * 86400;
 const log = logger('icons');
 
@@ -24,32 +24,9 @@ const rawDir = path.join(dir, 'raw');
 fs.mkdirSync(rawDir, { recursive: true });
 const items = readJson<Items>(path.join(OUT, 'loot/items.json'), {});
 
-/* ---------- icons for items the client tables have no icon for ---------- */
-const mediaFile = path.join(STATE, 'icons.json'); // item -> icon URL ('' = Blizzard has none)
-const media = readJson<Record<string, string>>(mediaFile, {});
-const missing = Object.keys(items).filter((id) => !items[id]?.[3] && !(id in media)).slice(0, MEDIA_BUDGET);
-if (missing.length) {
-  try {
-    const tok = await token();
-    for (const id of missing) {
-      const r = await api<{ assets?: { key: string; value: string }[] }>(tok, 'us', `/data/wow/media/item/${id}?namespace=static-forever-us`, 1).catch(() => null);
-      media[id] = r?.body.assets?.find((a) => a.key === 'icon')?.value ?? '';
-    }
-    writeJson(mediaFile, media);
-    log(`looked up ${missing.length} item icons in the Blizzard API`);
-  } catch (e) {
-    log(`Blizzard API unavailable (${e instanceof Error ? e.message : e}): item icon lookups wait for the next run`);
-  }
-}
-/** The icon key of a media URL: its file name (icon names and file ids both work on the CDN). */
-const keyOf = (url: string): string => path.basename(new URL(url).pathname, '.jpg');
-const byItem: Record<string, string> = {};
-for (const [id, url] of Object.entries(media)) if (url && items[id] && !items[id][3]) byItem[id] = keyOf(url);
-
 /* ---------- download ---------- */
 const want = new Set<string>();
 for (const it of Object.values(items)) if (it[3]) want.add(it[3]);
-for (const k of Object.values(byItem)) want.add(k);
 const failFile = path.join(dir, 'failed.json');
 const failed = readJson<Record<string, number>>(failFile, {});
 const now = Math.floor(Date.now() / 1000);
@@ -60,8 +37,14 @@ for (let i = 0; i < todo.length; i += 8) {
   await Promise.all(todo.slice(i, i + 8).map(async (k) => {
     try {
       const res = await fetchRetry(CDN + encodeURIComponent(k) + '.jpg');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      fs.writeFileSync(path.join(rawDir, `${k}.jpg`), Buffer.from(await res.arrayBuffer()));
+      let jpg = res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+      if (!jpg) {
+        const own = await fetchRetry(CLIENT + k);
+        if (!own.ok) throw new Error(`HTTP ${own.status}`);
+        const img = readBlp(Buffer.from(await own.arrayBuffer()));
+        jpg = await sharp(img.rgba, { raw: { width: img.width, height: img.height, channels: 4 } }).flatten({ background: '#000' }).resize(56, 56).jpeg({ quality: 90 }).toBuffer();
+      }
+      fs.writeFileSync(path.join(rawDir, `${k}.jpg`), jpg);
       delete failed[k];
       got++;
     } catch {
@@ -101,6 +84,6 @@ for (const f of fs.readdirSync(outDir)) if (!sheets.includes(f)) fs.rmSync(path.
 
 const at: Icons['at'] = {};
 order.forEach((k, i) => (at[k] = [Math.floor(i / PER_SHEET), i % PER_SHEET]));
-const icons: Icons = { size: SIZE, cols: COLS, sheets, at, items: byItem };
+const icons: Icons = { size: SIZE, cols: COLS, sheets, at };
 writeJson(path.join(OUT, 'icons.json'), icons);
 log(`${order.length} icons on ${sheets.length} sheets`);

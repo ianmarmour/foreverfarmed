@@ -18,7 +18,7 @@ const DROPTABLES = 'https://raw.githubusercontent.com/valcheffnet/DropTables/mai
 const GATHERMATE = 'https://raw.githubusercontent.com/Nevcairiel/';
 const NORGANNON = 'https://raw.githubusercontent.com/zmarotrix/NorgannonDB/main/data/';
 const WAGO = 'https://wago.tools';
-const WAGO_TABLES = ['ItemSparse', 'Item', 'AreaTable', 'UiMap', 'Lock', 'FactionTemplate'] as const;
+const WAGO_TABLES = ['ItemSparse', 'Item', 'AreaTable', 'UiMap', 'Lock', 'FactionTemplate', 'ItemAppearance', 'ItemModifiedAppearance'] as const;
 type WagoTable = (typeof WAGO_TABLES)[number];
 const WAGO_REFRESH = 20 * 3600 * 1000; // download again (for new hotfixes) about once a day
 const log = logger('sources');
@@ -213,7 +213,7 @@ export class Sources {
     };
     const loc = {} as Record<Lang, CsvRow[]>;
     for (const lang of LANGS) loc[lang] = read(`ItemSparse.${LOCALES[lang]}`);
-    return { build, loc, ItemSparse: read('ItemSparse'), Item: read('Item'), AreaTable: read('AreaTable'), UiMap: read('UiMap'), Lock: read('Lock'), FactionTemplate: read('FactionTemplate') };
+    return { build, loc, ItemSparse: read('ItemSparse'), Item: read('Item'), AreaTable: read('AreaTable'), UiMap: read('UiMap'), Lock: read('Lock'), FactionTemplate: read('FactionTemplate'), ItemAppearance: read('ItemAppearance'), ItemModifiedAppearance: read('ItemModifiedAppearance') };
   }
 
   /** GatherMate2_Data's WoW Forever herb and ore positions (Lua: zone uiMapID -> packed coordinate -> node id; taken

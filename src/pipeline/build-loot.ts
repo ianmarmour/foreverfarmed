@@ -86,6 +86,11 @@ const apiItem = (id: number): ApiItem | null => {
 
 const sparse = new Map(W.ItemSparse.map((r) => [+(r.ID ?? 0), r]));
 const itemRow = new Map(W.Item.map((r) => [+(r.ID ?? 0), r]));
+// An item's icon: its own, else (most of Forever's new gear) the one of how it looks when worn, its usual look first.
+const lookIcon = new Map(W.ItemAppearance.map((r) => [r.ID, r.DefaultIconFileDataID]));
+const lookOf = new Map<number, string | undefined>();
+for (const r of W.ItemModifiedAppearance) if (r.ItemAppearanceModifierID === '0' || !lookOf.has(+(r.ItemID ?? 0))) lookOf.set(+(r.ItemID ?? 0), lookIcon.get(r.ItemAppearanceID));
+const iconOf = (id: number): string | null => [itemRow.get(id)?.IconFileDataID, lookOf.get(id)].find((k) => k && k !== '0') ?? null;
 {
   const recordedItems = new Set<string>();
   for (const m of Object.values(DT)) {
@@ -660,8 +665,7 @@ for (const id of [...allItemIds].sort((a, b) => a - b)) {
   if (classOf(id)[0] === 12) flags |= 2;
   if (!cl) flags |= 4; // new in Forever
   if (isMade(id)) flags |= 8;
-  const icon = itemRow.get(id)?.IconFileDataID;
-  items[id] = [name, QL[quality] ?? 'C', category(id, name, quality), icon && icon !== '0' ? icon : null, sell, src, flags, list.length, reqLevel];
+  items[id] = [name, QL[quality] ?? 'C', category(id, name, quality), iconOf(id), sell, src, flags, list.length, reqLevel];
 }
 log(`${Object.keys(items).length} items, ${sources.size} with a known source`);
 
