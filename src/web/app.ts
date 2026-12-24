@@ -1613,7 +1613,9 @@ const dungeonCols = (): Col[] => [
   { key: 'perHour', label: 'Gold / Hour' },
   { key: 'perRun', label: 'Gold / Run' },
   { key: 'secs', label: 'Run Time', cls: 'col-lap' },
-  { key: 'boss', label: 'Bosses', cls: 'col-ah' },
+  { key: 'boss', label: 'Bosses', cls: 'col-ah' }, // these four add up to Gold / Run
+  { key: 'trash', label: 'Trash', cls: 'col-ah' },
+  { key: 'coin', label: 'Coin', cls: 'col-ah' },
   { key: 'boxes', label: 'Chests &amp; Ground', cls: 'col-ah' },
   { key: 'top', label: 'Top Drops', l: true, cls: 'col-drops', nosort: true },
 ];
@@ -1627,18 +1629,18 @@ function computeDungeons(): void {
     const group = d.group ?? GROUP, gdps = (S.gdps * group) / GROUP;
     let secs = 0, trash = 0, boss = 0, coin = 0, chest = 0, ground = 0, gather = 0, kills = 0, fight = 0, rolls = 0;
     const bosses: DungeonBoss[] = [], drops = new Map<number, number>(), units = { boss: new Map<number, number>(), trash: new Map<number, number>() };
-    for (const [id, n] of d.mobs) {
+    const listed = new Set(d.bosses);
+    for (const [id, n, hp] of d.mobs) {
       const r = rowOf.get(id);
       if (!r) continue;
       kills += n;
-      fight += n * ((r.hp || 0) / gdps);
+      fight += n * ((r.m[15] || hp || r.hp) / gdps);
       const perKill = r.per100 / 100;
-      // A boss: a one-off elite or rare. The rest is trash.
-      const isBoss = n === 1 && r.rank >= 1;
+      const isBoss = listed.has(id);
       // Its coin (split evenly) apart from its items (rolled for).
       const c = Math.min(perKill, r.m[8] ?? 0);
       coin += c * n;
-      if (isBoss) boss += perKill - c; else trash += (perKill - c) * n;
+      if (isBoss) boss += (perKill - c) * n; else trash += (perKill - c) * n;
       let best: [number, number] | null = null, bestV = 0;
       const into = isBoss ? units.boss : units.trash;
       for (const [item, , perKill2, f] of r.notable) if (!(f & 1)) into.set(item, (into.get(item) ?? 0) + perKill2 * n);
@@ -1671,7 +1673,7 @@ function computeDungeons(): void {
     const runs = secs > 0 ? Math.min(RESETS_PER_HOUR, 3600 / secs) : 0;
     return {
       name, lv: d.lv, few: !!d.few, kills, secs, group, time: { fight, walk, loot, drink, open }, trash, boss, coin, chest, ground, gather, perRun, perHour: (runs * perRun) / group,
-      bosses: bosses.sort((a, b) => b.perKill - a.perKill), boxes: boxes.sort((a, b) => b.perOpen * b.n - a.perOpen * a.n),
+      bosses: bosses.sort((a, b) => b.perKill * b.n - a.perKill * a.n), boxes: boxes.sort((a, b) => b.perOpen * b.n - a.perOpen * a.n),
       top: [...drops].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([item]) => item),
       runs, pools: { boss: [...units.boss], trash: [...units.trash] },
     };
@@ -1689,19 +1691,22 @@ function renderDungeonTable(): void {
   const [skey, sdir] = D.sort ?? DUNGEON_SORT;
   $('#dgrid thead').innerHTML = head(dungeonCols(), skey, sdir, 'dsort');
   $('#dhint').textContent = `A full clear by a group of five: every mob, boss, chest and bit of ground loot, every drop rolled with everyone on greed, so you get a fifth of it all. Gold is your share. Up to ${RESETS_PER_HOUR} instances an hour.`;
-  const val = (r: DungeonRow): number => (skey === 'perRun' ? r.perRun : skey === 'secs' ? r.secs : skey === 'boss' ? r.boss : skey === 'boxes' ? r.chest + r.ground : r.perHour);
+  const picked = (r: DungeonRow): number => r.chest + r.ground + r.gather;
+  const val = (r: DungeonRow): number => (skey === 'perRun' ? r.perRun : skey === 'secs' ? r.secs : skey === 'boss' ? r.boss : skey === 'trash' ? r.trash : skey === 'coin' ? r.coin : skey === 'boxes' ? picked(r) : r.perHour);
   const q = norm(D.q);
   const rows = D.rows.filter((r) => !q || norm(r.name).includes(q) || r.top.some((id) => norm(itemName(id)).includes(q)))
     .sort((x, y) => (skey === 'name' ? sdir * x.name.localeCompare(y.name) : sdir * (val(x) - val(y))) || y.perHour - x.perHour);
-  const share = (c: number, g: number): string => money(c / g, true);
-  $('#dgrid tbody').innerHTML = !rows.length ? '<tr><td class="empty" colspan="8">No dungeon matches. Try another search.</td></tr>' : rows.map((r, i) => `<tr data-dungeon="${esc(r.name)}">
+  const share = (c: number, g: number): string => (c ? money(c / g) : '<span class="flat">—</span>');
+  $('#dgrid tbody').innerHTML = !rows.length ? '<tr><td class="empty" colspan="10">No dungeon matches. Try another search.</td></tr>' : rows.map((r, i) => `<tr data-dungeon="${esc(r.name)}">
       <td class="rk col-rk">${i + 1}</td>
-      <td class="item mob"><b>${esc(r.name)}</b><small>${r.lv[1] ? `level ${r.lv[0] === r.lv[1] ? r.lv[0] : `${r.lv[0]}–${r.lv[1]}`} · ` : ''}${fmtInt(r.kills)} kills</small></td>
+      <td class="item mob"><b>${esc(r.name)}</b><small>${r.lv[1] ? `level ${r.lv[0] === r.lv[1] ? r.lv[0] : `${r.lv[0]}–${r.lv[1]}`}` : ''}</small></td>
       <td class="gold big">${money(r.perHour, true)}</td>
       <td>${share(r.perRun, r.group)}</td>
       <td class="col-lap">${durText(r.secs)}</td>
-      <td class="col-ah">${r.boss ? share(r.boss, r.group) : '<span class="flat">—</span>'}</td>
-      <td class="col-ah">${r.chest + r.ground ? share(r.chest + r.ground, r.group) : '<span class="flat">—</span>'}</td>
+      <td class="col-ah">${share(r.boss, r.group)}</td>
+      <td class="col-ah">${share(r.trash, r.group)}</td>
+      <td class="col-ah">${share(r.coin, r.group)}</td>
+      <td class="col-ah">${share(picked(r), r.group)}</td>
       <td class="col-drops l"><div class="chips-ic">${r.top.map((id) => `<span class="ic-q q-${itemRef(id).q}" title="${esc(itemName(id))}">${icon(id, 28)}</span>`).join('')}</div></td></tr>`).join('');
 }
 /** Every drop of a dungeon's bosses (or its trash) combined, laid out like a mob's loot table: how many drop a run, how many sell a day,
@@ -1740,7 +1745,7 @@ function openDungeon(name: string): void {
   };
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
-    <div class="d-head"><div><div class="d-name">${esc(r.name)}</div><div class="d-sub">${r.group}-player dungeon${r.lv[1] ? ` · level ${r.lv[0]}–${r.lv[1]}` : ''} · ${fmtInt(r.kills)} kills</div></div></div>
+    <div class="d-head"><div><div class="d-name">${esc(r.name)}</div><div class="d-sub">${r.group}-player dungeon${r.lv[1] ? ` · level ${r.lv[0] === r.lv[1] ? r.lv[0] : `${r.lv[0]}–${r.lv[1]}`}` : ''} · ${fmtInt(r.kills)} kills</div></div></div>
     <div class="d-prices">
       <div class="d-price"><span>${money(r.perHour)}</span><span class="d-chg flat">gold per hour, your share</span><span></span></div>
       <div class="d-price"><span>${share(r.perRun)}</span><span class="d-chg flat">gold per run, your share (${money(r.perRun, true)} for the group)</span><span></span></div>
@@ -1750,8 +1755,8 @@ function openDungeon(name: string): void {
     <div class="dbar">${shown.map(([, v, c]) => `<i style="width:${(v / r.perRun) * 100}%;background:${c}"></i>`).join('')}</div>
     <div class="dkey">${shown.map(([n, v, c]) => `<span><b style="color:${c}">●</b> ${n} ${share(v)}</span>`).join('')}</div>
     <h3 class="d-h">Boss value</h3>
-    ${r.bosses.length ? `<div class="loot"><div class="lh dung boss"><span>Boss</span><span title="What a kill of this boss is worth to each player, on average: its coin split, its items rolled for">Avg Gold / Person</span><span title="The boss's most valuable drop, and your chance of winning it a run (its drop chance, shared by the group's greed rolls)">Best Drop</span></div>
-      ${r.bosses.slice(0, 8).map((b) => { const m = S.mobById.get(b.id); return `<div class="lr dung boss" data-mob="${b.id}"><span class="li"><b>${esc(m ? mobName(m) : String(b.id))}</b></span><span class="gold">${share(b.perKill)}</span><span>${b.best ? `<span class="ic-q q-${itemRef(b.best[0]).q}" title="${esc(itemName(b.best[0]))}">${icon(b.best[0], 20)}</span> <b class="q-${itemRef(b.best[0]).q}">${esc(itemName(b.best[0]))}</b><small>${pct(b.best[1] / r.group)} yours a run</small>` : '<span class="flat">—</span>'}</span></div>`; }).join('')}</div>` : '<p class="d-note">No bosses known here yet.</p>'}
+    ${r.bosses.length ? `<div class="loot"><div class="lh dung boss"><span>Boss</span><span title="What this boss is worth to each player a run, on average: its coin split, its items rolled for. A rare or summoned boss counts for as many runs as have it">Avg Gold / Person</span><span title="The boss's most valuable drop, and your chance of winning it a run (its drop chance, shared by the group's greed rolls)">Best Drop</span></div>
+      ${r.bosses.slice(0, 8).map((b) => { const m = S.mobById.get(b.id); return `<div class="lr dung boss" data-mob="${b.id}"><span class="li"><b>${esc(m ? mobName(m) : String(b.id))}</b>${b.n < 0.95 ? ` <small class="flat">${pct(b.n * 100)} of runs</small>` : ''}</span><span class="gold">${share(b.perKill * b.n)}</span><span>${b.best ? `<span class="ic-q q-${itemRef(b.best[0]).q}" title="${esc(itemName(b.best[0]))}">${icon(b.best[0], 20)}</span> <b class="q-${itemRef(b.best[0]).q}">${esc(itemName(b.best[0]))}</b><small>${pct((b.best[1] * b.n) / r.group)} yours a run</small>` : '<span class="flat">—</span>'}</span></div>`; }).join('')}</div>` : '<p class="d-note">No bosses known here yet.</p>'}
     <h3 class="d-h">Boss pool <span class="tools">
       <input id="dloot-q" type="search" placeholder="Filter items…" value="${esc(D.lootQ)}">
       <span class="seg"><button data-dlootby="value" aria-pressed="${D.lootBy === 'value'}">By value</button><button data-dlootby="chance" aria-pressed="${D.lootBy === 'chance'}">By chance</button></span>

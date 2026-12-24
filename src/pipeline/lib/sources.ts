@@ -91,6 +91,8 @@ export interface DropMob {
   minLevel?: number;
   maxLevel?: number;
   maps?: Record<string, number>;
+  /** who recorded it: a player's (or import's) id -> its kills */
+  from?: Record<string, unknown>;
   buckets?: Record<string, DropBucket>;
   skins?: { skinned?: number; items?: Record<string, { drops: number; qty?: number }> };
 }

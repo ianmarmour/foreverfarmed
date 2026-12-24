@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DungeonsFile, MobRow } from '../shared/types.d.ts';
+import { attDungeon, type AttDungeon } from './lib/att.ts';
 import { loadClassic } from './lib/classic.ts';
 import { Sources } from './lib/sources.ts';
 import { OUT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
@@ -27,6 +28,60 @@ const CHEST = /chest|crate|box|coffer|cache|trunk|footlocker|lockbox|strongbox|b
 const out: DungeonsFile = {};
 const byPlace = new Map<string, MobRow[]>();
 for (const m of mobs) if (m[6] === 'd' && !(m[10] & 2)) byPlace.set(m[5], [...(byPlace.get(m[5]) ?? []), m]); // not event-only
+const attOf = (place: string): AttDungeon => attDungeon(path.join(STATE, 'src'), place);
+// Forever's new dungeons have no 1.12 spawns to count. Drop Tables has their kills: every run kills each boss once, so
+// a mob's kills over a boss's are how many a run has (a boss recorded less often is one not every run has). Trash is
+// recorded far less fully than bosses, which all five players loot: missedTrash is how many times over, measured on
+// 1.12's dungeons, whose counts are known. Their mobs have no health either: the typical one of 1.12's dungeon elites within three levels of the dungeon's,
+// for trash (three or more in its dungeon) and for one-offs, the bosses.
+const DT = (await new Sources(path.join(STATE, 'src')).dropTables()).mobs;
+const killsOf = (id: number): number => Object.values(DT[id]?.buckets ?? {}).reduce((s, b) => s + (b.kills ?? 0), 0);
+const middle = (a: number[]): number => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0;
+const eliteHp: { level: number; hp: number; boss: boolean }[] = [];
+for (const m of mobs) {
+  const c = C.creatures[m[0]], n = (C.inside[m[0]] ?? []).reduce((s, p) => s + p[4], 0);
+  if (m[6] === 'd' && c?.hp && c.level && c.rank === 1 && (n >= 3 || n === 1)) eliteHp.push({ level: c.level, hp: c.hp, boss: n === 1 });
+}
+const typicalHp = (level: number, boss: boolean): number => middle(eliteHp.filter((e) => e.boss === boss && Math.abs(e.level - level) <= 3).map((e) => e.hp));
+function newDungeon(place: string, list: MobRow[], missedTrash: number): DungeonsFile[string] | null {
+  const { level, bosses } = attOf(place);
+  const here = bosses.filter((id) => list.some((m) => m[0] === id)), once = middle(here.map(killsOf).filter((k) => k > 0));
+  if (!level || here.length < 3 || !once) return null;
+  const rows = list.map((m): [number, number, number] => {
+    const boss = here.includes(m[0]), n = killsOf(m[0]) / once;
+    return [m[0], round(boss ? Math.min(1, n) : n * missedTrash, 2), typicalHp(level, boss)];
+  }).filter(([, n]) => n > 0);
+  return { lv: [level, level], mobs: rows, bosses: here, boxes: [], few: 1 };
+}
+
+/** How many of a mob stand in a dungeon at once: its spawn points there (one shared by several mobs counts in part). */
+const standing = (id: number, map?: number): number => (C.inside[id] ?? []).reduce((s, p) => s + (map === undefined || p[0] === map ? p[4] : 0), 0);
+// A 1.12 dungeon's bosses, and how often a run has them. Its bosses: AllTheThings' encounters, rares, and one-off elites.
+// One that stands there is killed every run. A rare, or one a script brings (an event, a summons, a boss turning into
+// another), is there as often as players record it next to the regular bosses: Jarien, summoned for a quest, next to
+// never, and Balnazzar never, as his corpse is Dathrohan's. Returns how many times over its trash is under-recorded.
+const SURE = 0.75; // recorded this often next to the regular bosses: every run (the rest is chance)
+function settleBosses(name: string, d: DungeonsFile[string]): number {
+  const place = Object.keys(SPLITS).find((p) => SPLITS[p]!.parts.some((x) => x.name === name)) ?? name;
+  const listed = new Set(attOf(place).bosses);
+  const rank = (id: number): number => rowOf.get(id)?.[4] ?? 0;
+  const rare = (id: number): boolean => rank(id) === 2 || rank(id) === 4;
+  const oneOff = (id: number, n: number): boolean => rank(id) >= 1 && n <= 1 && standing(id) <= 1;
+  const usual = middle(d.mobs.filter(([id, n]) => !rare(id) && standing(id) === 1 && (listed.has(id) || oneOff(id, n))).map(([id]) => killsOf(id)).filter((k) => k > 0));
+  const seen = (id: number): number => killsOf(id) / usual;
+  const bosses = new Set(d.mobs.filter(([id, n]) => listed.has(id) || rare(id) || (oneOff(id, n) && (usual < 5 || seen(id) <= 2))).map(([id]) => id));
+  if (usual >= 5) d.mobs = d.mobs.map((m): [number, number] => {
+    const [id, n] = m, scripted = !standing(id);
+    if (bosses.has(id) ? !rare(id) && !scripted : !scripted) return [id, n];
+    if (bosses.has(id)) return [id, seen(id) >= SURE ? Math.min(1, n) : round(Math.min(n, seen(id)), 2)];
+    return [id, round(Math.max(n, seen(id)), 2)]; // trash a script brings, in waves
+  }).filter(([, n]) => n > 0);
+  d.bosses = d.mobs.map(([id]) => id).filter((id) => bosses.has(id));
+  const trash = d.mobs.filter(([id]) => !bosses.has(id) && standing(id) > 0);
+  const recorded = trash.reduce((s, [id]) => s + killsOf(id), 0) / usual;
+  return usual >= 5 && recorded > 0 ? trash.reduce((s, [, n]) => s + n, 0) / recorded : 0;
+}
+
 /** Its packs and the walk through them: spawns within PACK_YARDS of each other are one pull, and the group walks from
  *  pack to pack, always to the nearest one left (straight lines; the page adds a share for corridors and stairs). */
 const PACK_YARDS = 15;
@@ -163,6 +218,8 @@ function splitRuns(list: MobRow[], split: Split): Map<string, DungeonsFile[strin
   return out;
 }
 
+const rowOf = new Map(mobs.map((m) => [m[0], m]));
+const fresh: [string, MobRow[]][] = []; // Forever's new ones, after the 1.12 ones they're measured by
 for (const [place, list] of byPlace) {
   const wings = SPLITS[place] ? splitRuns(list, SPLITS[place]!) : null;
   if (wings) { for (const [name, e] of wings) out[name] = e; continue; }
@@ -171,7 +228,11 @@ for (const [place, list] of byPlace) {
   for (const m of list) { const mp = C.creatures[m[0]]?.map; if (mp !== undefined) maps.set(mp, (maps.get(mp) ?? 0) + 1); }
   const map = [...maps].sort((x, y) => y[1] - x[1])[0]?.[0];
   const points = map === undefined ? [] : list.flatMap((m) => (C.inside[m[0]] ?? []).filter((p) => p[0] === map).map((p): [number, number, number] => [p[1], p[2], p[3]]));
-  out[place] = entry(list, (m) => Math.max(1, m[7]), map !== undefined ? objectsOn(map) : [], points);
+  if (!list.some((m) => C.creatures[m[0]])) { fresh.push([place, list]); continue; }
+  out[place] = entry(list, (m) => round(standing(m[0], map), 2) || Math.max(1, m[7]), map !== undefined ? objectsOn(map) : [], points);
 }
+const missed = Object.entries(out).map(([name, d]) => settleBosses(name, d)).filter((x) => x > 0), missedTrash = middle(missed);
+log(`trash is recorded ${round(missedTrash, 1)} times less fully than bosses (${missed.length} dungeons, ${round(Math.min(...missed), 1)} to ${round(Math.max(...missed), 1)})`);
+for (const [place, list] of fresh) out[place] = newDungeon(place, list, missedTrash) ?? entry(list, (m) => Math.max(1, m[7]), []);
 writeJson(path.join(OUT, 'dungeons.json'), out);
 log(`${Object.keys(out).length} dungeons, ${Object.values(out).reduce((s, d) => s + d.boxes.length, 0)} kinds of lootable object in them`);
