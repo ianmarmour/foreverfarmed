@@ -39,6 +39,8 @@ const LISTED_ID = /(\d+)\s*,/g;
 const ITEM = /\bi\((\d+)/g;
 const LEVEL = /^\t(?:--\s*)?lvl = (\d+)/m;
 const REAL_BOSS = /\bhqt\(\d+, name\(HEADERS\.NPC, (\d+)\)\)/g;
+/** A creature with its name in the comment behind it, such as `260152,	-- Frost Elemental`. */
+const NAMED_ID = /(?:\bn\(|creatureID = |\bcrs? = \{?\s*|^\s*)(\d{5,})(?:, \{| \},|,)\s*--\s*([^\n<]+)/gm;
 const REAL_OFFER = /\btur\((\d+), i\((\d+)/g;
 
 /** The numbers that a pattern captures first. */
@@ -52,6 +54,21 @@ const readGuideText = (name: string, { stateFolder }: PipelineContext): string =
 
 const readDungeonText = (dungeon: string, context: PipelineContext): string =>
   readGuideText(`dungeons & raids/${FILE_NAMES.get(dungeon) ?? dungeon.toLowerCase().replace(': ', ' - ')}.lua`, context);
+
+/**
+ * The names that the files of the dungeons give in comments, for the few creatures that no other source names. Some of the
+ * numbers are items or quests, so only look up the number of a creature.
+ */
+const readDungeonNames = ({ stateFolder }: PipelineContext): ReadonlyMap<number, string> => {
+  const folder = path.join(stateFolder, FOLDER, 'dungeons & raids');
+  const names = new Map<number, string>();
+  for (const file of fs.existsSync(folder) ? fs.readdirSync(folder) : []) {
+    for (const [, id, name = ''] of fs.readFileSync(path.join(folder, file), 'utf8').matchAll(NAMED_ID)) {
+      if (!names.has(Number(id))) names.set(Number(id), name.trim());
+    }
+  }
+  return names;
+};
 
 /** What a mob drops, or null when too few of its corpses were recorded. */
 type FindDrops = (mobId: number) => ReadonlySet<number> | null;
@@ -78,5 +95,5 @@ const parseRealGuide = (text: string): RealGuide => ({
 
 const readRealGuide = (context: PipelineContext): RealGuide => parseRealGuide(readGuideText('expansion features/undermine trader.lua', context));
 
-export { parseDungeonGuide, parseRealGuide, readDungeonText, readRealGuide };
+export { parseDungeonGuide, parseRealGuide, readDungeonNames, readDungeonText, readRealGuide };
 export type { DungeonGuide, FindDrops, RealGuide, RealOffer };

@@ -2,8 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTestPipeline } from '../testing/server.ts';
-import { readRecordedKills } from './drop-tables.ts';
-import { parseDungeonGuide, parseRealGuide, readDungeonText } from './dungeon-guide.ts';
+import { parseDungeonGuide, parseRealGuide, readDungeonNames, readDungeonText } from './dungeon-guide.ts';
 
 const context = useTestPipeline();
 
@@ -56,10 +55,12 @@ describe('readDungeonText', () => {
   });
 });
 
-describe('readRecordedKills', () => {
-  it('adds up the kills of every level', async () => {
-    const mobs = { 1: { name: 'Guard', buckets: { 57: { kills: 3 }, 58: { kills: 4, opened: 2 }, 59: {} } }, 2: {} };
-    context.pages.set('https://raw.githubusercontent.com/valcheffnet/DropTables/main/data/shared.json', JSON.stringify({ built: 'today', mobs }));
-    expect(await readRecordedKills(context)).toEqual(new Map([[1, 7], [2, 0]]));
+describe('readDungeonNames', () => {
+  it('takes the first name of each creature from the comments', () => {
+    const folder = path.join(context.stateFolder, 'src/att/.contrib/.db/forever/dungeons & raids');
+    expect(readDungeonNames(context).size).toBe(0);
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'one.lua'), '\tn(249225, {\t-- Ghostfang Alpha\n\t\tcr = 260152,\t-- Frost Elemental <Cold>\n\t\t260152,\t-- Another\n\t\t["cost"] = 12345\n');
+    expect(readDungeonNames(context)).toEqual(new Map([[249225, 'Ghostfang Alpha'], [260152, 'Frost Elemental']]));
   });
 });

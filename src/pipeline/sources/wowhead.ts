@@ -10,8 +10,8 @@ import type { MapPoint } from './npc.ts';
 interface RecordedDrop {
   /** How many of the corpses or gathers gave it. */
   readonly seen: number;
-  /** How many it gives at a time on average. */
-  readonly average: number;
+  /** How many it gives at a time on average, or null when the page doesn't say. */
+  readonly average: number | null;
   readonly most: number;
 }
 
@@ -49,7 +49,7 @@ const storedDrop = z.tuple([z.number()]).rest(z.number());
 const lootSchema = z
   .strictObject({
     of: z.number(),
-    items: createTable(storedDrop.transform(([seen, average = 1, most = average]): RecordedDrop => ({ seen, average, most }))),
+    items: createTable(storedDrop.transform(([seen, average, most]): RecordedDrop => ({ seen, average: average ?? null, most: most ?? average ?? 1 }))),
   })
   .transform(({ of, items }): RecordedLoot => ({ total: of, drops: items }));
 const range = z.tuple([z.number(), z.number()]);

@@ -72,6 +72,20 @@ interface InstanceSpawn {
   readonly roams: number | readonly number[] | null;
 }
 
+interface ClassicItem {
+  readonly name: string;
+  /** Copper that a vendor pays for one. */
+  readonly vendorPrice: number;
+  readonly bindsOnPickup: boolean;
+  /** The game's number for what kind of item it is, such as 2 for a weapon. */
+  readonly classId: number;
+  /** The game's number for what kind it is within its class, such as 4 for a mace. */
+  readonly subclassId: number;
+  /** The game's number for its quality, from 0 for a poor one. */
+  readonly quality: number;
+  readonly stackSize: number;
+}
+
 /** A group of spawns of which only some are up at once. */
 interface ClassicPool {
   /** The most that are up at once, or 0 for no limit. */
@@ -134,20 +148,29 @@ const instanceSpawnSchema = z
   .tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.union([z.number(), z.array(z.number())]).optional()])
   .transform(([mapId, x, y, height, count, roams]): InstanceSpawn => ({ mapId, x, y, z: height, count, roams: roams ?? null }));
 
+const itemSchema = z
+  .tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number(), z.string()])
+  .transform(([vendorPrice, bonding, classId, subclassId, quality, stackSize, name]): ClassicItem => ({ name, vendorPrice, bindsOnPickup: bonding === 1, classId, subclassId, quality, stackSize }));
+
 const poolSchema = range.transform(([limit, parentId]): ClassicPool => ({ limit, parentId }));
 
 const FILE = path.resolve(import.meta.dirname, '../../../source/classic.json.gz');
 
 const classicSchema = z.object({
+  items: createTable(itemSchema),
   creatures: createTable(creatureSchema),
   objects: createTable(objectSchema),
   nodes: createTable(z.array(spawnSchema)),
   inside: createTable(z.array(instanceSpawnSchema)),
   pools: createTable(poolSchema),
+  fishing: createTable(lootSchema),
+  crafted: z.array(z.number()),
+  vendor: z.array(z.number()),
 });
 
 /** Everything that the 1.12 game's database says, by ID. */
 interface ClassicWorld {
+  readonly items: ReadonlyMap<number, ClassicItem>;
   readonly creatures: ReadonlyMap<number, ClassicCreature>;
   readonly objects: ReadonlyMap<number, ClassicObject>;
   /** Every spawn of each object. */
@@ -155,12 +178,18 @@ interface ClassicWorld {
   /** The spawns of each creature inside an instance. */
   readonly instanceSpawns: ReadonlyMap<number, readonly InstanceSpawn[]>;
   readonly pools: ReadonlyMap<number, ClassicPool>;
+  /** What open water gives, by zone ID. */
+  readonly fishing: ReadonlyMap<number, ClassicLoot>;
+  /** The items that a profession makes. */
+  readonly craftedItemIds: ReadonlySet<number>;
+  /** The items that vendors have an endless stock of. */
+  readonly vendorItemIds: ReadonlySet<number>;
 }
 
 const readClassicWorld = (): ClassicWorld => {
-  const { creatures, objects, nodes, inside, pools } = readData(FILE, classicSchema);
-  return { creatures, objects, objectSpawns: nodes, instanceSpawns: inside, pools };
+  const { items, creatures, objects, nodes, inside, pools, fishing, crafted, vendor } = readData(FILE, classicSchema);
+  return { items, creatures, objects, objectSpawns: nodes, instanceSpawns: inside, pools, fishing, craftedItemIds: new Set(crafted), vendorItemIds: new Set(vendor) };
 };
 
 export { readClassicWorld };
-export type { ClassicCreature, ClassicDrop, ClassicLoot, ClassicObject, ClassicPool, ClassicSpawn, ClassicWorld, InstanceSpawn };
+export type { ClassicCreature, ClassicDrop, ClassicItem, ClassicLoot, ClassicObject, ClassicPool, ClassicSpawn, ClassicWorld, InstanceSpawn };

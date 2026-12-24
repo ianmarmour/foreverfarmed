@@ -69,7 +69,8 @@ const listRecordedYields = (loot: RecordedLoot | null): readonly BaseYield[] =>
     .filter(([itemId, { seen }]) => !LOTUSES.has(itemId) && loot !== null && seen / loot.total >= RAREST)
     .map(([itemId, { seen, average, most }]) => {
       const share = seen / (loot?.total ?? 1);
-      return { itemId, chance: roundTo(share * 100, 1), units: roundTo(share * average, 4), least: 2 * average - most, most };
+      const usual = average ?? 1;
+      return { itemId, chance: roundTo(share * 100, 1), units: roundTo(share * usual, 4), least: 2 * usual - most, most };
     })
     .toSorted((first, second) => second.chance - first.chance);
 
