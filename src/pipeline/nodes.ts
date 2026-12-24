@@ -11,13 +11,14 @@
 //   up at once and respawn: CMaNGOS 1.12 (source/classic.json.gz). Its pools keep only some of a zone's spawns of a node
 //     up; that share, from the 1.12 spawns inside the zone, applies to Forever's sites. A node 1.12 doesn't have in the
 //     zone takes its share across every zone; one 1.12 doesn't have at all counts as always up.
-//   skill: the client's Lock table (wago.tools). Yields: the 1.12 node loot for ore; for herbs what Wowhead's players
-//     gathered (source/wowhead.json), at the amounts since Forever's December 17 hotfix (EG Link's players' picks).
+//   skill: the client's Lock table (wago.tools). Yields: what Wowhead's players gathered from each node
+//     (source/wowhead.json), herbs at the amounts since Forever's December 17 hotfix (EG Link's players' picks).
 //   zone map % <-> world yards: the client's UiMapAssignment (state/maps, saved by npm run maps).
 import path from 'node:path';
 import fs from 'node:fs';
 import type { FightsFile, HostileFile, Maps, NodeYield, NodesFile, WowheadFile } from '../shared/types.d.ts';
 import { dpsByLevel, loadClassic, type ClassicNode } from './lib/classic.ts';
+import { FOREVER_NODES, WH, gathersOf } from './lib/gathers.ts';
 import { aggroRadius } from './lib/paths.ts';
 import { Sources, parseCsv } from './lib/sources.ts';
 import { OUT, ROOT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
@@ -160,28 +161,21 @@ const gmData = (text: string): Map<number, [number, number, number][]> => {
   }
   return out;
 };
-// Forever-only nodes: estimates from the nearest 1.12 nodes (made-up object ids below zero, by GatherMate2's id).
-const ofName = (n: string) => Object.entries(out.types).find(([, t]) => t[0] === n);
-const WH = readJson<WowheadFile>(path.join(ROOT, 'source', 'wowhead.json'), {});
-/** What a node gives, from the gathers Wowhead has recorded: [item, % of gathers, units a gather, [least, most]]. The lotuses
- *  are left out: Black Lotus is added below as the hotfix has it, and Death Lotus comes with the Lotus Claw glove enchant, so
- *  the page adds it when that's chosen. */
+/** What a node gives, from its recorded gathers: [item, % of gathers, units a gather, [least, most]]. The lotuses are left
+ *  out: Black Lotus is added below as the hotfix has it, and Death Lotus comes with the Lotus Claw glove enchant, so the page
+ *  adds it when that's chosen. */
 const LOTUSES = new Set([13468, 248822]);
 type Recorded = [item: number, pct: number, units: number, range: [number, number]];
-const gathered = (object: number | string): Recorded[] => {
-  const t = WH[`object:${object}`]?.drops;
-  return t ? Object.entries(t.items).filter(([item, [n]]) => !LOTUSES.has(+item) && n / t.of >= 0.02)
-    .map(([item, [n, each = 1, most = each]]): Recorded => [+item, round((n / t.of) * 100, 1), round((n / t.of) * each, 3), [2 * each - most, most]]).sort((a, b) => b[1] - a[1]) : [];
+const gathered = (object: string, name: string): Recorded[] => {
+  const t = gathersOf(object, name);
+  return t ? Object.entries(t.items).filter(([item, [n]]) => !LOTUSES.has(+item) && n / t.of >= 0.001)
+    .map(([item, [n, each = 1, most = each]]): Recorded => [+item, round((n / t.of) * 100, 1), round((n / t.of) * each, 4), [2 * each - most, most]]).sort((a, b) => b[1] - a[1]) : [];
 };
-const rich = ofName('Rich Thorium Vein')?.[1];
-/** The game's own objects for the made-up ids below. */
-const OBJECTS: Record<string, number> = { '-4401': 566786, '-4402': 566788 };
-const ESTIMATED: Record<string, NodesFile['types'][string]> = {
-  // Each gives a 1.12 herb and its own: Mountain Silversage and Demonsage, Dreamfoil and Marefoil.
-  '-4401': ['Demonsage', 'h', 300, [], 300, 1],
-  '-4402': ['Marefoil', 'h', 300, [], 300, 1],
-  ...(rich ? { '-4201': ['Heavy Thorium Vein', 'o', 300, rich[3].map(([item, p, n]): NodeYield => [item === 10620 ? 248815 : item, p, n]), rich[4], rich[5]] as NodesFile['types'][string] } : {}),
-};
+// Forever-only nodes, by made-up object ids below zero (GatherMate2's id for them): the swings of the nearest 1.12 node.
+const swings = Object.values(out.types).find(([name]) => name === 'Rich Thorium Vein')?.[5] ?? 1;
+const ESTIMATED = Object.fromEntries(Object.entries(FOREVER_NODES).map(([, [name, kind, skill, id]]): [string, NodesFile['types'][string]] =>
+  [`-${id}`, [name, kind, skill, [], 300, kind === 'o' ? swings : 1]]));
+const OBJECTS = Object.fromEntries(Object.entries(FOREVER_NODES).map(([object, [, , , id]]) => [`-${id}`, object]));
 // How many herbs a pick gives is a roll: 1 to 3, each as likely, before Blizzard's December 17, 2026 hotfix ("the average
 // number of herbs harvested per node has been increased by 100%", https://worldofwarcraft.blizzard.com/en-gb/news/24315281).
 // EG Link's players' picks show what it did: 2.0 herbs a pick on the builds before it (463 picks), 4.0 since (140), and
@@ -214,19 +208,18 @@ function rolled([least, most]: [number, number], rolls: number): number[] {
   }
   return [least * rolls, ...chance.map((c) => round(c * 100, 1))];
 }
-/** A herb node's yields: Wowhead's recorded gathers of it, or of the node with its name (1.12's own extras of a local variant
- *  stay), at today's amounts. */
-const recordOf = new Map<string, string>();
-for (const [id, t] of Object.entries(out.types)) if (t[1] === 'h' && WH[`object:${id}`]?.drops && !recordOf.has(t[0])) recordOf.set(t[0], id);
-function herbYields([name, , , was]: NodesFile['types'][string], id: string): NodeYield[] {
-  const object = OBJECTS[id] ?? id, own = !!WH[`object:${object}`]?.drops, rec = gathered(own ? object : recordOf.get(name) ?? object);
+/** A node's yields: its recorded gathers (a local herb's own 1.12 extras stay, such as Felwood's Fel Creep), herbs at today's
+ *  amounts; 1.12's for the few nobody recorded. */
+function yieldsOf([name, kind, , was]: NodesFile['types'][string], id: string): NodeYield[] {
+  const object = OBJECTS[id] ?? id, rec = gathered(object, name), own = !!WH[`object:${object}`]?.drops;
+  if (kind === 'o') return rec.length ? rec.map(([item, pct, n]): NodeYield => [item, pct, n]) : was;
   const old = was.filter(([item, pct]) => !rec.some(([i]) => i === item) && (pct >= 50 || !own)).map(([item, pct, n]): Recorded => [item, pct, n, pct >= 50 && item !== BLACK_LOTUS ? [1, 3] : [1, 1]]);
   const y = [...rec, ...old].sort((a, b) => b[1] - a[1])
     .map(([item, pct, n, range]): NodeYield => (isPicked([item, pct]) ? [item, pct, round(n * ROLLS, 3), rolled(range, ROLLS)] : [item, pct, n]));
   if (LOTUS_BONUS.has(name)) { const lotus = y.find(([item]) => item === BLACK_LOTUS); if (lotus) lotus[2] = round(lotus[2] + 0.02, 3); else y.push([BLACK_LOTUS, 2, 0.02]); }
   return y;
 }
-for (const types of [out.types, ESTIMATED]) for (const [id, t] of Object.entries(types)) if (t[1] === 'h') t[3] = herbYields(t, id);
+for (const types of [out.types, ESTIMATED]) for (const [id, t] of Object.entries(types)) t[3] = yieldsOf(t, id);
 const uiZone = new Map(Object.entries(maps).map(([zone, [ui]]) => [ui, zone]));
 const questieZones = new Set(Object.keys(out.zones));
 let gmPoints = 0, gmUnknown = 0;

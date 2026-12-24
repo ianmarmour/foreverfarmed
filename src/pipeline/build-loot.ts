@@ -25,10 +25,11 @@
 // When no input changed since the last build it exits early. Usage: node src/pipeline/build-loot.ts [--force]
 import fs from 'node:fs';
 import path from 'node:path';
-import type { WowheadFile, Category, Items, Kind, MobRow, PoolChunk, PoolEntry, Quality, Source, Sources as ItemSources, Version } from '../shared/types.d.ts';
+import type { WowheadTable, Category, Items, Kind, MobRow, PoolChunk, PoolEntry, Quality, Source, Sources as ItemSources, Version } from '../shared/types.d.ts';
 import { attDungeon, attDungeonNames, loadAtt } from './lib/att.ts';
 import { api, token, type LocalizedName } from './lib/blizzard.ts';
 import { CLASSIC_FILE, dpsByLevel, loadClassic, type LootTable } from './lib/classic.ts';
+import { FOREVER_NODES, WH, gathersOf } from './lib/gathers.ts';
 import { LANGS, type Lang, Sources } from './lib/sources.ts';
 import { OUT as DATA, ROOT, STATE, logger, readJson, round, surprise, writeJson } from './lib/util.ts';
 
@@ -56,8 +57,6 @@ const A = loadAtt(path.join(STATE, 'src'));
 src.hash.update(JSON.stringify({ att: A.commit }));
 src.hash.update(fs.readFileSync(CLASSIC_FILE));
 // Wowhead's counts for the mobs our recorders have too few kills of (wowhead.ts).
-const WOWHEAD_FILE = path.join(ROOT, 'source', 'wowhead.json');
-const WH = readJson<WowheadFile>(WOWHEAD_FILE, {});
 src.hash.update(JSON.stringify(WH));
 const C = loadClassic();
 const typicalDps = dpsByLevel(C);
@@ -670,7 +669,8 @@ for (const m of mobs) {
   for (const [item, pct, per, f] of pools.get(m[0]) ?? []) if (pct > 0) addSrc(item, ['m', pct, per, notFarm(m), m[0]], !!(f & 32));
   for (const [item, pct, per] of skins.get(m[0]) ?? []) addSrc(item, ['s', pct, per, notFarm(m), m[0]]);
 }
-// Gathering nodes and fishing pools: QuestieDB's Forever objects plus the 1.12 object loot (which has the rates).
+// Gathering nodes and fishing pools: QuestieDB's Forever objects, at the rates Wowhead's players recorded for the node (or
+// the one with its name), else 1.12's.
 const FISH_POOL = /school|floating|wreckage|oil spill|swarm|patch of elemental water|churning|debris/i;
 const objZone = (o: number): string => {
   const zones = [...new Set(Object.keys(Q.obj.get(o)?.spawns ?? {}).map((z) => zoneOf(+z)?.name).filter((z): z is string => !!z))];
@@ -679,6 +679,13 @@ const objZone = (o: number): string => {
 const objPairs = new Map<string, [number, number]>();
 for (const [obj, o] of Object.entries(C.objects)) for (const item of Object.keys(o.loot)) objPairs.set(`${obj}:${item}`, [+obj, +item]);
 for (const [item, row] of Q.item) for (const obj of row.objectDrops) objPairs.set(`${obj}:${item}`, [obj, item]);
+const gathered = new Map<number, WowheadTable>(); // herb or ore node -> its recorded gathers
+for (const obj of Object.keys(C.objects)) {
+  const t = lockSkill.get(C.objects[obj]!.lock)?.[1] ? gathersOf(obj, Q.obj.get(+obj)?.name || C.objects[obj]!.name) : undefined;
+  if (!t) continue;
+  gathered.set(+obj, t);
+  for (const [item, [n]] of Object.entries(t.items)) if (n / t.of >= 0.001) objPairs.set(`${obj}:${item}`, [+obj, +item]);
+}
 for (const [obj, item] of objPairs.values()) {
   if (!exists(item)) continue;
   const co = C.objects[obj];
@@ -686,9 +693,14 @@ for (const [obj, item] of objPairs.values()) {
   if (!name) continue;
   const lock = co ? lockSkill.get(co.lock) : undefined;
   const kind = lock ? lock[0] : FISH_POOL.test(name) ? 'f' : null;
-  const cl = co?.loot[item];
-  if (!kind || !cl || cl[0] <= 0) continue;
-  addSrc(item, [kind, sig(cl[0] * 100), sig(cl[1]), 0, name, objZone(obj), lock ? lock[1] : 0]);
+  const t = gathered.get(obj), seen = t?.items[item], cl = t && lock?.[0] === 'o' ? undefined : co?.loot[item]; // recorded ore veins don't give 1.12's other finds
+  const [rate, units] = t && seen ? [seen[0] / t.of, (seen[0] / t.of) * (seen[1] ?? 1)] : cl ?? [0, 0];
+  if (!kind || rate <= 0) continue;
+  addSrc(item, [kind, sig(rate * 100), sig(units), 0, name, objZone(obj), lock ? lock[1] : 0]);
+}
+for (const [obj, [name, kind, skill]] of Object.entries(FOREVER_NODES)) {
+  const t = WH[`object:${obj}`]?.drops;
+  for (const [item, [n, each = 1]] of Object.entries(t?.items ?? {})) if (n / t!.of >= 0.001 && exists(+item)) addSrc(+item, [kind, sig((n / t!.of) * 100), sig((n / t!.of) * each), 0, name, 'Mount Hyjal', skill]);
 }
 // Open-water fishing per zone (1.12 tables: nobody records Forever fishing yet).
 for (const [zone, loot] of Object.entries(C.fishing)) {

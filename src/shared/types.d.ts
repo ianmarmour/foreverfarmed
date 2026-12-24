@@ -142,7 +142,8 @@ export type Tips = Record<string, ([0 | 1 | 2 | 3, string] | [0 | 1 | 2 | 3, str
 /** Herb and ore nodes for gathering routes (public/data/nodes.json). */
 export type NodeYield = [item: number, pct: number, units: number, amounts?: number[]];
 export interface NodesFile {
-  /** node object -> [name, 'h' herb | 'o' ore, skill needed, yields [item, % of gathers it comes up in, units per gather on average,
+  /** node object -> [name, 'h' herb | 'o' ore, skill needed, yields [item, % of gathers it comes up in, units per gather on average (the gathers
+   *  without any counted, so don't multiply by the % again),
    *  for a herb node's herbs the least a gather gives, then the % of gathers giving that many, one more, ...], typical respawn s,
    *  gathers a node gives before it's gone (on average; ore veins take several swings)] */
   types: Record<string, [string, 'h' | 'o', number, NodeYield[], number, number]>;

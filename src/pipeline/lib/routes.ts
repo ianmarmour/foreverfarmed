@@ -101,7 +101,7 @@ export function bestRoute(input: RouteInput, s: RouteSettings): Route | null {
       if (!t || t[1] !== s.kind || t[2] > s.skill) continue;
       const name = `${id}/${zone.pools?.[id]?.[k] ?? 0}`, uses = t[5] || 1, chance = (zone.up[id] ?? 0) / ids.length;
       let pool = poolNo.get(name);
-      if (pool === undefined) { poolNo.set(name, (pool = pools.length)); pools.push({ type: id, up: 0, respawn: t[4] || RESPAWN, value: t[3].reduce((v, [item, pct, n]) => v + (pct / 100) * n * uses * valueOf(item), 0) }); }
+      if (pool === undefined) { poolNo.set(name, (pool = pools.length)); pools.push({ type: id, up: 0, respawn: t[4] || RESPAWN, value: t[3].reduce((v, [item, , n]) => v + n * uses * valueOf(item), 0) }); }
       pools[pool]!.up += chance;
       if (chance <= 0) continue;
       nodes.push({ pool, chance, secs: s.remountSecs + s.gatherSecs * uses + fightHp / s.dps });
