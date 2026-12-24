@@ -1,5 +1,5 @@
 // Herbing and mining routes: the best closed loop through a zone's herb or ore nodes, for a character's skill, travel
-// speed and fall setting, valued at reference prices. Pure computation: npm run routes works out every zone's loops with it
+// speed and fall setting, valued at reference prices. Pure computation: npm run pipeline -- routes works out every zone's loops with it
 // ahead of time (src/pipeline/routes.ts).
 //
 // A loop is a line past the zone's clusters, ridden over and over. The minimap shows which spots in sight of it have a node

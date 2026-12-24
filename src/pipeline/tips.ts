@@ -16,7 +16,7 @@ const CHUNKS = 64, AT_ONCE = 3, DAY = 86400_000;
 const log = logger('tips');
 const items = readJson<Items>(path.join(OUT, 'loot/items.json'), {});
 const wago = path.join(STATE, 'src/wago'), build = fs.readdirSync(wago).filter((d) => /^[\d.]+$/.test(d)).at(-1);
-if (!build) throw new Error('no client tables: run npm run loot first');
+if (!build) throw new Error('no client tables: run npm run pipeline -- loot first');
 const sparseOf = (lang: string): string => fs.readFileSync(path.join(wago, build, `ItemSparse${lang === 'en' ? '' : '.' + LOCALES[lang as keyof typeof LOCALES]}.csv`), 'utf8');
 
 /** Tables of this build with its hotfixes, in one language. */

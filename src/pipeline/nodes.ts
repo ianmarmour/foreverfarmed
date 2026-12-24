@@ -13,7 +13,7 @@
 //     zone takes its share across every zone; one 1.12 doesn't have at all counts as always up.
 //   skill: the client's Lock table (wago.tools). Yields: what Wowhead's players gathered from each node
 //     (source/wowhead.json), herbs at the amounts since Forever's December 17 hotfix (EG Link's players' picks).
-//   zone map % <-> world yards: the client's UiMapAssignment (state/maps, saved by npm run maps).
+//   zone map % <-> world yards: the client's UiMapAssignment (state/maps, saved by npm run pipeline -- maps).
 import path from 'node:path';
 import fs from 'node:fs';
 import type { FightsFile, HostileFile, Maps, NodeYield, NodesFile } from '../shared/types.d.ts';
@@ -33,7 +33,7 @@ const Q = await src.questie();
 const W = await src.wago();
 const maps = readJson<Maps>(path.join(OUT, 'maps.json'), {});
 const assignFile = path.join(STATE, 'maps', 'UiMapAssignment.csv');
-if (!fs.existsSync(assignFile)) throw new Error(`${assignFile} is missing: run npm run maps first`);
+if (!fs.existsSync(assignFile)) throw new Error(`${assignFile} is missing: run npm run pipeline -- maps first`);
 const assigns = parseCsv(fs.readFileSync(assignFile, 'utf8'));
 
 // Which objects are herb or ore nodes, and the skill each needs.

@@ -31,7 +31,7 @@ const baseDir = path.join(OUT, 'routes');
 const nodes = readJson<NodesFile | null>(path.join(OUT, 'nodes.json'), null);
 const maps = readJson<Maps>(path.join(OUT, 'maps.json'), {});
 const items = readJson<Items>(path.join(OUT, 'loot/items.json'), {});
-if (!nodes) throw new Error('public/data/nodes.json is missing: run npm run nodes first');
+if (!nodes) throw new Error('public/data/nodes.json is missing: run npm run pipeline -- nodes first');
 
 // Reference price of an item: the median over the houses of what a unit earns (the page's rule: what units really
 // sold for after the AH cut, or the vendor price when that pays more).
