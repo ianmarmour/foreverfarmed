@@ -93,7 +93,6 @@
     {
       "files": [
         "src/pipeline/audit.ts",
-        "src/pipeline/build-loot.ts",
         "src/pipeline/dungeon-routes.ts",
         "src/pipeline/extract-classic.ts",
         "src/pipeline/lib/att.ts",
@@ -102,11 +101,9 @@
         "src/pipeline/lib/dungeon-map.ts",
         "src/pipeline/lib/dungeon-route.ts",
         "src/pipeline/lib/floors.ts",
-        "src/pipeline/lib/gathers.ts",
         "src/pipeline/lib/inside.ts",
         "src/pipeline/lib/paths.ts",
         "src/pipeline/lib/routes.ts",
-        "src/pipeline/lib/sources.ts",
         "src/pipeline/lib/terrain.ts",
         "src/pipeline/lib/util.ts",
         "src/pipeline/lib/wmo.ts",

@@ -5,6 +5,7 @@ import type { NorgannonNpc } from '../sources/norgannon.ts';
 import type { NpcRecord, Spawns } from '../sources/npc.ts';
 import type { QuestieNpc } from '../sources/questie.ts';
 import { type Row, readNumber } from '../table.ts';
+import { createDamageGuess } from '../typical-damage.ts';
 
 /** What the mobs are worked out from. */
 interface MobSources {
@@ -36,7 +37,6 @@ const LEAST_LEVEL = 48;
 const MOST_LEVEL = 63;
 const ELITE_HEALTH = 3;
 const HEALTH_A_LEVEL = 50;
-const USUAL_DAMAGE = { normal: 20, elite: 60 };
 /** The bits of the client's faction table for who is an enemy: every player, the Alliance, and the Horde. */
 const ENEMY = { players: 1, alliance: 2, horde: 4 };
 const CITY_FLAG = 0x100;
@@ -54,14 +54,11 @@ const listMobSpawns = ({ questie, norgannon }: MobSources): ReadonlyMap<number, 
 const createHealthLookup = (questie: ReadonlyMap<number, QuestieNpc>): LevelLookup =>
   createLevelLookup([...questie.values()].filter(({ health, maxLevel }) => health > 0 && maxLevel > 0).map(({ health, maxLevel, rank }) => ({ level: maxLevel, isElite: isEliteRank(rank), value: health })));
 
-const createDamageLookup = (creatures: ReadonlyMap<number, ClassicCreature>): LevelLookup =>
-  createLevelLookup([...creatures.values()].flatMap(({ damagePerSecond, level, rank }) => (damagePerSecond && level ? [{ level, isElite: isEliteRank(rank), value: damagePerSecond }] : [])));
-
 /** The mobs near level 60 that help neither the Alliance nor the Horde. */
 const listOpenWorldMobs = (sources: MobSources): readonly OpenWorldMob[] => {
   const { questie, norgannon, creatures } = sources;
   const findHealth = createHealthLookup(questie);
-  const findDamage = createDamageLookup(creatures);
+  const guessDamage = createDamageGuess(creatures);
   const guessHealth = (level: number, isElite: boolean): number =>
     findHealth(level, isElite) ?? (isElite ? ELITE_HEALTH * (findHealth(level, false) ?? HEALTH_A_LEVEL * level) : HEALTH_A_LEVEL * level);
   return [...listMobIds(sources)].flatMap((mobId): OpenWorldMob[] => {
@@ -76,7 +73,7 @@ const listOpenWorldMobs = (sources: MobSources): readonly OpenWorldMob[] => {
       mobId,
       level,
       health: first?.health || guessHealth(maxLevel, isElite),
-      damagePerSecond: creatures.get(mobId)?.damagePerSecond ?? findDamage(level, isElite) ?? (isElite ? USUAL_DAMAGE.elite : USUAL_DAMAGE.normal),
+      damagePerSecond: creatures.get(mobId)?.damagePerSecond ?? guessDamage(level, isElite),
       isElite,
       factionId: first?.factionId || second?.factionId || 0,
       spawns: pickSpawns(first, second),

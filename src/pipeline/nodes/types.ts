@@ -6,9 +6,10 @@ import { roundTo } from '../round.ts';
 import type { ClassicLoot, ClassicWorld } from '../sources/classic.ts';
 import type { NodeGathers } from '../sources/eg-link.ts';
 import type { QuestieObject } from '../sources/questie.ts';
+import type { RecordedObjects } from '../sources/wowhead.ts';
 import type { Row } from '../table.ts';
-import { NEW_NODES } from './new-nodes.ts';
-import { type RecordedObjects, countRolls, listYields } from './yields.ts';
+import { NEW_NODES } from '../new-nodes.ts';
+import { countRolls, listYields } from './yields.ts';
 
 /** What the kinds of node are worked out from. */
 interface TypeSources {

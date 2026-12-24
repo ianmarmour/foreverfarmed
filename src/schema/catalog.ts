@@ -77,7 +77,7 @@ const lootVersionSchema = z.strictObject({
   builtAt: z.number(),
   pools: z.number(),
   forever: z.strictObject({ kills: z.number(), mobs: z.number(), submissions: z.number(), recordedUntil: z.number() }),
-  sources: z.array(z.strictObject({ title: z.string(), repo: z.string(), licence: z.string().optional(), rev: z.string().optional() })),
+  sources: z.array(z.strictObject({ title: z.string(), repo: z.string(), licence: z.string().optional(), rev: z.string().optional() })).readonly(),
 });
 
 const storedNames = z.strictObject({ i: createTable(z.string()), n: createTable(z.string()) });

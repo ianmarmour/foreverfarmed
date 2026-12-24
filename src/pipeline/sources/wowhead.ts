@@ -38,10 +38,13 @@ interface WowheadRecord {
   readonly pins: ReadonlyMap<string, readonly MapPoint[]>;
 }
 
+/** The pages about objects, by their ID. */
+type RecordedObjects = ReadonlyMap<number, WowheadRecord>;
+
 /** Every page that was read, by its ID. */
 interface WowheadRecords {
   readonly npcs: ReadonlyMap<number, WowheadRecord>;
-  readonly objects: ReadonlyMap<number, WowheadRecord>;
+  readonly objects: RecordedObjects;
   readonly items: ReadonlyMap<number, WowheadRecord>;
 }
 
@@ -87,5 +90,16 @@ const readWowheadRecords = (): WowheadRecords => {
   return { npcs: pickKind('npc'), objects: pickKind('object'), items: pickKind('item') };
 };
 
-export { readWowheadRecords };
-export type { RecordedDrop, RecordedLoot, WowheadRecord, WowheadRecords };
+/**
+ * What players gathered from a node, or from the one that it is a copy of: an "Ooze Covered Thorium Vein" gives what a "Small
+ * Thorium Vein" does.
+ */
+const findRecordedLoot = (objects: RecordedObjects, objectId: number, name: string): RecordedLoot | null => {
+  const own = objects.get(objectId)?.loot;
+  if (own) return own;
+  const plainName = name.replace('Ooze Covered Thorium', 'Small Thorium').replace('Ooze Covered ', '');
+  return [...objects.values()].find((record) => record.loot && record.name === plainName)?.loot ?? null;
+};
+
+export { findRecordedLoot, readWowheadRecords };
+export type { RecordedDrop, RecordedLoot, RecordedObjects, WowheadRecord, WowheadRecords };

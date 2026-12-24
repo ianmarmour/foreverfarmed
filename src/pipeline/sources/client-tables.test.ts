@@ -30,7 +30,8 @@ describe('updateClientTables', () => {
     publishBuild('1.60.1.5');
     const tables = await updateClientTables(context);
     expect(readClientTable(tables, 'Lock')).toEqual([{ ID: '1', Build: '1.60.1.5' }]);
-    expect(readClientTable(tables, 'ItemSparse', 'deDE')).toEqual([{ ID: '1', Locale: 'deDE' }]);
+    expect(readClientTable(tables, 'ItemSparse', { locale: 'deDE' })).toEqual([{ ID: '1', Locale: 'deDE' }]);
+    expect(readClientTable(tables, 'ItemSparse', { locale: 'deDE', columns: ['Locale'] })).toEqual([{ Locale: 'deDE' }]);
     expect(findClientTables(context)).toEqual(tables);
     expect(context.requests).toHaveLength(17);
 

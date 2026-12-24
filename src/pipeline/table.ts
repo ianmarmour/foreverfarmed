@@ -6,7 +6,8 @@ type Row = Readonly<Record<string, string>>;
 /** One field and what ends it. A field with a comma or a line break stands in quotes. */
 const FIELD = /(?:"((?:[^"]|"")*)"|([^,\r\n]*))(,|\r\n|\r|\n|$)/gy;
 
-const parseTable = (text: string): readonly Row[] => {
+/** Reads every row, with all of its columns or only the ones in `wanted`. */
+const parseTable = (text: string, wanted?: readonly string[]): readonly Row[] => {
   const lines: string[][] = [[]];
   for (const [field, quoted, plain, end] of text.matchAll(FIELD)) {
     if (field === '') break;
@@ -14,7 +15,8 @@ const parseTable = (text: string): readonly Row[] => {
     if (end !== ',') lines.push([]);
   }
   const [columns = [], ...rows] = lines;
-  return rows.filter((row) => row.length > 1).map((row) => Object.fromEntries(columns.map((column, index) => [column, row[index] ?? ''])));
+  const kept = [...columns.entries()].filter(([, column]) => wanted?.includes(column) ?? true);
+  return rows.filter((row) => row.length > 1).map((row) => Object.fromEntries(kept.map(([index, column]) => [column, row[index] ?? ''])));
 };
 
 /** The rows of several tables, by the table's name. */

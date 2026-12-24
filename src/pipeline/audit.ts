@@ -8,9 +8,11 @@ import path from 'node:path';
 import readline from 'node:readline';
 import zlib from 'node:zlib';
 import { loadClassic } from './lib/classic.ts';
-import type { DropMob } from './lib/sources.ts';
-import { OUT, STATE, readJson, surprise } from './lib/util.ts';
+import { OUT, STATE, readJson } from './lib/util.ts';
+import { measureSurprise as surprise } from './loot/rates.ts';
 import type { Items, MobRow, PoolChunk, Version } from '../shared/types.d.ts';
+
+interface DropMob { buckets?: Record<string, { kills?: number; lootable?: number; opened?: number; items?: Record<string, { drops?: number }> }> }
 
 const MIN_CORPSES = 30;
 const SURPRISE = 12; // n·KL(observed ‖ expected) above this is a chance of about 1 in 160,000 or less
