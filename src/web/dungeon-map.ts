@@ -122,7 +122,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     for (let k = 0; k < 14; k++) {
       aim();
       const q = all.map((p) => put(...p)), xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
-      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], [left, right, top, bottom] = [22, W - 22, 48, H - 24];
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], [left, right, top, bottom] = [22, W - 22, run.parts.length < 2 ? 48 : W < 560 ? 104 : 70, H - 24]; // clear of the switches
       pan((left + right) / 2 - (x0 + x1) / 2, (top + bottom) / 2 - (y0 + y1) / 2);
       cam.far = Math.min(FARTHEST, cam.far * Math.max((x1 - x0) / (right - left), (y1 - y0) / (bottom - top)) ** 0.8);
     }
