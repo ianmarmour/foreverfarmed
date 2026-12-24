@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { useTestPipeline } from '../testing/server.ts';
-import { parseDungeonGuide, parseRealGuide, readDungeonNames, readDungeonText } from './dungeon-guide.ts';
+import { parseDungeonGuide, parseDungeonQuests, parseRealGuide, readDungeonNames, readDungeonText } from './dungeon-guide.ts';
 
 const context = useTestPipeline();
 
@@ -35,6 +35,40 @@ describe('parseDungeonGuide', () => {
 
   it('takes the sections of a file without fights', () => {
     expect(parseDungeonGuide('\t\tn(31, {\n\t\t}),\n\t\tn(32, {\n\t\t\tn(33, {', () => null)).toEqual({ level: 0, bossIds: [31, 32] });
+  });
+});
+
+describe('parseDungeonQuests', () => {
+  const quests = `
+		n(QUESTS, {
+			q(168, {	-- Collecting Memories [1/2]
+				qg = 656,	-- Wilder Thistlenettle
+				groups = {
+					q(9, {	-- Its other half
+						provider = { "i", 1894 },	-- Miners' Union Card
+					}),
+				},
+			}),
+			q(169, {	-- The Defias Brotherhood
+				["providers"] = {
+					{ "o", 50 },
+					{ "n", 7 },
+				},
+				crs = { 1, 2, },
+			}),
+		}),
+		n(3, {	-- Rhahkzor
+			provider = { "i", 5 },`;
+
+  it('names what each quest needs', () => {
+    expect(parseDungeonQuests(quests)).toEqual([
+      { name: 'Collecting Memories', targets: [{ kind: 'npc', id: 656 }, { kind: 'item', id: 1894 }] },
+      { name: 'The Defias Brotherhood', targets: [{ kind: 'object', id: 50 }, { kind: 'npc', id: 7 }, { kind: 'npc', id: 1 }, { kind: 'npc', id: 2 }] },
+    ]);
+  });
+
+  it('gives nothing for a file without quests', () => {
+    expect(parseDungeonQuests(FIGHTS)).toEqual([]);
   });
 });
 

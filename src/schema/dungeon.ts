@@ -175,7 +175,7 @@ const dungeonDropSchema = z.codec(storedDrop, z.custom<DungeonDrop>(), {
   decode: ([itemId, unitsPerFullClear, unitsPerBossRun]): DungeonDrop => ({ itemId, unitsPerFullClear, unitsPerBossRun }),
   encode: ({ itemId, unitsPerFullClear, unitsPerBossRun }): z.output<typeof storedDrop> => [itemId, unitsPerFullClear, unitsPerBossRun],
 });
-const dungeonDropsSchema = z.array(dungeonDropSchema);
+const dungeonDropsSchema = z.array(dungeonDropSchema).readonly();
 /** `dungeon-pools.json`: the combined loot table of every dungeon, by its name. */
 const dungeonLootSchema = z.record(
   z.string(),

@@ -10,6 +10,19 @@ interface DungeonGuide {
   readonly bossIds: readonly number[];
 }
 
+/** What a quest sends players to. */
+interface QuestTarget {
+  readonly kind: 'npc' | 'object' | 'item';
+  readonly id: number;
+}
+
+/** A quest of a dungeon. */
+interface DungeonQuest {
+  readonly name: string;
+  /** Who gives it, and what has to be killed, used, or found for it. */
+  readonly targets: readonly QuestTarget[];
+}
+
 /** Something that Undermine Reals buy. */
 interface RealOffer {
   readonly itemId: number;
@@ -38,6 +51,16 @@ const FIGHT_END = /^\t\t\}\)/m;
 const LISTED_ID = /(\d+)\s*,/g;
 const ITEM = /\bi\((\d+)/g;
 const LEVEL = /^\t(?:--\s*)?lvl = (\d+)/m;
+const QUESTS = /\bn\(QUESTS, \{/;
+const QUEST = /^(?<indent>\t+)q\(\d+, \{[^\n]*?--\s*(?<name>[^\n]+)$/gm;
+/** What is behind a quest's name in its comment: its side, or its part of a chain, such as `[2/3]`. */
+const QUEST_SUFFIX = /\s*[[(](?:Alliance|Horde|A|H|\d+\/\d+)[\])]/g;
+/** The quests are at a depth of two tabs, and this ends their section. */
+const QUESTS_END = /^\t{2}\}\)/m;
+/** The characters that the last quest of a file can have at most. */
+const LONGEST_QUEST = 3000;
+const QUEST_TARGET = /\{\s*"(?<kind>[ion])",\s*(?<id>\d+)|\b(?:qgs?|crs?)\s*=\s*(?:\{(?<list>[^}]*)\}|(?<single>\d+))/g;
+const TARGET_KINDS: ReadonlyMap<string, QuestTarget['kind']> = new Map([['n', 'npc'], ['o', 'object'], ['i', 'item']]);
 const REAL_BOSS = /\bhqt\(\d+, name\(HEADERS\.NPC, (\d+)\)\)/g;
 /** A creature with its name in the comment behind it, such as `260152,	-- Frost Elemental`. */
 const NAMED_ID = /(?:\bn\(|creatureID = |\bcrs? = \{?\s*|^\s*)(\d{5,})(?:, \{| \},|,)\s*--\s*([^\n<]+)/gm;
@@ -88,6 +111,27 @@ const parseDungeonGuide = (text: string, findDrops: FindDrops): DungeonGuide => 
   return { level: Number(LEVEL.exec(text)?.[1] ?? 0), bossIds: [...new Set(bossIds.length > 0 ? bossIds : matchIds(text, SECTION))] };
 };
 
+/** The creatures, objects, and items that the text of a quest names. */
+const parseQuestTargets = (text: string): readonly QuestTarget[] =>
+  [...text.matchAll(QUEST_TARGET)].flatMap(({ groups }): readonly QuestTarget[] => {
+    const kind = TARGET_KINDS.get(groups?.kind ?? '');
+    if (kind) return [{ kind, id: Number(groups?.id) }];
+    const ids = groups?.single ? [Number(groups.single)] : matchIds(groups?.list ?? '', LISTED_ID);
+    return ids.map((id) => ({ kind: 'npc', id }));
+  });
+
+/** Lists the quests of a dungeon's file. The quests that belong to another one are left out. */
+const parseDungeonQuests = (text: string): readonly DungeonQuest[] => {
+  const start = text.search(QUESTS);
+  const section = start < 0 ? '' : text.slice(start);
+  const all = [...section.matchAll(QUEST)];
+  const quests = all.filter(({ groups }) => groups?.indent === all[0]?.groups?.indent);
+  return quests.map(({ groups, index }, position) => {
+    const [part = ''] = section.slice(index, quests[position + 1]?.index ?? index + LONGEST_QUEST).split(QUESTS_END);
+    return { name: (groups?.name ?? '').replace(QUEST_SUFFIX, '').trim(), targets: parseQuestTargets(part) };
+  });
+};
+
 const parseRealGuide = (text: string): RealGuide => ({
   bossIds: new Set(matchIds(text, REAL_BOSS)),
   offers: [...text.matchAll(REAL_OFFER)].map(([, cost, itemId]) => ({ itemId: Number(itemId), cost: Number(cost) })),
@@ -95,5 +139,5 @@ const parseRealGuide = (text: string): RealGuide => ({
 
 const readRealGuide = (context: PipelineContext): RealGuide => parseRealGuide(readGuideText('expansion features/undermine trader.lua', context));
 
-export { parseDungeonGuide, parseRealGuide, readDungeonNames, readDungeonText, readRealGuide };
-export type { DungeonGuide, FindDrops, RealGuide, RealOffer };
+export { parseDungeonGuide, parseDungeonQuests, parseRealGuide, readDungeonNames, readDungeonText, readRealGuide };
+export type { DungeonGuide, DungeonQuest, FindDrops, QuestTarget, RealGuide, RealOffer };

@@ -66,7 +66,7 @@ else gets Grinding. Plus:
   none, the nearest area's), and chests and nodes go with the nearest spawns. A spawn point that can be one of several
   mobs counts as that share of each.
 
-  A boss run's route is worked out over the dungeon's real floors (`dungeon-routes.ts`), the way groups clear one, not
+  A boss run's route is worked out over the dungeon's real floors (`dungeon-routes/route.ts`), the way groups clear one, not
   for gold: from the entrance to each boss there every run that groups kill (recorded at least half as often as the
   dungeon's most killed ones), in the client's own order of fights unless another saves over 15 seconds, and to the last
   one. It counts walking (7 yards a second) and the whole fight with every pack that would notice the group: in sight of a
@@ -79,7 +79,7 @@ else gets Grinding. Plus:
   bosses and quest stops (AllTheThings' quests inside, for a mob or object with up to three spots) are taken along when
   they add up to half a minute. Ground walked a second time counts double, so the way doubles back only when that's much
   shorter, and both ways are then drawn as one line. What opens a boss's door is killed first, such as Sunken
-  Temple's balcony trolls (`GATES`), and a boss that only shows up once another is dead comes after it (`AFTER`).
+  Temple's balcony trolls (`GATES`), and a boss that only shows up once another is dead comes after it (`EARLIER_BOSSES`).
   The panel shows it on the game's own map of the inside, from above or in 3D, like Mythic Dungeon Tools: numbered
   pulls, each with its mobs, gold and time, skipped packs in gray, and the run played back. Where a run passes over or
   under itself its map is cut into parts, each with a picture of its own rooms only. Chests and nodes count when
@@ -88,7 +88,7 @@ else gets Grinding. Plus:
   Thanes, Ruins of Lordaeron, City of Dalaran and Excavation Site: Wetlands have one from Wowhead's map pins of what was
   looted there, each mob at as many spots as a run has of it, once the frame of Wowhead's picture was fitted to the client's
   floors, or to the places a written guide puts each mob in (`dungeons/pinned-places.ts`); locked doors and ways nobody takes are shut
-  (`SHUT` in dungeon-routes.ts). In The Shaper's Terrace, Alcaz Prison, The Drowned City, Krol'dok Stronghold and Blackmaw
+  (`CLOSED_DOORS` in `dungeon-routes/known-places.ts`). In The Shaper's Terrace, Alcaz Prison, The Drowned City, Krol'dok Stronghold and Blackmaw
   Hold the bosses stand where two written guides describe them, on the landmarks of the client's own map
   (`dungeons/guided-places.ts`); their trash has no known spots, so it isn't drawn, only counted. A run's gold is shown by where it comes from:
   trash and boss items, coin (each mob's, split evenly), chests and crates, ground loot and gathering. The table's
@@ -229,7 +229,7 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 | `src/web/app.ts` | the page (compiled to `public/app.js`) |
 | `src/pipeline/wowhead.ts` | files what the wowhead tool in ianmarmour/loot-ledger read on Wowhead's WoW Forever database (`npm run wowhead -- report.json`, or a folder of reports) in `source/wowhead.json`: drops of the mobs our own sources have few kills of, and what crates hold. Run by hand, never by the hourly job |
 | `src/pipeline/dungeons/` | the `dungeons` step, which writes the Dungeons tab's data: `public/data/dungeons.json` (each dungeon's mobs, and its lootable objects from the 1.12 tables), `dungeon-times.json` (how long groups on record take), and `reals.json` (what an Undermine Real buys) |
-| `src/pipeline/dungeon-routes.ts`, `lib/dungeon-route.ts`, `lib/inside.ts`, `lib/dungeon-map.ts` | each dungeon's boss run: `public/data/dungeon-runs.json` (what it kills, opens and walks) and, for the dungeons with a map, `public/data/dungeon-maps/` (the way and its pulls, the map picture, and the floors for the 3D view), all from the client's own files. A dungeon is worked out again only when its mobs, quests or client files change, for up to 8 minutes a job (`DUNGEON_MINUTES`); `DUNGEONS=a,b` does only those |
+| `src/pipeline/dungeon-routes/` | each dungeon's boss run: `public/data/dungeon-runs.json` (what it kills, opens and walks) and, for the dungeons with a map, `public/data/dungeon-maps/` (the way and its pulls, the map picture, and the floors for the 3D view), all from the client's own files. A dungeon is worked out again only when its mobs, quests or client files change, for up to 8 minutes a job (`DUNGEON_MINUTES`); `DUNGEONS=a,b` does only those |
 | `src/web/dungeon-map.ts` | the map in a dungeon's panel, loaded when one is opened |
 | `src/web/picks.ts` | what an hour of riding a herb or ore loop finds |
 | `src/pipeline/loot/` | the `loot` step, our own Forever loot database: `public/data/loot/`. `rates.ts` estimates how often a mob gives an item, `recordings.ts` adds up what players recorded, `places.ts` and `instances.ts` find where each mob lives, and `items.ts` lists where each item comes from. A short list of facts that players report (`REPORTED_SPAWNS` in `mobs.ts`: how many of a mob there are and its respawn) corrects mobs no source covers, such as one that walks about and so shows up at several NorgannonDB positions |
@@ -245,7 +245,6 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 | `src/pipeline/loot/npcs.ts` | QuestieDB's Forever NPC spawns, filled in from [NorgannonDB](https://github.com/zmarotrix/NorgannonDB) (QuestieDB plus its players' in-game recordings, GPL-3.0) for NPCs QuestieDB has none for, such as every mob of Forever's new zones; its respawn timers fill in where 1.12 has none. A mob with no known level gets no gold per hour (no health to time a kill by) |
 | `src/pipeline/nodes/` | herb and ore nodes for gathering routes: `public/data/nodes.json`. Spots from QuestieDB Forever, and from GatherMate2_Data (its Forever node positions, from Wowhead's map pins) in zones QuestieDB has none for yet: Mount Hyjal, Riverglades, Shen'dralas, Zephras Isle. Every herb has a range and the chance of each amount. A pick used to give 1 to 3, each as likely; since the hotfix of December 17, 2026 it's that roll made twice: 2 (11%), 3 (22%), 4 (33%), 5 (22%) or 6 (11%), 4 on average, on Demonsage and Marefoil too. That's from [EG Link](https://github.com/JIVESCORP/eg-link-output-wowf)'s players' picks (2.0 herbs a pick on the builds before, 463 picks; 4.0 since, 140), and the number of rolls follows the newest builds' average by itself. What comes with a herb or an ore, and how often, is from Wowhead's recorded gathers of each node (`source/wowhead.json`, `yields.ts`): stones, gems, Swiftthistle, and one scarce find a tier (Frilled Lichen, Rosecap, Stranglevine: 6 to 13% of picks; Pyrite, Bauxite, Pitchblende: 2 to 4% of swings), always one. Forever's Small Thorium Veins give no Arcane Crystals. The high-level herbs have a 2% chance of a Black Lotus. There, nodes seen on each other's spots too often for chance are one set of spots growing either, mixed by how often each is seen (Mount Hyjal: Demonsage 31%, Mountain Silversage 69%; Heavy Thorium 23%, Rich Thorium 77%). Forever-only nodes have no 1.12 data: Marefoil's spots are Wowhead's map pins; Heavy Thorium Vein's skill (300) and swings are estimates from the nearest 1.12 nodes; the share up at once, which pool each spot is in (spots with none in 1.12 are split into neighborhoods the size of a typical pool), respawns, gathers per node and each spot's height from the 1.12 data; skill from the client; 1.12's node loot only for the few veins nobody recorded (obsidian, Hakkari Thorium) |
 | `src/pipeline/sources/` | one reader for each upstream source, with a copy of every download in `state/src` that is replaced only when it changed |
-| `src/pipeline/lib/att.ts` | an older reader of AllTheThings' dungeon files, which the dungeon route step still uses |
 | `src/pipeline/state.ts` | keeping state between runs (the state and cache branches) |
 | `src/pipeline/audit.ts` | checks the loot data against its sources |
 

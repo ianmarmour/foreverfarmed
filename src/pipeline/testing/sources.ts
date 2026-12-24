@@ -30,6 +30,7 @@ const createWorld = (changes: Partial<ClassicWorld> = {}): ClassicWorld => ({
   objects: new Map(),
   objectSpawns: new Map(),
   instanceSpawns: new Map(),
+  fixtures: new Map(),
   pools: new Map(),
   fishing: new Map(),
   craftedItemIds: new Set(),
