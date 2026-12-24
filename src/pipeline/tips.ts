@@ -10,6 +10,8 @@ import { LANGS, LOCALES, parseCsv, type CsvRow } from './lib/sources.ts';
 import { NUMBER_TABLES, Numbers, TEXT_TABLES, Tooltips, Words, type NumberTable, type TextTable } from './lib/tooltip.ts';
 import { OUT, STATE, fetchRetry, logger, readJson, writeJson } from './lib/util.ts';
 
+/** Raise it when a change here or in lib/tooltip.ts gives other texts: they are then all made again. */
+const TIPS_VERSION = 1;
 const CHUNKS = 64, AT_ONCE = 3, DAY = 86400_000;
 const log = logger('tips');
 const items = readJson<Items>(path.join(OUT, 'loot/items.json'), {});
@@ -39,9 +41,8 @@ function over(english: CsvRow[], local: CsvRow[], key: (r: CsvRow) => string): C
 const keyOf = (t: string) => (r: CsvRow): string => (t === 'ItemSubClass' ? `${r.ClassID}:${r.SubClassID}` : t === 'GlobalStrings' ? r.BaseTag! : r.ID!);
 
 const doneFile = path.join(STATE, 'tips/done.json'), done = readJson<{ at?: number; items?: string; tables?: string }>(doneFile, {});
-// The items' own rows and this code; the other tables are only looked at once a day.
-const own = crypto.createHash('sha1').update(build);
-for (const f of ['tips.ts', 'lib/tooltip.ts']) own.update(fs.readFileSync(path.join(import.meta.dirname, f)));
+// The items' own rows; the other tables are only looked at once a day.
+const own = crypto.createHash('sha1').update(build).update(`tips ${TIPS_VERSION}`);
 for (const l of ['en', ...LANGS]) own.update(sparseOf(l));
 const itemsKey = own.digest('hex');
 if (done.items !== itemsKey || Date.now() - (done.at ?? 0) > DAY) {

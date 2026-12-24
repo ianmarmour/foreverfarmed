@@ -16,6 +16,10 @@
 import { found, hourOf, type Patch } from '../../web/picks.ts';
 import type { NodesFile, PathsFile } from '../../shared/types.d.ts';
 
+/** Raise it when a change here, in routes.ts or in picks.ts gives other loops: every zone is then worked out again. A change
+ *  that gives the same loops, such as a new name, leaves it alone. */
+export const ROUTE_VERSION = 1;
+
 export interface RouteSettings {
   /** herb nodes or ore veins */
   kind: 'h' | 'o';

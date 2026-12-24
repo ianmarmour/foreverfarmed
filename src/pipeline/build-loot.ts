@@ -31,9 +31,11 @@ import { api, token, type LocalizedName } from './lib/blizzard.ts';
 import { CLASSIC_FILE, dpsByLevel, loadClassic, type LootTable } from './lib/classic.ts';
 import { FOREVER_NODES, WH, gathersOf } from './lib/gathers.ts';
 import { LANGS, type Lang, Sources } from './lib/sources.ts';
-import { OUT as DATA, ROOT, STATE, logger, readJson, round, surprise, writeJson } from './lib/util.ts';
+import { OUT as DATA, STATE, logger, readJson, round, surprise, writeJson } from './lib/util.ts';
 
 const OUT = path.join(DATA, 'loot');
+/** Raise it when a change here, in lib/sources.ts or in lib/att.ts gives other tables: they are then built again. */
+const LOOT_VERSION = 1;
 const POOL_CHUNKS = 64;
 const MIN_RECORDERS = 4; // players who recorded a mob, to place it by who they are
 const PRIOR = 10; // the 1.12 rate weighs at least as much as this many looted Forever corpses
@@ -105,8 +107,7 @@ const iconOf = (id: number): string | null => [itemRow.get(id)?.IconFileDataID, 
   await blizzardLookups(unknownMobs, unknownItems);
 }
 src.hash.update(JSON.stringify(creatures)).update(JSON.stringify(apiItems));
-// The build scripts are part of the fingerprint: changing how the tables are made rebuilds them.
-for (const f of ['src/pipeline/build-loot.ts', 'src/pipeline/lib/sources.ts', 'src/pipeline/lib/att.ts', 'src/shared/types.d.ts']) src.hash.update(fs.readFileSync(path.join(ROOT, f)));
+src.hash.update(`loot ${LOOT_VERSION}`);
 
 const hash = src.digest();
 const versionFile = path.join(OUT, 'version.json');

@@ -10,8 +10,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { HouseFile, Items, Maps, NodesFile, PathsFile, RouteLines, RoutesIndex, RouteSummary, ShapesFile } from '../shared/types.d.ts';
 import { REF_DPS } from './lib/paths.ts';
-import { bestRoute, SIGHT, type RouteInput } from './lib/routes.ts';
-import { OUT, ROOT, STATE, logger, readJson, writeJson } from './lib/util.ts';
+import { bestRoute, ROUTE_VERSION, SIGHT, type RouteInput } from './lib/routes.ts';
+import { OUT, STATE, logger, readJson, writeJson } from './lib/util.ts';
 
 const SPEEDS = [7, 9.8, 11.2, 14]; // walking, travel form, mount, epic mount (yards a second)
 const FALLS = ['None', 'Half Health', '90% of Health']; // the paths files' fall settings, in order
@@ -50,8 +50,7 @@ const valueOf = (id: number): number => {
 };
 
 const now = Math.floor(Date.now() / 1000);
-const code = ['src/pipeline/lib/routes.ts', 'src/pipeline/routes.ts', 'src/web/picks.ts'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('');
-const doneFile = path.join(STATE, 'terrain', 'routes.json');
+const doneFile = path.join(STATE, 'terrain', 'loops.json');
 const started = Date.now(), BUDGET = (Number(process.env.ROUTES_MINUTES) || 12) * 60_000;
 let left = 0;
 // ROUTES_ZONES=40,361 works out only those zones (for trying changes, or a share of them, several at once); the rest are
@@ -76,7 +75,7 @@ for (const { kind, skills, pathSuffix, dir, label } of [
     const doneKey = `${label}${zone}`;
     // What this kind's loops are worked out from (herb yields don't touch the ore loops, nor ore the herbs').
     const ids = [...new Set(z.sites.flatMap((s) => s[2]))].filter((id) => nodes.types[id]?.[1] === kind).sort((a, b) => a - b), mine = new Set(ids);
-    const key = crypto.createHash('sha1').update(code).update(JSON.stringify([z.box, z.sites.map((s) => (s[2].some((id) => mine.has(id)) ? s : 0)), ids.map((id) => [z.up[id], z.pools?.[id], nodes.types[id]])])).update(fs.readFileSync(pathsFile)).update(JSON.stringify(skills)).digest('hex').slice(0, 16);
+    const key = crypto.createHash('sha1').update(`loops ${ROUTE_VERSION}`).update(JSON.stringify([z.box, z.sites.map((s) => (s[2].some((id) => mine.has(id)) ? s : 0)), ids.map((id) => [z.up[id], z.pools?.[id], nodes.types[id]])])).update(fs.readFileSync(pathsFile)).update(JSON.stringify(skills)).digest('hex').slice(0, 16);
     const file = path.join(dir, `${zone}.json`);
     if (only && !only.has(zone)) continue;
     if (!stale && done[doneKey] === key && old?.zones[zone] && fs.existsSync(file)) { index.zones[zone] = old.zones[zone]!; continue; }
