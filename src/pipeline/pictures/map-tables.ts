@@ -5,8 +5,8 @@ import { z } from 'zod';
 import { downloadClientTable } from '../download.ts';
 import { attempt } from '../fallback.ts';
 import { readOptionalData, writeData } from '../files.ts';
-import { parseCsv } from '../lib/sources.ts';
 import type { PipelineContext } from '../step.ts';
+import { parseTable } from '../table.ts';
 
 const wholeNumber = z.coerce.number().int();
 
@@ -63,7 +63,7 @@ const readMapTables = async (build: string, context: PipelineContext): Promise<M
     await attempt(context, { task: () => updateTables(build, folder), consequence: 'The map tables stay as they were', fallback: undefined });
   }
   const readTable = <Row>(name: (typeof TABLES)[number], schema: z.ZodType<Row>): readonly Row[] =>
-    z.array(schema).parse(parseCsv(fs.readFileSync(path.join(folder, `${name}.csv`), 'utf8')));
+    z.array(schema).parse(parseTable(fs.readFileSync(path.join(folder, `${name}.csv`), 'utf8')));
   return {
     maps: readTable('UiMap', mapSchema),
     assignments: readTable('UiMapAssignment', assignmentSchema),

@@ -14,6 +14,22 @@ const download = (url: string): Promise<Buffer | null> =>
     return Buffer.from(await response.arrayBuffer());
   }, RETRIES);
 
+/** The newest version of a file. */
+interface NewerFile {
+  readonly contents: Buffer;
+  /** What the server calls this version. */
+  readonly etag: string | null;
+}
+
+/** Downloads a file if the server has another version than this one, and returns null if it doesn't. */
+const downloadNewer = (url: string, etag: string | null): Promise<NewerFile | null> =>
+  retry(async () => {
+    const response = await fetch(url, { headers: etag ? { 'If-None-Match': etag } : {} });
+    if (response.status === 304) return null;
+    if (!response.ok) throw new Error(`${url} failed: HTTP ${response.status}.`);
+    return { contents: Buffer.from(await response.arrayBuffer()), etag: response.headers.get('etag') };
+  }, RETRIES);
+
 /** Downloads one of the game client's own files by its file ID. */
 const downloadClientFile = async (fileId: number | string): Promise<Buffer> => {
   const file = await download(`https://wago.tools/api/casc/${fileId}`);
@@ -38,4 +54,4 @@ const downloadClientTable = async (name: string, build: string, { locale, hasHot
   return text;
 };
 
-export { download, downloadClientFile, downloadClientTable };
+export { download, downloadClientFile, downloadClientTable, downloadNewer };
