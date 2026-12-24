@@ -36,6 +36,7 @@ const PLAY = 'M4 2l12 7-12 7z', PAUSE = 'M3 2h4v14H3zM11 2h4v14h-4z';
 const PLAYBACK = 26; // times as fast as the run
 const LENS = 0.46; // half the camera's angle
 const TILTED = 0.95, ABOVE = Math.PI / 2 - 0.0001;
+const STOREY = 9; // yards up or down that are still the same floor
 const NEAREST = 35, FARTHEST = 1600; // yards from the camera to what it looks at
 
 export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): DungeonMapView {
@@ -62,8 +63,14 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
   const partAt = (i: number): number => Math.max(0, run.parts.findLastIndex((p) => i >= p.from));
   let part = 0;
   const here = (i: number): boolean => !flat || partAt(i) === part;
-  // A pack left standing is on the part whose way comes closest, heights counting double.
-  const leftPart = run.left.map((l) => { const q = l.dots[0]?.at; return q && run.parts.length > 1 ? partAt(way.reduce((best, p, i) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1], (p[2] - q[2]) * 2); return d < best[1] ? [i, d] as const : best; }, [0, Infinity] as readonly [number, number])[0]) : 0; });
+  // A pack left standing is on the part whose way comes closest on its own floor; one on a floor over or under the way that
+  // the run never comes to is on none (-1).
+  const leftPart = run.left.map(({ dots: [d] }) => {
+    if (!d) return -1;
+    const z = d.at[2], floors = way.map((p) => Math.abs(p[2] - z)), aside = way.map((p) => flat2(p, d.at));
+    const near = way.reduce((best, _, i) => { const far = aside[i]! + 6 * Math.max(0, floors[i]! - STOREY); return far < best[1] ? [i, far] as const : best; }, [0, Infinity] as readonly [number, number])[0];
+    return floors[near]! > STOREY * 1.5 && aside.some((a) => a < 34) ? -1 : partAt(near);
+  });
   const middles = pulls.map((p): Point => { const at = p.dots.length ? p.dots.map((d) => d.at) : [way[p.at]!]; return [mean(at.map((q) => q[0])), mean(at.map((q) => q[1])), mean(at.map((q) => q[2]))]; });
   // How far around its middle a pull reaches, with some room: the floor's way only counts outside it.
   const wide = pulls.map((p, i) => 7 + p.dots.reduce((m, d) => Math.max(m, flat2(d.at, middles[i]!)), 0));
@@ -130,7 +137,16 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
   };
 
   /* ---- the picture, and the floors it's laid over in 3D ---- */
-  const load = (src: string): HTMLImageElement => { const image = new Image(); image.onload = () => { dirty = true; }; image.src = src; return image; };
+  const load = (src: string, then?: (image: HTMLImageElement) => void): HTMLImageElement => { const image = new Image(); image.onload = () => { then?.(image); dirty = true; }; image.src = src; return image; };
+  /** Packs left standing in rooms a part's picture doesn't show aren't shown on it either. */
+  const roomless = (k: number) => (image: HTMLImageElement): void => {
+    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+    if (!x) return;
+    [c.width, c.height] = [Math.ceil(image.naturalWidth / 4), Math.ceil(image.naturalHeight / 4)];
+    x.drawImage(image, 0, 0, c.width, c.height);
+    const { data } = x.getImageData(0, 0, c.width, c.height);
+    run.left.forEach((l, i) => { if (leftPart[i] === k && !l.dots.some(({ at }) => (data[(Math.floor((at[1] / run.size[1]) * c.height) * c.width + Math.floor((at[0] / run.size[0]) * c.width)) * 4 + 3] ?? 0) > 60)) leftPart[i] = -1; });
+  };
   let picture: HTMLImageElement | null = null; // of everything, for 3D
   const pictures: HTMLImageElement[] = [];
   let draw3d: (() => void) | null = null;
@@ -225,7 +241,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); ctx.lineJoin = ctx.lineCap = 'round';
     glCanvas.hidden = flat;
     if (!flat) draw3d?.();
-    else if ((pictures[part] ??= load(run.parts[part]!.picture)).naturalWidth) { const a = put(0, 0, 0), b = put(run.size[0], run.size[1], 0); ctx.drawImage(pictures[part]!, a[0], a[1], b[0] - a[0], b[1] - a[1]); }
+    else if ((pictures[part] ??= load(run.parts[part]!.picture, roomless(part))).naturalWidth) { const a = put(0, 0, 0), b = put(run.size[0], run.size[1], 0); ctx.drawImage(pictures[part]!, a[0], a[1], b[0] - a[0], b[1] - a[1]); }
     hits = [];
     const scale = Math.max(0.75, Math.min(2.6, (H / cam.far) * 0.9)), [ai, af] = place(now);
     const dots = (list: Dot[], pull: number, color: string, alpha: number, title: string, text: string, of?: MapPull): void => {

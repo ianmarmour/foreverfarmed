@@ -7,7 +7,8 @@
 //   Between two stops it keeps to the middle of the passage: each leg is laid again near the quickest one, past the same
 //     packs, with walls costing extra up to MIDDLE yards away, and then drawn straight where that's no nearer to a wall.
 //   Where it does come back the way it went, both ways are drawn as one line (bundle).
-//   What stands right beside the way (BESIDE yards) is pulled too when players' loot shows groups killing it.
+//   What stands beside the way in the same room (BESIDE yards) is pulled too when players' loot shows groups killing it, and
+//     what's right next to it (NEXT yards) always when none of it is elite: nobody hugs a wall to get around a few lashers.
 //   What opens a boss's door is killed before it (gates).
 //   Optional bosses and quest stops are taken when they make the run at most SIDE seconds longer (a boss's own fight aside).
 import { CELL, around, floorAt, insideOf, leapTo, markWalk, placeOf, quickest, reachable, spread, type Inside } from './inside.ts';
@@ -18,7 +19,7 @@ const DPS = 1200, DRINK = 1.25, CORPSE = 1.5, START = 3; // a fight: health ÷ t
 const SWAP = 15, SIDE = 30;
 const AGAIN = 1; // how much longer ground that's been walked before counts: a way that doubles back is taken only when it's much shorter
 const PATCH = 16; // columns: what counts as the same ground
-const BESIDE = 20; // yards on foot
+const BESIDE = 30, NEXT = 20; // yards on foot
 const BESIDE_WAY = 25; // yards: what a script brings this close to the way is fought
 const MIDDLE = 10, HUG = 4; // yards: how far from a wall the way likes to be, and how much further (times) hugging one counts as
 const ASIDE = 16; // yards: how far a leg may be from the quickest one to get there
@@ -41,8 +42,8 @@ export interface Run {
   /** the boss that has to be dead before this one shows up or fights (0: none) */
   after: (id: number) => number;
   level: number;
-  /** calm: it attacks no one */
-  mob: (id: number) => { level: number; hp: number; calm: boolean };
+  /** calm: it attacks no one; weak: not an elite */
+  mob: (id: number) => { level: number; hp: number; calm: boolean; weak: boolean };
   boss: (id: number) => boolean;
   /** bosses the group is after */
   goal: (id: number) => boolean;
@@ -281,11 +282,12 @@ export function findRoute(run: Run, solids: Float32Array[]): Route {
     if (p.at >= 0 || !p.scripted || p.off > BESIDE_WAY) continue;
     p.at = nearest(p);
   }
-  // Beside the way, the nearest first, up to as many of a kind as players kill.
+  // Beside the way, the nearest first: all that's weak, and up to as many of a kind as players kill.
   const killed = new Map<number, number>(), add = (p: Pack): void => { for (const m of p.mobs) killed.set(m.id, (killed.get(m.id) ?? 0) + m.n); };
   for (const p of packs) if (p.at >= 0) add(p);
   for (const p of packs.filter((p) => p.at < 0 && !p.scripted && !p.boss && p.off <= BESIDE).sort((a, b) => a.off - b.off)) {
-    if (count(p.mobs.filter((m) => (killed.get(m.id) ?? 0) + m.n <= run.want(m.id) + 0.5)) * 2 < p.n) continue;
+    const weak = p.off <= NEXT && p.mobs.every((m) => { const f = run.mob(m.id); return f.weak && !f.calm; });
+    if (!weak && count(p.mobs.filter((m) => (killed.get(m.id) ?? 0) + m.n <= run.want(m.id) + 0.5)) * 2 < p.n) continue;
     p.at = nearest(p); add(p);
   }
   const yards = places.reduce((t, p, i) => t + (i ? Math.hypot(p[0] - places[i - 1]![0], p[1] - places[i - 1]![1]) : 0), 0);

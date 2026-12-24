@@ -20,7 +20,7 @@ import { boxOf, findRoute, floorsNear, partsOf, pullsOf, type Pack, type Run, ty
 import { floorAt, placeOf, spread } from './lib/inside.ts';
 import { OUT, ROOT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
-const VERSION = 20; // bump when the rules change, to work every dungeon out again
+const VERSION = 22; // bump when the rules change, to work every dungeon out again
 const log = logger('dungeon-routes');
 const dir = path.join(STATE, 'dungeons'), outDir = path.join(OUT, 'dungeon-maps');
 const D = readJson<DungeonsFile | null>(path.join(OUT, 'dungeons.json'), null), S = readJson<DungeonSpawns | null>(path.join(dir, 'spawns.json'), null);
@@ -133,7 +133,7 @@ function runOf(name: string): { run: Run; ordered: (id: number) => boolean; rate
     spawns: spawns.filter((s) => x.mobs.includes(s.id) && (!x.near || x.near.some((p) => Math.hypot(p[0] - s.at[0], p[1] - s.at[1], p[2] - s.at[2]) < 12))) }));
   const brought = d.mobs.filter(([id]) => !here.has(id) || moved.includes(id));
   const scripted = brought.flatMap(([id, c]): Spawn[] => { const p = at(id); return p ? [{ id, at: p, n: c }] : []; }), also = brought.filter(([id]) => !at(id)).map(([id, c]): Spawn => ({ id, at: [0, 0, 0], n: c }));
-  const fact = (id: number): { level: number; hp: number; calm: boolean } => { const m = mobs.get(id), level = m?.[3] || d.lv[1]; return { level, hp: m?.[15] || (42 * level + 40) * (m?.[4] ? 3 : 1), calm: calm.has(id) }; };
+  const fact = (id: number): { level: number; hp: number; calm: boolean; weak: boolean } => { const m = mobs.get(id), level = m?.[3] || d.lv[1]; return { level, hp: m?.[15] || (42 * level + 40) * (m?.[4] ? 3 : 1), calm: calm.has(id), weak: !!m && !m[4] }; };
   const ids = [...new Set([...spawns, ...scripted].map((s) => s.id))], stops = questStops(name);
   const option = (id: number): boolean => bosses.has(id) && !goal(id) && (n.get(id) ?? 0) >= SURE;
   return {

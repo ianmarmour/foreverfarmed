@@ -66,7 +66,8 @@ plus:
   dungeon's most killed ones), in the client's own order of fights unless another saves over 15 seconds, and to the last
   one. It counts walking (7 yards a second) and the whole fight with every pack that would notice the group (18 yards
   from a mob of its level, a yard more or less for each level, 5 at least): a pack that can be walked around is left, unless
-  it stands within 20 yards of the way and players loot that kind often enough to show that runs pull it. A ledge is jumped
+  it stands within 30 yards of the way and players loot that kind often enough to show that runs pull it, or within 20 and
+  nothing in it is elite. A ledge is jumped
   off when it's 22 yards or less, a fall that costs about 15% of a player's health. Between
   stops the way keeps to the middle of corridors and up to 10 yards off a big room's walls, past the same packs. Other
   bosses and quest stops (AllTheThings' quests inside, for a mob or object with up to three spots) are taken along when

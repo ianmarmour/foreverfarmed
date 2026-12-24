@@ -327,6 +327,8 @@ html.locked { overflow: hidden; }
 .lr[data-item]:hover, .lr[data-mob]:hover { background: var(--panel2); }
 .lr .li { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .lr .li b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lr .lx { display: grid; min-width: 0; }
+.lr .lx small { color: var(--mute); font-size: 12px; }
 .lr small { display: block; color: var(--mute); font-size: 10.5px; }
 .lr.total { background: var(--panel); font-weight: 600; }
 button.lr.unfold { width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); cursor: pointer; }

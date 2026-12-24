@@ -1292,13 +1292,13 @@ function herbSettings(ix: RoutesIndex): { skill: number; combos: number[]; stopS
 }
 /** An hour of a loop at the page's settings: the seconds a lap takes and rides, the plants or veins and fights' health a lap,
  *  and the units an hour of each item. */
-interface Ridden { lap: number; ride: number; spots: number; skill: number; nodes: number; hp: number; units: [number, number][]; swaps: number }
+interface Ridden { lap: number; ride: number; spots: number; skill: number; nodes: number; hp: number; units: [number, number][]; /** nodes an hour an item is what's picked for */ from: Map<number, number>; swaps: number }
 function ridden([rideAt, spots, skill, roadHp, pools]: RouteSummary, ix: RoutesIndex, remount: number, swaps: number): Ridden {
   const ride = Math.max(1, rideAt + roadHp * (1 / S.dps - 1 / ix.dps)), types = pools.map(([id]) => ix.types[id]!);
   const { lap, nodes } = hourOf(ride, pools.map(([, up, on, hp], i) => ({ up, on, respawn: types[i]![1] || 300, secs: 2 * (types[i]![2] || 1) + remount + hp / S.dps })), swaps);
-  const units = new Map<number, number>(), a = lap / 3600;
-  nodes.forEach((n, i) => { for (const [item, pct, u] of types[i]![0]) units.set(item, (units.get(item) ?? 0) + n * (pct / 100) * u * (types[i]![2] || 1)); });
-  return { lap, ride, spots, skill, nodes: nodes.reduce((t, n) => t + n, 0) * a, hp: roadHp + nodes.reduce((t, n, i) => t + n * pools[i]![3], 0) * a, units: [...units], swaps };
+  const units = new Map<number, number>(), from = new Map<number, number>(), a = lap / 3600;
+  nodes.forEach((n, i) => { for (const [item, pct, u] of types[i]![0]) { units.set(item, (units.get(item) ?? 0) + n * (pct / 100) * u * (types[i]![2] || 1)); if (pct >= 50) from.set(item, (from.get(item) ?? 0) + n); } });
+  return { lap, ride, spots, skill, nodes: nodes.reduce((t, n) => t + n, 0) * a, hp: roadHp + nodes.reduce((t, n, i) => t + n * pools[i]![3], 0) * a, units: [...units], from, swaps };
 }
 /** Forever's new nodes whose yields are estimates (nodes.ts): Heavy Thorium Vein. */
 const ESTIMATED_NODES = new Set([-4201]);
@@ -1383,6 +1383,8 @@ async function openRoute(zone: string): Promise<void> {
   const estimated = [...new Set(order.flatMap((i) => sites[i]![2].filter((id) => ESTIMATED_NODES.has(id) && nodes.types[id]?.[1] === g.node).map((id) => nodes.types[id]![0])))];
   const line = legs.flatMap((l) => l[3]).join(' ').replace(/(\d+) (\d+)/g, '$1,$2');
   const lapMin = sum.lap / 60;
+  // How an hour's herbs come from its plants: "31 plants × 4".
+  const gives = (id: number, u: number): string => { const n = sum.from.get(id) ?? 0; return n >= 0.5 ? `<small>${n < 10 ? +n.toFixed(1) : fmtInt(n)} ${g.node === 'h' ? 'plants' : 'veins'} × ${+(u / n).toFixed(1)}</small>` : ''; };
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
     <div class="d-head"><div><div class="d-name">${esc(map[1])}</div><div class="d-sub">${g.skill} ${set.skill} · ${houseLabel()}</div></div></div>
@@ -1404,7 +1406,7 @@ async function openRoute(zone: string): Promise<void> {
     </div>
     <h3 class="d-h">${g.list}</h3>
     <div class="loot"><div class="lh herbs"><span>${g.item}</span><span>Per Hour</span><span>Gold / Hour</span></div>
-      ${items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<b class="q-${itemRef(id).q}">${esc(itemName(id))}</b></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
+      ${items.filter(([, u]) => u >= 0.5).map(([id, u, c]) => `<div class="lr herbs" data-item="${id}"><span class="li">${icon(id, 22)}<span class="lx"><b class="q-${itemRef(id).q}">${esc(itemName(id))}</b>${gives(id, u)}</span></span><span>${fmtInt(u)}</span><span class="gold">${money(c)}</span></div>`).join('')}</div>
     <p class="d-note">${durText(sum.ride)} riding and ${durText(sum.lap - sum.ride)} ${g.node === 'h' ? 'picking' : 'mining'} a lap${sum.hp >= 1 ? ', fights included' : ''} (${g.node === 'h' ? `${set.stopSecs} s a plant` : `2 s a swing, several swings a vein${set.remount ? `, ${set.remount} s to remount` : ''}`}). ${sum.hp >= 1 ? `About ${durText(sum.hp / S.dps)} of each lap is fighting mobs, ones you ride past and ones by the spots (at ${fmtInt(S.dps)} DPS); the route rides around their camps where that's quicker. ` : ''}A picked ${g.node === 'h' ? 'plant' : 'vein'} comes back about 5 minutes later somewhere in its part of the zone, often off this loop${sum.swaps ? `; each of ${sum.swaps} layer swap${sum.swaps > 1 ? 's' : ''} an hour finds them all back` : S.hops ? '; layer swaps don\'t pay on a loop this long' : ''}. Grey dots are ${g.spots} this loop skips as not worth the ride.${g.node === 'o' ? ' Many veins are in caves and mines: the route rides into them.' : ''} ${g.node === 'h' ? 'Hover a spot to see what can grow there.' : 'Hover a spot to see which veins it can have.'}${estimated.length ? ` ${esc(estimated.join(', '))} ${estimated.length > 1 ? 'are' : 'is'} new in Forever: what ${estimated.length > 1 ? 'they give' : 'it gives'} a gather is estimated until it's recorded.` : ''}</p>`;
   const r = { legs: legs.map(([site, stop, secs, l]) => ({ site, stop, secs, line: l })) };
   // The timeline: the rider never stops. A spot's expected gathering time (only some spots have a herb up) is spread
