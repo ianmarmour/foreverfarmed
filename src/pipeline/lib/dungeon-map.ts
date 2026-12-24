@@ -3,7 +3,7 @@
 // game's minimap shows inside: of terrain, one a tile (listed in the WDT); of a model, one for each 128-yard square of
 // each of its rooms (the client's WMOMinimapTexture table), two pixels a yard.
 import sharp, { type Sharp } from 'sharp';
-import { readBlp } from './blp.ts';
+import { decodeTexture } from '../pictures/texture.ts';
 import { inParallel, type ClientFiles } from './client.ts';
 import { TILE, UNIT, readAdt, readMinimaps, readWdt } from './terrain.ts';
 import { place, readGroupBox, readGroups, readObjFiles, readPlacements, readRoot, readTriangles, readWorldModel, type Placement } from './wmo.ts';
@@ -87,7 +87,7 @@ export async function pictureOf(client: ClientFiles, map: number, area: Area, us
   }
   rooms.sort((a, b) => (a.low === b.low ? 0 : a.low - b.low));
   const scale = rooms.length ? 2 : 512 / TILE, W = Math.round((maxY - minY) * scale), H = Math.round((maxX - minX) * scale), out = Buffer.alloc(W * H * 4), all = [...ground, ...rooms];
-  const pictures = await inParallel(all, 6, async (p) => readBlp(await client.file(p.file)));
+  const pictures = await inParallel(all, 6, async (p) => decodeTexture(await client.file(p.file)));
   // Where a tile has no ground its picture is one flat gray.
   for (const { rgba } of pictures.slice(0, ground.length)) for (let i = 0; i < rgba.length; i += 4) if (rgba[i] === 112 && rgba[i + 1] === 113 && rgba[i + 2] === 112) rgba[i + 3] = 0;
   // Pixel by pixel: where it is in the world, and so in the piece's picture (between its four nearest pixels). An empty

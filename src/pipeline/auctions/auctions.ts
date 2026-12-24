@@ -8,6 +8,7 @@ import { itemsSchema } from '../../schema/item.ts';
 import { type Faction, type House, type HouseMarket, categoriesSchema, houseMarketSchema, metaSchema } from '../../schema/market.ts';
 import { lootPoolsSchema, mobsSchema } from '../../schema/mob.ts';
 import { type BlizzardAnswer, fetchBlizzard, fetchToken } from '../blizzard.ts';
+import { attempt } from '../fallback.ts';
 import { readData, readOptionalData, writeData } from '../files.ts';
 import type { PipelineContext, PipelineStep } from '../step.ts';
 import { type HouseAuctions, type LootTables, createHouseMarket } from './house.ts';
@@ -96,13 +97,12 @@ const updateHouses = async (token: string, entries: readonly HouseEntry[], table
   const lastRun = readOptionalData(path.join(context.dataFolder, 'meta.json'), metaSchema)?.houses ?? [];
   const houses: House[] = [];
   for (const entry of entries) {
-    try {
-      const house = await updateHouse(token, entry, tables, context);
-      if (house) houses.push(house);
-    } catch (error) {
-      context.log(`${createKey(entry)} keeps its last prices: ${error instanceof Error ? error.message : String(error)}`);
-      houses.push(...lastRun.filter(({ key }) => key === createKey(entry)));
-    }
+    const house = await attempt(context, {
+      task: () => updateHouse(token, entry, tables, context),
+      consequence: `${createKey(entry)} keeps its last prices`,
+      fallback: lastRun.find(({ key }) => key === createKey(entry)) ?? null,
+    });
+    if (house) houses.push(house);
   }
   return houses.toSorted((first, second) => first.region.localeCompare(second.region) || first.id - second.id);
 };

@@ -4,6 +4,9 @@ import { once } from 'node:events';
 import path from 'node:path';
 import { auctionsStep } from './auctions/auctions.ts';
 import { OUT, STATE } from './lib/util.ts';
+import { iconsStep } from './pictures/icons.ts';
+import { mapsStep } from './pictures/maps.ts';
+import { minimapStep } from './pictures/minimap.ts';
 import type { PipelineStep, StepName } from './step.ts';
 
 /** A step that is still a script of its own. */
@@ -20,14 +23,14 @@ const createScriptStep = (name: StepName, script: string): PipelineStep => ({
 const STEPS: readonly PipelineStep[] = [
   createScriptStep('loot', 'build-loot.ts'),
   auctionsStep,
-  createScriptStep('icons', 'icons.ts'),
+  iconsStep,
   createScriptStep('tips', 'tips.ts'),
-  createScriptStep('maps', 'maps.ts'),
+  mapsStep,
   createScriptStep('nodes', 'nodes.ts'),
   createScriptStep('dungeons', 'dungeons.ts'),
   createScriptStep('dungeon-routes', 'dungeon-routes.ts'),
   createScriptStep('paths', 'paths.ts'),
-  createScriptStep('minimap', 'minimap.ts'),
+  minimapStep,
   createScriptStep('routes', 'routes.ts'),
 ];
 
