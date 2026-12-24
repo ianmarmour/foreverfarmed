@@ -1,11 +1,11 @@
-// Drops recorded on Wowhead's WoW Forever database, for the mobs our own sources have only a few kills of (Forever's
-// new dungeons), for what a crate or satchel holds, and for the herb nodes only Forever has (what they give, and where). The pages are read by hand, never by the hourly job, with the
-// wowhead tool in ianmarmour/loot-ledger; this files its reports in source/wowhead.json, one line a mob, which the loot
-// and dungeon steps read:
+// Drops recorded on Wowhead's WoW Forever database, for the mobs our own sources have too few kills of (3,800 so far),
+// for what a crate or satchel holds, and for the herb nodes only Forever has (what they give, and where). The pages are
+// read by hand, never by the hourly job, with the wowhead tool in ianmarmour/loot-ledger; this files its reports in
+// source/wowhead.json, one line a mob, which the loot and dungeon steps read:
 //
 //   wowhead monster -wowhead-only npc:249225 npc:249226 > report.json
 //   wowhead contents item:272151 > crate.json
-//   npm run wowhead -- report.json crate.json
+//   npm run wowhead -- report.json crate.json   (or a folder of reports: npm can't pass on thousands of names)
 import fs from 'node:fs';
 import path from 'node:path';
 import type { WowheadFile, WowheadTable } from '../shared/types.d.ts';
@@ -61,7 +61,7 @@ export function table(t: Report['wowhead']['tables'][number]): WowheadTable {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const files = process.argv.slice(2);
+  const files = process.argv.slice(2).flatMap((f) => (fs.statSync(f).isDirectory() ? fs.readdirSync(f).filter((n) => n.endsWith('.json')).map((n) => path.join(f, n)) : f));
   if (!files.length) { console.error('usage: npm run wowhead -- <report.json> ...'); process.exit(2); }
   const all = readJson<WowheadFile>(FILE, {});
   let added = 0;

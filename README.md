@@ -183,6 +183,13 @@ rate is Forever's measured rate, pulled toward the 1.12 rate while there are too
 weighs as much as the corpses it would take to see 3 drops), so common items follow Forever's counts after a few
 dozen corpses and rare world drops aren't written off early. When Forever's counts rule the 1.12 rate out (say 23
 Pitchforks from 189 Hillsbrad Farmers against 1.12's 0.16%), the 1.12 rate only weighs 10 corpses.
+An item 1.12 doesn't give the mob leans on its usual Forever rate instead, worth the corpses it would take to see one
+drop: an epic seen once on 300 corpses isn't a 0.3% drop.
+
+The corpses are our recorders' and, for about 3,800 mobs, Wowhead's too (thousands each; where both have plenty they
+agree: over 315 items the middle one is within 1%). Wowhead's don't count for three kinds of item: quest items, which
+only players on the quest see; E'ko, which only players carrying the Cache of Mau'ari get; and leather, since Wowhead
+files skins taken off the corpse under drops.
 
 To check the result against its sources:
 
@@ -210,7 +217,7 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 |---|---|
 | `src/shared/types.d.ts` | the data files' types, shared by the scripts and the page |
 | `src/web/app.ts` | the page (compiled to `public/app.js`) |
-| `src/pipeline/wowhead.ts` | files what the wowhead tool in ianmarmour/loot-ledger read on Wowhead's WoW Forever database (`npm run wowhead -- report.json`) in `source/wowhead.json`: drops of the mobs our own sources have few kills of, and what crates hold. Run by hand, never by the hourly job |
+| `src/pipeline/wowhead.ts` | files what the wowhead tool in ianmarmour/loot-ledger read on Wowhead's WoW Forever database (`npm run wowhead -- report.json`, or a folder of reports) in `source/wowhead.json`: drops of the mobs our own sources have few kills of, and what crates hold. Run by hand, never by the hourly job |
 | `src/pipeline/dungeons.ts` | the Dungeons tab's data: `public/data/dungeons.json` (each dungeon's mobs, and its lootable objects from the 1.12 tables), `dungeon-times.json` (how long groups on record take), `dungeon-pools.json` (everything a run drops, from every mob's full loot table) and `reals.json` (what an Undermine Real buys) |
 | `src/pipeline/dungeon-routes.ts`, `lib/dungeon-route.ts`, `lib/inside.ts`, `lib/dungeon-map.ts` | each dungeon's boss run: `public/data/dungeon-runs.json` (what it kills, opens and walks) and, for the dungeons with a map, `public/data/dungeon-maps/` (the way and its pulls, the map picture, and the floors for the 3D view), all from the client's own files. A dungeon is worked out again only when its mobs, quests or client files change, for up to 8 minutes a job (`DUNGEON_MINUTES`); `DUNGEONS=a,b` does only those |
 | `src/web/dungeon-map.ts` | the map in a dungeon's panel, loaded when one is opened |

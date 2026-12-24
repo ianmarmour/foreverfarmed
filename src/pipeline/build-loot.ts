@@ -349,6 +349,16 @@ const stackSize = (id: number): number => Math.max(1, +(sparse.get(id)?.Stackabl
 const isQuestItem = (id: number, classic: LootTable[string] | undefined): boolean =>
   classic !== undefined ? classic[2] === 1 : D.questItems.has(id) || classOf(id)[0] === 12;
 
+const isLeather = (id: number): boolean => classOf(id)[0] === 7 && classOf(id)[1] === 6;
+/** Drops Wowhead's counts can't speak for, so only the corpses our own recorders opened count: a quest's (they
+ *  drop only for players on it), E'ko (only for players carrying the Cache of Mau'ari) and leather, as Wowhead files skins
+ *  taken off the corpse under drops (20% Thick Leather on Nightmare Whelps, none on the 214 our recorders opened). Leather
+ *  1.12 has as a plain drop of a mob with no skin is one. */
+const ownOnly = (npc: number, item: number): boolean => {
+  const mob = C.creatures[npc], row = mob?.loot?.[item];
+  return isQuestItem(item, row) || (item >= 12430 && item <= 12436) || (isLeather(item) && (!row || !!mob?.skin));
+};
+
 /* ---------- count per drop (1.12 stack sizes, for items Forever recordings haven't sized yet) ---------- */
 const itemRatio = new Map<number, number>();
 {
@@ -369,6 +379,7 @@ interface Recorded {
   kills: number;
   lootable: number;
   opened: number;
+  own: number; // of those opened, by our own recorders (the rest are Wowhead's)
   items: Map<number, { drops: number; qty: number }>;
   copper: number;
   moneyDrops: number;
@@ -389,12 +400,16 @@ const usualStack = new Map<string, number>();
   for (const [i, [qty, drops]] of acc) if (drops >= 5) usualStack.set(i, qty / drops);
 }
 const COIN_SHARE = 0.73; // of corpses that carry coin at all (over 41 mobs with 15 or more coin drops recorded)
+// Kills that leave a corpse to loot, normal mobs and the rest (over all recorded kills), until a mob has kills of its own:
+// one or two without a corpse don't mean it never leaves one. Weighs as much as SHARE_KILLS kills.
+const LOOT_SHARE = [0.85, 0.98] as const;
+const SHARE_KILLS = 5;
 /** Sums a recorded mob's buckets (by group size): kills, lootable and opened corpses, per-item drops and quantity,
  *  coin; and the corpses Wowhead has recorded, where source/wowhead.json has the mob. */
 function recorded(id: number): Recorded | null {
   const m = DT[id], w = WH[`npc:${id}`];
   if (!m && !w) return null;
-  const r: Recorded = { kills: 0, lootable: 0, opened: 0, items: new Map(), copper: 0, moneyDrops: 0, coinOpened: 0, lootShare: 1 };
+  const r: Recorded = { kills: 0, lootable: 0, opened: 0, own: 0, items: new Map(), copper: 0, moneyDrops: 0, coinOpened: 0, lootShare: 1 };
   for (const [size, b] of Object.entries(m?.buckets ?? {})) {
     r.kills += b.kills ?? 0;
     r.lootable += b.lootable ?? 0;
@@ -413,12 +428,14 @@ function recorded(id: number): Recorded | null {
       r.coinOpened += b.opened ?? 0;
     }
   }
-  r.lootShare = r.kills > 0 ? Math.min(1, r.lootable / r.kills) : 1;
+  const typical = LOOT_SHARE[(Q.npc.get(id)?.rank || C.creatures[id]?.rank || w?.rank) ? 1 : 0];
+  r.lootShare = (Math.min(r.lootable, r.kills) + SHARE_KILLS * typical) / (r.kills + SHARE_KILLS);
+  r.own = r.opened;
   if (w?.drops) {
     r.opened += w.drops.of;
     for (const [i, [n, listed]] of Object.entries(w.drops.items)) {
       const stack = listed ?? usualStack.get(i) ?? itemRatio.get(+i) ?? 1;
-      if (isQuestItem(+i, C.creatures[id]?.loot?.[i])) continue; // only counted for players on the quest
+      if (ownOnly(id, +i)) continue;
       const a = r.items.get(+i) ?? { drops: 0, qty: 0 };
       a.drops += n;
       a.qty += n * stack;
@@ -440,7 +457,7 @@ const listDrop = (npc: number, item: number): void => {
 };
 for (const [item, row] of Q.item) if (exists(item)) for (const npc of row.npcDrops) listDrop(npc, item);
 for (const [item, npcs] of Object.entries(A.drop)) if (exists(+item)) for (const npc of npcs) listDrop(npc, +item);
-for (const [k, w] of Object.entries(WH)) if (k.startsWith('npc:')) for (const item of Object.keys(w.drops?.items ?? {})) if (exists(+item)) listDrop(+k.slice(4), +item);
+for (const [k, w] of Object.entries(WH)) if (k.startsWith('npc:')) for (const item of Object.keys(w.drops?.items ?? {})) if (exists(+item) && !(isLeather(+item) && ownOnly(+k.slice(4), +item))) listDrop(+k.slice(4), +item);
 const npcIds = new Set([...Object.keys(C.creatures).map(Number), ...Object.keys(DT).map(Number), ...listedDrops.keys()]);
 
 // An item's usual drop rate per looted corpse over every recorded mob that dropped it, pulled toward 1% until it
@@ -454,7 +471,7 @@ const typicalRate = new Map<number, number>();
     for (const [item, x] of r.items) {
       const a = acc.get(item) ?? [0, 0];
       a[0] += x.drops;
-      a[1] += r.opened;
+      a[1] += ownOnly(+id, item) ? r.own : r.opened;
       acc.set(item, a);
     }
   }
@@ -479,20 +496,23 @@ for (const npc of npcIds) {
     if (isQuestItem(item, c) && !seen) flags |= 1;
     // Drop Tables' recorder skips the quest-class items on its list, so no corpse shows one: their rate is 1.12's.
     const unrecorded = D.questItems.has(item) && !seen;
-    if (rec && rec.opened > 0 && !(flags & 1) && !unrecorded && (seen || c)) {
+    const opened = !rec ? 0 : ownOnly(npc, item) ? rec.own : rec.opened;
+    if (rec && opened > 0 && !(flags & 1) && !unrecorded && (seen || c)) {
       // Forever recordings, pulled toward the 1.12 rate while they're few. The 1.12 rate weighs as much as enough
       // corpses to expect 3 drops (at least PRIOR corpses): a common item's rate soon follows Forever's counts, while
       // a 0.01% world drop isn't written off because a few hundred corpses didn't have one. Items with no 1.12 rate
-      // for this mob (new mobs, new drops) lean on the item's usual Forever rate instead, worth 5 corpses.
-      // When Forever's counts rule the 1.12 rate out (Hillsbrad Farmers drop Pitchforks at 12%, not 0.16%),
-      // the 1.12 rate only weighs PRIOR corpses.
+      // for this mob (new mobs, new drops) lean on the item's usual Forever rate instead, worth enough corpses to expect
+      // one drop (at least 5): an epic seen once on 300 corpses isn't a 0.3% drop. (Fits our recorders' counts best.)
+      // When Forever's counts rule that rate out (Hillsbrad Farmers drop Pitchforks at 12%, not 1.12's 0.16%),
+      // it only weighs PRIOR corpses (5 for the usual rate).
       const prior = c ? Math.min(1, c[0] / rec.lootShare) : (typicalRate.get(item) ?? 0);
-      let k = c ? (prior > 0 ? Math.max(PRIOR, Math.min(1e6, 3 / prior)) : 0) : 5;
-      if (c && surprise(seen?.drops ?? 0, rec.opened, prior) > CONFLICT) k = Math.min(k, PRIOR);
-      pct = rec.lootShare * (((seen?.drops ?? 0) + k * prior) / (rec.opened + k)) * 100;
-      if (rec.opened >= 10) { flags |= 8; measuredPairs++; }
-      if (c && !seen && rec.opened * prior >= 3) flags |= 16;
-      if (!c && rec.opened < 10) flags |= 32; // rough: few corpses and nothing to compare with
+      const least = c ? PRIOR : 5;
+      let k = prior > 0 ? Math.max(least, Math.min(1e6, (c ? 3 : 1) / prior)) : c ? 0 : least;
+      if (surprise(seen?.drops ?? 0, opened, prior) > CONFLICT) k = Math.min(k, least);
+      pct = rec.lootShare * (((seen?.drops ?? 0) + k * prior) / (opened + k)) * 100;
+      if (opened >= 10) { flags |= 8; measuredPairs++; }
+      if (c && !seen && opened * prior >= 3) flags |= 16;
+      if (!c && opened < 10) flags |= 32; // rough: few corpses and nothing to compare with
     } else if (c) pct = c[0] * 100;
     else { pct = 0; flags |= 2; }
     if (seen && seen.drops >= 1) units = seen.qty / seen.drops;
@@ -520,7 +540,7 @@ for (const npc of npcIds) {
 
 /* ---------- mobs ---------- */
 const attNames = attDungeonNames(path.join(STATE, 'src'));
-const npcName = (id: number): string | null => Q.npc.get(id)?.name || creatureName(id)?.en || DT[id]?.name || A.npc[id]?.[0] || N.get(id)?.name || attNames.get(id) || null;
+const npcName = (id: number): string | null => Q.npc.get(id)?.name || creatureName(id)?.en || DT[id]?.name || A.npc[id]?.[0] || N.get(id)?.name || attNames.get(id) || WH[`npc:${id}`]?.name.replace(/ <.*>$/, '') || null;
 const mobs: MobRow[] = [];
 for (const [npc, list] of pools) {
   // No name anywhere (Drop Tables recorded it by number only): kept for now if enough players recorded it to place it.
