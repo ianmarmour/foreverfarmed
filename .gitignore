@@ -6,5 +6,7 @@ public/dungeon-map.js
 public/picks.js
 .branches/
 node_modules/
+dist/
+coverage/
 .env
 .cloudflare/

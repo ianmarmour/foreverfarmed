@@ -16,12 +16,12 @@
 //   zone map % <-> world yards: the client's UiMapAssignment (state/maps, saved by npm run maps).
 import path from 'node:path';
 import fs from 'node:fs';
-import type { FightsFile, HostileFile, Maps, NodeYield, NodesFile, WowheadFile } from '../shared/types.d.ts';
+import type { FightsFile, HostileFile, Maps, NodeYield, NodesFile } from '../shared/types.d.ts';
 import { dpsByLevel, loadClassic, type ClassicNode } from './lib/classic.ts';
 import { FOREVER_NODES, WH, gathersOf } from './lib/gathers.ts';
 import { aggroRadius } from './lib/paths.ts';
 import { Sources, parseCsv } from './lib/sources.ts';
-import { OUT, ROOT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
+import { OUT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
 const SAME_SITE = 3; // yards: points this close are one spot
 const HEIGHT_MATCH = 10; // yards: a Forever spot and a 1.12 spawn this close are the same spawn
@@ -67,7 +67,7 @@ for (const [id, o] of Object.entries(C.objects)) {
 const members = new Map<number, number>();
 for (const list of Object.values(C.nodes)) for (const s of list) if (s[5]) members.set(s[5], (members.get(s[5]) ?? 0) + 1);
 const children = new Map<number, number>();
-for (const [p, [, mom]] of Object.entries(C.pools)) if (mom) children.set(mom, (children.get(mom) ?? 0) + 1);
+for (const [, mom] of Object.values(C.pools)) if (mom) children.set(mom, (children.get(mom) ?? 0) + 1);
 const upShare = (spawns: ClassicNode[]): number | null => {
   // No pool with a limit says nothing about how many are up (1.12 leaves Black Lotus, Plaguebloom and some local
   // variants unpooled or in unlimited pools, which would count every spot as always up): unknown, so a share from

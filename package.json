@@ -2,12 +2,17 @@
   "name": "forever-farmed",
   "private": true,
   "description": "What to farm in WoW Forever: every mob's full loot table, priced from live auction house data.",
+  "author": "Ian Armour",
+  "homepage": "https://github.com/ianmarmour/foreverfarmed#readme",
   "type": "module",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.web.json --noEmit",
+    "build": "tsc --noEmit && tsc -p tsconfig.build.json",
+    "lint": "oxlint --deny-warnings",
+    "test": "vitest run",
+    "release": "node tools/release.ts",
     "web": "tsc -p tsconfig.web.json",
     "classic": "node src/pipeline/extract-classic.ts",
     "loot": "node --use-env-proxy src/pipeline/build-loot.ts",
@@ -28,12 +33,16 @@
     "audit": "node src/pipeline/audit.ts",
     "wowhead": "node src/pipeline/wowhead.ts"
   },
-  "devDependencies": {
-    "@types/node": "^22.20.8",
-    "cf": "^1.2.0",
-    "typescript": "5.9"
-  },
   "dependencies": {
     "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "5.1.2",
+    "cf": "^1.2.0",
+    "oxlint": "1.99.0",
+    "playwright-core": "1.63.0",
+    "typescript": "5.9",
+    "vitest": "5.1.2"
   }
 }
