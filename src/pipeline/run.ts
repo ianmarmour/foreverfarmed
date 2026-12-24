@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import path from 'node:path';
 import { auctionsStep } from './auctions/auctions.ts';
 import { OUT, STATE } from './lib/util.ts';
+import { nodesStep } from './nodes/nodes.ts';
 import { iconsStep } from './pictures/icons.ts';
 import { mapsStep } from './pictures/maps.ts';
 import { minimapStep } from './pictures/minimap.ts';
@@ -27,7 +28,7 @@ const STEPS: readonly PipelineStep[] = [
   iconsStep,
   tipsStep,
   mapsStep,
-  createScriptStep('nodes', 'nodes.ts'),
+  nodesStep,
   createScriptStep('dungeons', 'dungeons.ts'),
   createScriptStep('dungeon-routes', 'dungeon-routes.ts'),
   createScriptStep('paths', 'paths.ts'),
