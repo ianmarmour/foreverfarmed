@@ -44,7 +44,10 @@ plus:
   each other are one pack, and the group walks to the nearest pack left, on foot, the straight lines stretched by 30% for
   corridors and stairs, or a boss run's real way; Forever's new dungeons, with no positions, 25 yards a pack of three), looting (1 s a corpse:
   five loot at once), rolling (2 s a greed roll on each uncommon or better drop, mostly while the next pull goes on), drinking (15 s for each minute of fighting) and 3 s a
-  chest, ground loot or node; at most 5 instances an hour. Each dungeon's panel shows where the gold comes from, its boss value (your share a kill, and the best
+  chest, ground loot or node. Real groups take 1 to 5 times that (they wait, mark, buff, die and, at lower levels, hit
+  less hard), so all of it is stretched until a boss run at 1,200 DPS takes as long as groups on record: the quicker
+  quarter of the full runs MetaBot's players logged (20 or more a dungeon, read again once a week by `lib/run-times.ts`), or, for
+  wings MetaBot has only together, the middle of the runs on video that wowforever.vi.ki timed. At most 5 instances an hour. Each dungeon's panel shows where the gold comes from, its boss value (your share a kill, and the best
   drop with your chance of it a run: its drop chance ÷ 5), its boss pool and trash pool (every drop of its bosses, and of its trash, combined: how many a run, how many sell a day, and your gold an hour from it, like a mob's loot table) and its chests. Bosses are
   AllTheThings' encounters, rares and one-off elites. A rare or summoned boss counts for as many runs as have it: how
   often players record it next to the dungeon's regular bosses (Dathrohan turns into Balnazzar, so only one of them
@@ -205,7 +208,7 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 | `src/shared/types.d.ts` | the data files' types, shared by the scripts and the page |
 | `src/web/app.ts` | the page (compiled to `public/app.js`) |
 | `src/pipeline/wowhead.ts` | files what the wowhead tool in ianmarmour/loot-ledger read on Wowhead's WoW Forever database (`npm run wowhead -- report.json`) in `source/wowhead.json`: drops of the mobs our own sources have few kills of, and what crates hold. Run by hand, never by the hourly job |
-| `src/pipeline/dungeons.ts` | the Dungeons tab's data: `public/data/dungeons.json` (each dungeon's mobs, and its lootable objects from the 1.12 tables), `dungeon-pools.json` (everything a run drops, from every mob's full loot table) and `reals.json` (what an Undermine Real buys) |
+| `src/pipeline/dungeons.ts` | the Dungeons tab's data: `public/data/dungeons.json` (each dungeon's mobs, and its lootable objects from the 1.12 tables), `dungeon-times.json` (how long groups on record take), `dungeon-pools.json` (everything a run drops, from every mob's full loot table) and `reals.json` (what an Undermine Real buys) |
 | `src/pipeline/dungeon-routes.ts`, `lib/dungeon-route.ts`, `lib/inside.ts`, `lib/dungeon-map.ts` | each dungeon's boss run: `public/data/dungeon-runs.json` (what it kills, opens and walks) and, for the dungeons with a map, `public/data/dungeon-maps/` (the way and its pulls, the map picture, and the floors for the 3D view), all from the client's own files. A dungeon is worked out again only when its mobs, quests or client files change, for up to 8 minutes a job (`DUNGEON_MINUTES`); `DUNGEONS=a,b` does only those |
 | `src/web/dungeon-map.ts` | the map in a dungeon's panel, loaded when one is opened |
 | `src/web/picks.ts` | what an hour of riding a herb or ore loop finds |

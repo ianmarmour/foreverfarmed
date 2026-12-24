@@ -222,6 +222,9 @@ export interface DungeonSpawns { missed: number; runs: Record<string, { map: num
  *  where their mobs stand isn't known, and they lose the share of their trash groups leave elsewhere). */
 export interface DungeonRun { mobs: [number, number][]; boxes: number[]; walk?: number; map?: string }
 export type DungeonRuns = Record<string, DungeonRun>;
+/** dungeon-times.json (lib/run-times.ts): how long groups that know the place really take: [minutes, recorded runs, the
+ *  dungeons they are for (together)][]. */
+export type DungeonTimes = [number, number, string[]][];
 /** Where a mob stands: [yards east, yards south (of the picture's corner), height, [npc, how many on average][] (several
  *  where the spot is one of several mobs)]. */
 export type DungeonSpot = [number, number, number, [number, number][]];

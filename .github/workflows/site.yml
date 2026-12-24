@@ -78,7 +78,7 @@ jobs:
 
       - name: Deploy to Cloudflare
         if: github.event_name != 'pull_request' && steps.have.outputs.cloudflare == 'true'
-        run: npx cf deploy ./public
+        run: npx cf deploy ./public || { sleep 20; npx cf deploy ./public; } # once more if the connection drops
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

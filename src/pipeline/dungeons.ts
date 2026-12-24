@@ -9,6 +9,7 @@ import type { DungeonsFile, DungeonSpawns, MobRow, RealsFile, WowheadFile } from
 import { attDungeon, type AttDungeon } from './lib/att.ts';
 import { loadClassic } from './lib/classic.ts';
 import { PINNED, spotsOf } from './lib/pinned.ts';
+import { runTimes } from './lib/run-times.ts';
 import { Sources } from './lib/sources.ts';
 import { ROOT, OUT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
@@ -310,6 +311,7 @@ for (const [place, { map, name, top, left, high, wide, above }] of Object.entrie
 for (const [place, { map, bosses }] of Object.entries(GUIDED)) { const here = new Set(out[place]?.bosses); if (here.size) spawned[place] = { map, place, calm: [], mobs: bosses.filter(([id]) => here.has(id)).map(([id, x, y, z]) => [id, x, y, z, 1]), things: [] }; }
 for (const d of Object.values(out)) { const reals = d.mobs.map(([id]) => id).filter((id) => realBosses.has(id)); if (reals.length) d.reals = reals; }
 writeJson(path.join(OUT, 'dungeons.json'), out);
+writeJson(path.join(OUT, 'dungeon-times.json'), await runTimes(Object.keys(out)));
 if (crates[0]) writeJson(path.join(OUT, 'reals.json'), crates[0]);
 writeJson(path.join(STATE, 'dungeons', 'spawns.json'), { missed: missedWowhead, runs: spawned } satisfies DungeonSpawns);
 log(`Reals: ${Object.values(out).reduce((s, d) => s + (d.reals?.length ?? 0), 0)} daily bosses in ${Object.values(out).filter((d) => d.reals).length} dungeons${crates[0] ? `, ${crates[0].cost} buy a crate (${crates[0].items.length} items, ${crates[0].opened} opened)` : ''}`);

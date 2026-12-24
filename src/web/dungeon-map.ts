@@ -15,6 +15,8 @@ export interface MapRun {
   way: Point[];
   /** seconds walked at each point of the way */
   walked: number[];
+  /** how many times longer than on paper all of it takes; it plays that much faster */
+  pace: number;
   pulls: MapPull[];
   left: { dots: Dot[]; text: string }[];
   stops: MapStop[];
@@ -33,7 +35,7 @@ export interface DungeonMapView { full: (on: boolean) => void; go: (pull: number
 export const pullColor = (i: number, light = 62, alpha = 1): string => `hsl(${(i * 47 + 8) % 360} 78% ${light}% / ${alpha})`;
 export const clock = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const PLAY = 'M4 2l12 7-12 7z', PAUSE = 'M3 2h4v14H3zM11 2h4v14h-4z';
-const WALKING = 10, FIGHTING = 30; // times as fast as the run
+const WALKING = 10, FIGHTING = 30; // times as fast as the run is on paper
 const CLOSE = 170, GLIDE = 0.22; // while it plays the camera stays over the group: from this many yards, once it has glided there (seconds)
 const LENS = 0.46; // half the camera's angle
 const TILTED = 0.95, ABOVE = Math.PI / 2 - 0.0001;
@@ -401,7 +403,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     if (!box.isConnected) return; // the panel shows something else now
     if (playing) {
       const secs = (time - last) / 1000, fighting = pulls.some((p, i) => now >= starts[i]! && now < starts[i]! + p.secs);
-      now = Math.min(end, now + secs * (fighting ? FIGHTING : WALKING));
+      now = Math.min(end, now + secs * run.pace * (fighting ? FIGHTING : WALKING));
       if (now >= end) play(false);
       slider.value = String((now / end) * 1000);
       if (follow) accompany(secs);
