@@ -1,0 +1,145 @@
+Address: /grinding
+EU
+US
+PvP
+Alliance
+English
+Deutsch
+Español
+Français
+Português
+Русский
+한국어
+简体中文
+繁體中文
+Auction Data: 14:15 UTC
+Drop Data: 14:37 UTC
+Open world
+✕
+Elite
+✕
+Rare
+✕
+Low confidence
+✕
++ Add filter
+Clear all
+Settings
+Search
+/
+#	MOB	GOLD / HOUR
+1
+Qiraji Brigadier General
+Level 60ELITE
+	174⚠
+2
+Qiraji Brigadier General Pax-lish
+Level 60ELITE
+	110⚠
+3
+The Duke of Fathoms
+Level 62ELITE
+	56
+4
+Qiraji Major He'al-ie
+Level 50ELITE
+	48⚠
+5
+Imperial Qiraji Destroyer
+Level ??ELITE
+	44
+6
+Qiraji Captain Ka'ark
+Level 40ELITE
+	26⚠
+7
+Twilight Lord Everun
+Level 60RARE
+	3
+8
+Gruklash
+Level 59RARE
+	5010
+9
+Scarlet Judge
+Level 60RARE
+	3489
+10
+The Husk
+Level 62RARE
+	3421
+11
+Foreman Marcrid
+Level 58RARE
+	3098
+12
+Scarlet Smith
+Level 58RARE
+	2642
+13
+Duke Ragereaver
+Level 45RARE
+	1965
+14
+Zul'Brin Warpbranch
+Level 59RARE
+	1853
+15
+Grizzle Snowpaw
+Level 59RARE
+	1301
+16
+Magronos the Unyielding
+Level 56RARE
+	926
+17
+7:XT
+Level 41RARE
+	854
+
+Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
+
+Forever Farmed is a fan project, not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and related names are trademarks of Blizzard Entertainment, Inc.
+
+Sponsor this project
+Hover texts:
+Loot tables for Forever 1.60.1.71619
+Remove this filter
+Qiraji Brigadier General
+23 kills an hour at 700 DPS, 3 min a kill
+Slow seller: Eaglehorn Long Bow, ~5 sold a day (61% of the gold)
+Qiraji Brigadier General Pax-lish
+4.8 kills an hour: its spawns allow only that many (you could kill 8.0 at 700 DPS)
+Slow seller: Eaglehorn Long Bow, ~5 sold a day (81% of the gold)
+The Duke of Fathoms
+9.5 kills an hour at 700 DPS, 6 min a kill
+Qiraji Major He'al-ie
+4.8 kills an hour: its spawns allow only that many (you could kill 24 at 700 DPS)
+Slow seller: Uther's Strength, ~8 sold a day (76% of the gold)
+Imperial Qiraji Destroyer
+7.2 kills an hour: its spawns allow only that many (you could kill 12 at 700 DPS)
+Qiraji Captain Ka'ark
+4.8 kills an hour: its spawns allow only that many (you could kill 16 at 700 DPS)
+Slow seller: Speedsteel Rapier, ~13 sold a day (71% of the gold)
+Twilight Lord Everun
+1.3 kills an hour: its spawns allow only that many (you could kill 21 at 700 DPS)
+Gruklash
+0.2 kills an hour: its spawns allow only that many (you could kill 96 at 700 DPS)
+Scarlet Judge
+0.08 kills an hour: its spawns allow only that many (you could kill 129 at 700 DPS)
+The Husk
+0.04 kills an hour: its spawns allow only that many (you could kill 389 at 700 DPS)
+Foreman Marcrid
+0.08 kills an hour: its spawns allow only that many (you could kill 422 at 700 DPS)
+Scarlet Smith
+0.08 kills an hour: its spawns allow only that many (you could kill 73 at 700 DPS)
+Duke Ragereaver
+0.08 kills an hour: its spawns allow only that many (you could kill 615 at 700 DPS)
+Zul'Brin Warpbranch
+0.08 kills an hour: its spawns allow only that many (you could kill 514 at 700 DPS)
+Grizzle Snowpaw
+0.06 kills an hour: its spawns allow only that many (you could kill 476 at 700 DPS)
+Magronos the Unyielding
+0.04 kills an hour: its spawns allow only that many (you could kill 439 at 700 DPS)
+7:XT
+0.03 kills an hour: its spawns allow only that many (you could kill 31 at 700 DPS)

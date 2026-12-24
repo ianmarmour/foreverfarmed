@@ -1,0 +1,249 @@
+Address: /grinding
+EU
+US
+PvP
+Alliance
+English
+Deutsch
+Español
+Français
+Português
+Русский
+한국어
+简体中文
+繁體中文
+Auction Data: 14:15 UTC (37 min ago)
+Drop Data: 14:37 UTC (16 min ago)
+Open world
+✕
+Elite
+✕
+Rare
+✕
+Low confidence
+✕
++ Add filter
+Clear all
+Settings
+Search
+/
+#	MOB	GOLD / HOUR	AH SHARE	LOCATION	TOP DROPS	LOOT TABLE	SPAWNS	RESPAWN
+1
+Qiraji Brigadier General
+Level 60ELITE
+	174⚠	69%	Tanaris
+	285
+items
+	12	13 min
+2
+Qiraji Brigadier General Pax-lish
+Level 60ELITE
+	110⚠	85%	Tanaris
+	285
+items
+	12	13 min
+3
+The Duke of Fathoms
+Level 62ELITE
+	56	4%	Silithus
+	248
+items
+	3	?
+4
+Qiraji Major He'al-ie
+Level 50ELITE
+	48⚠	79%	Thousand Needles
+	296
+items
+	4	13 min
+5
+Imperial Qiraji Destroyer
+Level ??ELITE
+	44	39%	Silithus
+	272
+items
+	12	11 min
+6
+Qiraji Captain Ka'ark
+Level 40ELITE
+	26⚠	71%	Thousand Needles
+	307
+items
+	4	13 min
+7
+Twilight Lord Everun
+Level 60RARE
+	3	66%	Silithus
+	367
+items
+	3	30 min
+8
+Gruklash
+Level 59RARE
+	5010	50%	Burning Steppes
+	342
+items
+	7	6.5 h
+9
+Scarlet Judge
+Level 60RARE
+	3489	75%	Western Plaguelands
+	342
+items
+	1	13 h
+10
+The Husk
+Level 62RARE
+	3421	87%	Western Plaguelands
+	286
+items
+	1	24 h
+11
+Foreman Marcrid
+Level 58RARE
+	3098	39%	Western Plaguelands
+	354
+items
+	1	13 h
+12
+Scarlet Smith
+Level 58RARE
+	2642	37%	Western Plaguelands
+	418
+items
+	1	13 h
+13
+Duke Ragereaver
+Level 45RARE
+	1965	18%	Eastern Plaguelands
+	319
+items
+	—	?
+14
+Zul'Brin Warpbranch
+Level 59RARE
+	1853	68%	Eastern Plaguelands
+	340
+items
+	1	13 h
+15
+Grizzle Snowpaw
+Level 59RARE
+	1301	67%	Winterspring
+	346
+items
+	1	18 h
+16
+Magronos the Unyielding
+Level 56RARE
+	926	74%	Blasted Lands
+	357
+items
+	1	27 h
+17
+7:XT
+Level 41RARE
+	854	88%	Badlands
+	375
+items
+	7	40 h
+
+Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
+
+Forever Farmed is a fan project, not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and related names are trademarks of Blizzard Entertainment, Inc.
+
+Sponsor this project
+Hover texts:
+Loot tables for Forever 1.60.1.71619
+Remove this filter
+Qiraji Brigadier General
+23 kills an hour at 700 DPS, 3 min a kill
+Slow seller: Eaglehorn Long Bow, ~5 sold a day (61% of the gold)
+Eaglehorn Long Bow: 0.59% drop
+Totem of the Storm: 0.59% drop
+Scarlet Kris: 0.59% drop
+Qiraji Brigadier General Pax-lish
+4.8 kills an hour: its spawns allow only that many (you could kill 8.0 at 700 DPS)
+Slow seller: Eaglehorn Long Bow, ~5 sold a day (81% of the gold)
+Eaglehorn Long Bow: 2.9% drop
+Totem of the Storm: 2.9% drop
+Scarlet Kris: 2.9% drop
+The Duke of Fathoms
+9.5 kills an hour at 700 DPS, 6 min a kill
+Essence of Water: 6.2% drop
+Eaglehorn Long Bow: 0.004% drop
+Skullflame Shield: 0.001% drop
+Not in the 1.12 spawn tables: counted as 5 min
+Qiraji Major He'al-ie
+4.8 kills an hour: its spawns allow only that many (you could kill 24 at 700 DPS)
+Slow seller: Uther's Strength, ~8 sold a day (76% of the gold)
+Uther's Strength: 4.0% drop
+Skibi's Pendant: 4.0% drop
+Warmonger: 4.0% drop
+Imperial Qiraji Destroyer
+7.2 kills an hour: its spawns allow only that many (you could kill 12 at 700 DPS)
+Major Mana Potion: 30% drop
+Eaglehorn Long Bow: 0.17% drop
+Major Healing Potion: 30% drop
+Qiraji Captain Ka'ark
+4.8 kills an hour: its spawns allow only that many (you could kill 16 at 700 DPS)
+Slow seller: Speedsteel Rapier, ~13 sold a day (71% of the gold)
+Speedsteel Rapier: 3.7% drop
+Robe of the Magi: 3.7% drop
+Hellslayer Battle Axe: 3.7% drop
+Twilight Lord Everun
+1.3 kills an hour: its spawns allow only that many (you could kill 21 at 700 DPS)
+Encrypted Twilight Text: 25% drop
+Runecloth: 32% drop
+Death Striker: 0.41% drop
+Gruklash
+0.2 kills an hour: its spawns allow only that many (you could kill 96 at 700 DPS)
+Two of Warlords: 0.71% drop
+Demon Blade: 0.37% drop
+Fierce Mauler: 0.37% drop
+Scarlet Judge
+0.08 kills an hour: its spawns allow only that many (you could kill 129 at 700 DPS)
+Nightshade Helmet: 3.9% drop
+Masterwork Cape: 3.0% drop
+Master's Cloak: 3.0% drop
+The Husk
+0.04 kills an hour: its spawns allow only that many (you could kill 389 at 700 DPS)
+Living Essence: 90% drop
+Archstrike Bow: 0.52% drop
+Death Striker: 0.52% drop
+Foreman Marcrid
+0.08 kills an hour: its spawns allow only that many (you could kill 422 at 700 DPS)
+Runecloth: 28% drop
+Fierce Mauler: 0.39% drop
+Felstone Reaver: 0.39% drop
+Scarlet Smith
+0.08 kills an hour: its spawns allow only that many (you could kill 73 at 700 DPS)
+Runecloth: 20% drop
+Demon Blade: 0.25% drop
+Fierce Mauler: 0.25% drop
+Duke Ragereaver
+0.08 kills an hour: its spawns allow only that many (you could kill 615 at 700 DPS)
+Essence of Undeath: 2.6% drop
+Conk Hammer: 0.35% drop
+Gigantic War Axe: 0.35% drop
+Not in the 1.12 spawn tables: counted as 13 h
+Zul'Brin Warpbranch
+0.08 kills an hour: its spawns allow only that many (you could kill 514 at 700 DPS)
+Powerful Mojo: 11% drop
+Runecloth: 26% drop
+Demon Blade: 0.40% drop
+Grizzle Snowpaw
+0.06 kills an hour: its spawns allow only that many (you could kill 476 at 700 DPS)
+Winterfall Firewater: 3.3% drop
+Fierce Mauler: 0.48% drop
+Demon Blade: 0.36% drop
+Magronos the Unyielding
+0.04 kills an hour: its spawns allow only that many (you could kill 439 at 700 DPS)
+Imperfect Draenethyst Fragment: 47% drop
+Three of Beasts: 1.1% drop
+Colossal Great Axe: 0.38% drop
+7:XT
+0.03 kills an hour: its spawns allow only that many (you could kill 31 at 700 DPS)
+Fused Wiring: 44% drop
+Inlaid Mithril Cylinder: 2.7% drop
+Mithril Casing: 11% drop

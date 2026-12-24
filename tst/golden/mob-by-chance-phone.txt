@@ -1,0 +1,168 @@
+Address: /grinding/mob/5982
+EU
+US
+PvP
+Alliance
+English
+Deutsch
+Español
+Français
+Português
+Русский
+한국어
+简体中文
+繁體中文
+Auction Data: 14:14 UTC
+Drop Data: 14:37 UTC
+Open world
+✕
+Normal
+✕
++ Add filter
+Clear all
+Settings
+Search
+/
+#	MOB	GOLD / HOUR
+1
+Black Slayer
+Level 46–48
+	106
+2
+Winterfall Totemic
+Level 54–55
+	104
+3
+Winterfall Ursa
+Level 57–58
+	93
+4
+Winterfall Shaman
+Level 56–57
+	76
+5
+Frostsaber Pride Watcher
+Level 59–60
+	53
+6
+Cyclone Warrior
+Level 57–59
+	30
+7
+Decaying Horror
+Level 56–57
+	19
+8
+Withered Protector
+Level 55–56
+	9
+✕
+Black Slayer
+Blasted Lands (Open world) · level 46–48 · 14 spawns
+10656
+gold per hour
+208
+kills per hour
+
+About 2 s of each kill is other mobs that come too (killed and looted; they respawn in about 5 minutes).
+
+SPAWN LOCATIONS
+LOOT TABLE
+By value
+By chance
+ITEM
+DROP CHANCE
+GOLD / HOUR
+Jet Black Feather
+59%
+123
+vendor
+Mystery Meat
+32%
+218
+Buzzard Talon
+32%
+4762
+vendor
+Buzzard Wing
+31%
+228
+Giant Egg
+29%
+9426
+Vulture Gizzard
+26%
+8356
+Hollow Wing Bone
+15%
+187
+vendor
+Razor-sharp Beak
+15%
+244
+vendor
+Feathery Wing
+3.8%
+9629
+vendor
+Vibrant Plume
+3.8%
+6581
+vendor
+Wicked Claw
+3.4%
+3509
+vendor
+Imperfect Draenethyst Fragment
+0.86%
+174
+Scroll: PEATCHY ATTAX
+0.14%
+270
+Sealed Artisan's Writ
+0.12%
+19
+Scroll: TOPAZ YORAK
+0.11%
+224
+Scroll: THAW WORDS
+0.11%
+221
+Raw Gold
+0
+SKINNING TABLE
+ITEM
+DROP CHANCE
+GOLD / HOUR
+Thick Leather
+100%
+932
+
+Not in gold per hour: add Include › Skinning under Add filter.
+
+View on Wowhead ↗
+
+Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
+
+Forever Farmed is a fan project, not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and related names are trademarks of Blizzard Entertainment, Inc.
+
+Sponsor this project
+Hover texts:
+Loot tables for Forever 1.60.1.71619
+Remove this filter
+Black Slayer
+208 kills an hour at 350 DPS, 17 s a kill
+Winterfall Totemic
+228 kills an hour at 350 DPS, 16 s a kill
+Winterfall Ursa
+166 kills an hour at 350 DPS, 22 s a kill
+Winterfall Shaman
+128 kills an hour at 350 DPS, 28 s a kill
+Frostsaber Pride Watcher
+104 kills an hour: its spawns allow only that many (you could kill 149 at 350 DPS)
+Cyclone Warrior
+62 kills an hour at 350 DPS, 58 s a kill
+Decaying Horror
+43 kills an hour: its spawns allow only that many (you could kill 158 at 350 DPS)
+Withered Protector
+22 kills an hour: its spawns allow only that many (you could kill 238 at 350 DPS)
