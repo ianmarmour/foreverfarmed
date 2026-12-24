@@ -20,7 +20,7 @@ import { boxOf, findRoute, floorsNear, partsOf, pullsOf, type Pack, type Run, ty
 import { floorAt, placeOf, spread } from './lib/inside.ts';
 import { OUT, ROOT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
-const VERSION = 22; // bump when the rules change, to work every dungeon out again
+const VERSION = 24; // bump when the rules change, to work every dungeon out again
 const log = logger('dungeon-routes');
 const dir = path.join(STATE, 'dungeons'), outDir = path.join(OUT, 'dungeon-maps');
 const D = readJson<DungeonsFile | null>(path.join(OUT, 'dungeons.json'), null), S = readJson<DungeonSpawns | null>(path.join(dir, 'spawns.json'), null);
@@ -73,7 +73,7 @@ const SCRIPTED: Record<number, Point | number> = {
   9027: [644.3, -175.99, -53.74], 9028: 9027, 9029: 9027, 9030: 9027, 9031: 9027, 9032: 9027, // the Ring of Law: one of six
   9476: [821.91, -338.38, -50.13], 9537: [856.09, -149.75, -49.67], 9541: 9537, // Doomgrip, Hurley Blackbreath and his cronies
   9398: [379.5, -192, -69.7], 9437: [815.3, -168.7, -49.7], 9438: [862.5, -309.7, -49.9], 9443: [802.8, -245.2, -43.2], 9445: 9443, // Twilight's Hammer Executioner, dark keepers and guards
-  10268: [-167.5, -415, 76.1], 10584: [-24, -391.9, 48.6], 16080: [-16.8, -454.4, -18.6], // Gizrul, Urok, Mor Grayhoof
+  10268: [-194, -338, 65], 10584: [-24, -391.9, 48.6], 16080: [-16.8, -454.4, -18.6], // Gizrul (runs to the group in Halycon's den), Urok, Mor Grayhoof
   10264: [51.11, -266.05, 92.88], 10339: [163.62, -420.33, 110.47], 10429: 10339, 10447: 10339, 10742: 10339, 16042: [57.6, -537.3, 110.9], // Solakar; Gyth, Rend and their waves in the stadium; Valthalak
   16097: [261.1, -437.2, -120], 14351: [546, 535.3, 25.5], // Isalien, Gordok Bushwacker
 };
@@ -148,7 +148,7 @@ function runOf(name: string): { run: Run; ordered: (id: number) => boolean; rate
   const at = (id: number): Point | undefined => { const p = SCRIPTED[id]; return typeof p === 'number' ? (at(p) ?? stand.find(([m]) => m === p)?.slice(1, 4) as Point | undefined) : p; };
   const moved = [...here.keys()].filter((id) => SCRIPTED[id]);
   // A boss counts for as often as it's there.
-  const spawns = stand.filter(([id]) => !moved.includes(id)).map(([id, x, y, z, w]): Spawn => ({ id, at: [x, y, z], n: bosses.has(id) ? round(w * Math.min(1, (n.get(id) ?? 0) / sum(id)), 3) : w })).filter((s) => s.n > 0);
+  const spawns = stand.filter(([id]) => !moved.includes(id)).map(([id, x, y, z, w, roams]): Spawn => ({ id, at: [x, y, z], n: bosses.has(id) ? round(w * Math.min(1, (n.get(id) ?? 0) / sum(id)), 3) : w, ...(roams === undefined ? {} : { roams }) })).filter((s) => s.n > 0);
   const gates = GATES.filter((x) => x.dungeon === name).map((x) => ({ before: x.before, need: x.need ?? Infinity,
     spawns: spawns.filter((s) => x.mobs.includes(s.id) && (!x.near || x.near.some((p) => Math.hypot(p[0] - s.at[0], p[1] - s.at[1], p[2] - s.at[2]) < 12))) }));
   const brought = d.mobs.filter(([id]) => !here.has(id) || moved.includes(id));

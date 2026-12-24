@@ -215,7 +215,7 @@ export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number,
 /** state/dungeons/spawns.json (dungeons.ts, for dungeon-routes.ts): where everything in a dungeon stands, world yards.
  *  mobs: [npc, x, y, z, how many of it are there on average]; things: its lootable objects, [object, x, y, z, how many].
  *  place: the dungeon a run of several is part of; calm: mobs that attack no one. missed: how many times less fully Wowhead records a dungeon's trash than its bosses (all five loot a boss). */
-export interface DungeonSpawns { missed: number; runs: Record<string, { map: number; place: string; calm: number[]; mobs: [number, number, number, number, number][]; things: [number, number, number, number, number][] }> }
+export interface DungeonSpawns { missed: number; runs: Record<string, { map: number; place: string; calm: number[]; mobs: [number, number, number, number, number, (number | number[])?][]; things: [number, number, number, number, number][] }> }
 /** dungeon-runs.json (dungeon-routes.ts): the quickest run of each dungeon through its bosses, with what's in the way.
  *  mobs: [npc, how many killed][]; boxes: how many of each of its lootable objects are near the way (in dungeons.json's
  *  order); walk: yards on foot; map: its map and route, dungeon-maps/<map>.json (absent for most of Forever's new dungeons:

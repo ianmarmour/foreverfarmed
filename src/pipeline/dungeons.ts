@@ -229,7 +229,7 @@ function splitRuns(list: MobRow[], split: Split): Map<string, DungeonsFile[strin
       }
   });
   const partOf = (id: number): string | undefined => [...(votes.get(id) ?? [])].sort((x, y) => y[1] - x[1])[0]?.[0];
-  const spawns = list.flatMap((m) => (C.inside[m[0]] ?? []).filter((p) => p[0] === split.map).map((p) => ({ id: m[0], x: p[1], y: p[2], z: p[3], w: p[4], part: partOf(m[0]) })));
+  const spawns = list.flatMap((m) => (C.inside[m[0]] ?? []).filter((p) => p[0] === split.map).map((p) => ({ id: m[0], x: p[1], y: p[2], z: p[3], w: p[4], roams: p[5], part: partOf(m[0]) })));
   if (!spawns.some((p) => p.part)) return null;
   // The runs are separate areas of the map: spawns within AREA_YARDS of each other chain into one area, and an area takes
   // the run most kinds of creature filed in it belong to (one with none, the nearest area's). Kinds, not spawns: the
@@ -248,7 +248,7 @@ function splitRuns(list: MobRow[], split: Split): Map<string, DungeonsFile[strin
   for (const p of spawns) {
     const w = p.part ?? nearest(p.x, p.y, p.z), c = counts.get(w) ?? new Map<number, number>();
     c.set(p.id, (c.get(p.id) ?? 0) + p.w); counts.set(w, c);
-    (where.get(w) ?? where.set(w, []).get(w)!).push([p.id, p.x, p.y, p.z, p.w]);
+    (where.get(w) ?? where.set(w, []).get(w)!).push(p.roams === undefined ? [p.id, p.x, p.y, p.z, p.w] : [p.id, p.x, p.y, p.z, p.w, p.roams]);
   }
   for (const [id, nodes] of Object.entries(C.nodes)) for (const n of nodes) if (n[0] === split.map) { const w = nearest(n[1], n[2], n[3]); (objects.get(w) ?? objects.set(w, []).get(w)!).push([id, n[5], n[1], n[2], n[3]]); }
   const out = new Map<string, DungeonsFile[string]>();
@@ -272,7 +272,7 @@ for (const [place, list] of byPlace) {
   const maps = new Map<number, number>();
   for (const m of list) { const mp = C.creatures[m[0]]?.map; if (mp !== undefined) maps.set(mp, (maps.get(mp) ?? 0) + 1); }
   const map = [...maps].sort((x, y) => y[1] - x[1])[0]?.[0];
-  const stand = list.flatMap((m) => (C.inside[m[0]] ?? []).filter((p) => p[0] === map).map((p): [number, number, number, number, number] => [m[0], p[1], p[2], p[3], p[4]]));
+  const stand = list.flatMap((m) => (C.inside[m[0]] ?? []).filter((p) => p[0] === map).map((p): DungeonSpawns['runs'][string]['mobs'][number] => (p[5] === undefined ? [m[0], p[1], p[2], p[3], p[4]] : [m[0], p[1], p[2], p[3], p[4], p[5]])));
   if (!list.some((m) => C.creatures[m[0]])) { fresh.push([place, list]); continue; }
   out[place] = entry(place, map ?? -1, list, (m) => round(standing(m[0], map), 2) || Math.max(1, m[7]), map !== undefined ? objectsOn(map) : [], stand);
 }

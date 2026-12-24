@@ -6,14 +6,14 @@
 import fs from 'node:fs';
 import readline from 'node:readline';
 import zlib from 'node:zlib';
-import { CLASSIC_FILE, type Classic, type ClassicCreature, type ClassicObject, type LootTable } from './lib/classic.ts';
+import { CLASSIC_FILE, type Classic, type ClassicCreature, type ClassicObject, type LootTable, type Roams } from './lib/classic.ts';
 import { round, writeJson } from './lib/util.ts';
 
 type Value = string | number | null;
 type Row = Record<string, Value>;
 
 const WANT = new Set([
-  'item_template', 'creature', 'creature_template', 'creature_spawn_entry', 'pool_creature', 'pool_creature_template', 'pool_template', 'spawn_group', 'spawn_group_entry', 'spawn_group_spawn', 'game_event_creature', 'gameobject', 'gameobject_template',
+  'item_template', 'creature', 'creature_movement', 'creature_movement_template', 'creature_linking', 'waypoint_path', 'spawn_group_formation', 'creature_template', 'creature_spawn_entry', 'pool_creature', 'pool_creature_template', 'pool_template', 'spawn_group', 'spawn_group_entry', 'spawn_group_spawn', 'game_event_creature', 'gameobject', 'gameobject_template',
   'spell_template', 'npc_vendor', 'npc_vendor_template', 'creature_loot_template', 'skinning_loot_template',
   'gameobject_loot_template', 'fishing_loot_template', 'reference_loot_template', 'pool_gameobject', 'pool_pool',
 ]);
@@ -228,6 +228,28 @@ function aliveOf(rows: (name: string) => Row[]): Map<number, number> {
   return alive;
 }
 
+/** Spawn point -> how what stands there moves about, inside instances (those that stand still aren't listed): its own path
+ *  (creature_movement), its kind's (creature_movement_template), its group's (spawn_group_formation), or that of the one
+ *  it follows (creature_linking). */
+function roamsOf(rows: (name: string) => Row[]): Map<number, Roams> {
+  const FOLLOWS = 512; // creature_linking's flag
+  const path = (list: Row[]): number[] => [...list].sort((a, b) => num(a.Point) - num(b.Point)).flatMap((r) => [r.PositionX, r.PositionY, r.PositionZ].map((v) => round(num(v), 0)));
+  const by = (table: string, key: string): Map<number, Row[]> => { const m = new Map<number, Row[]>(); for (const r of rows(table)) if (!num(r.PathId) || key === 'PathId') m.set(num(r[key]), [...(m.get(num(r[key])) ?? []), r]); return m; };
+  const own = by('creature_movement', 'Id'), kind = by('creature_movement_template', 'Entry'), shared = by('waypoint_path', 'PathId');
+  const formation = new Map(rows('spawn_group_formation').filter((r) => num(r.MovementType) === 2).map((r) => [num(r.Id), num(r.PathId)]));
+  const group = new Map(rows('spawn_group_spawn').filter((r) => formation.has(num(r.Id))).map((r) => [num(r.Guid), formation.get(num(r.Id))!]));
+  const out = new Map<number, Roams>(), inside = new Set<number>();
+  for (const r of rows('creature')) {
+    const guid = num(r.guid);
+    if (num(r.map) <= 1) continue;
+    inside.add(guid);
+    const way = num(r.MovementType) === 2 ? (own.get(guid) ?? kind.get(num(r.id))) : group.has(guid) ? shared.get(group.get(guid)!) : undefined;
+    if (way && way.length > 1) out.set(guid, path(way)); else if (num(r.MovementType) === 1 && num(r.spawndist) > 0) out.set(guid, round(num(r.spawndist), 0));
+  }
+  for (const r of rows('creature_linking')) { const led = out.get(num(r.master_guid)); if (num(r.flag) & FOLLOWS && inside.has(num(r.guid)) && Array.isArray(led)) out.set(num(r.guid), led); }
+  return out;
+}
+
 /**
  * creature -> [typical respawn seconds, how many are up at once], over its spawn points (creaturesOf, aliveOf). Respawn is
  * averaged by kill rate: up-at-once * 3600 / respawn = kills an hour.
@@ -379,12 +401,17 @@ async function main(): Promise<void> {
 
   // Every creature spawn inside an instance (any map but the two continents): where each mob stands in a dungeon or
   // raid, for telling Dire Maul's wings apart and for drawing a dungeon's packs.
-  const inside: Classic['inside'] = {};
+  const inside: Classic['inside'] = {}, roams = roamsOf(rows);
   for (const r of rows('creature')) {
     const map = num(r.map);
     if (map === 0 || map === 1) continue;
     // A spawn point that picks one of several creatures, or is one of several a boss picks from, counts in part.
-    for (const [id, share] of who.get(num(r.guid)) ?? []) (inside[id] ??= []).push([map, round(num(r.position_x), 1), round(num(r.position_y), 1), round(num(r.position_z), 1), round(share * (alive.get(num(r.guid)) ?? 1), 3)]);
+    const how = roams.get(num(r.guid));
+    for (const [id, share] of who.get(num(r.guid)) ?? []) {
+      const at: Classic['inside'][string][number] = [map, round(num(r.position_x), 1), round(num(r.position_y), 1), round(num(r.position_z), 1), round(share * (alive.get(num(r.guid)) ?? 1), 3)];
+      if (how !== undefined) at.push(how);
+      (inside[id] ??= []).push(at);
+    }
   }
 
   // Objects inside instances that aren't looted but clicked (quest givers, and what a quest has you use).

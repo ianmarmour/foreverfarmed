@@ -5,7 +5,10 @@
 export const CELL = 0.5; // yards
 const TALL = 1.9; // yards of room a character needs
 const STEP = 1.0; // yards up or down between neighbouring columns: stairs and ramps (up to about 60 degrees)
-const DROP = 22; // yards: falls up to 14 cost no health, one of 22 about 15% of it: groups jump those too
+// Falls. A group steps off a ledge, but doesn't leap down to another storey, though 14 yards cost no health: with those let,
+// Lower Blackrock Spire's way went from the Scarshield hall straight down to War Master Voone.
+const DROP = 6; // yards
+const JUMP = 22; // yards: the most to jump down to a boss no walk leads to, before a longer fall is tried
 const STEEPEST = Math.cos((52 * Math.PI) / 180);
 
 export interface Inside {
@@ -23,6 +26,9 @@ export interface Inside {
   drop: Int32Array;
   /** steps to the nearest edge or wall, up to 6 */
   room: Uint8Array;
+  /** what's solid, for sight: column c's from solid[c] up to solid[c + 1], each its bottom and top (2 a piece in spans) */
+  solid: Int32Array;
+  spans: Float32Array;
 }
 
 const DIRS: [number, number][] = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]];
@@ -90,9 +96,9 @@ export function insideOf(models: Float32Array[], box: [number, number, number, n
   for (let c = 0; c < total; c++) first[c + 1]! += first[c]!;
   const at = first.slice(0, total), order = new Int32Array(n);
   for (let i = 0; i < n; i++) order[at[eCell[i]!]!++] = i;
-  const cell: number[] = [], zs: number[] = [], ceil: number[] = [], start = new Int32Array(total + 1);
+  const cell: number[] = [], zs: number[] = [], ceil: number[] = [], start = new Int32Array(total + 1), spans: number[] = [], from = new Int32Array(total + 1);
   for (let c = 0; c < total; c++) {
-    start[c] = cell.length;
+    start[c] = cell.length; from[c] = spans.length / 2;
     const list = [...order.subarray(first[c]!, first[c + 1]!)].sort((a, b) => eLo[a]! - eLo[b]!);
     const solid: [number, number, number][] = []; // [bottom, top, walkable]
     for (const i of list) {
@@ -102,9 +108,10 @@ export function insideOf(models: Float32Array[], box: [number, number, number, n
         last[1] = Math.max(last[1], hi);
       } else solid.push([lo, hi, w]);
     }
+    for (const [lo, hi] of solid) spans.push(lo, hi);
     solid.forEach(([, top, w], k) => { const roof = solid[k + 1]?.[0] ?? Infinity; if (w && roof - top >= TALL) { cell.push(c); zs.push(top); ceil.push(roof); } });
   }
-  start[total] = cell.length;
+  start[total] = cell.length; from[total] = spans.length / 2;
   const m = cell.length, next = new Int32Array(m * 8).fill(-1), drop = new Int32Array(m * 4).fill(-1);
   for (let i = 0; i < m; i++) {
     const r = (cell[i]! / cols) | 0, k = cell[i]! - r * cols;
@@ -135,7 +142,7 @@ export function insideOf(models: Float32Array[], box: [number, number, number, n
   let edge: number[] = [];
   for (let i = 0; i < m; i++) for (let d = 0; d < 4; d++) if (next[i * 8 + d]! < 0) { room[i] = 0; edge.push(i); break; }
   for (let s = 1; s < 6; s++) { const more: number[] = []; for (const i of edge) for (let d = 0; d < 4; d++) { const j = next[i * 8 + d]!; if (j >= 0 && room[j]! > s) { room[j] = s; more.push(j); } } edge = more; }
-  return { x0, y0, rows, cols, cell: Int32Array.from(cell), z: Float32Array.from(zs), start, next, drop, room };
+  return { x0, y0, rows, cols, cell: Int32Array.from(cell), z: Float32Array.from(zs), start, next, drop, room, solid: from, spans: Float32Array.from(spans) };
 }
 
 /** The floor nearest a point, within `reach` yards (-1: none); with `among`, only floors it marks. */
@@ -213,7 +220,7 @@ export function leapTo(g: Inside, door: number, floor: number): boolean {
     return links.length > 0;
   };
   const ok = reachable(g, door);
-  if (!ok[floor] && !jump(ok, reachable(g, floor), DROP)) return false;
+  if (!ok[floor] && !jump(ok, reachable(g, floor), JUMP)) return false;
   const part = reachable(g, floor);
   if (!part[door]) jump(part, reachable(g, door), FALL);
   return true;
@@ -242,6 +249,31 @@ export function around(g: Inside, from: number, yards: number): number[] {
     }
   }
   return [...seen.keys()];
+}
+
+/** The floors in sight within some yards of one: nothing solid between two pairs of eyes, and no more than LEVEL yards higher
+ *  or lower (a mob notices no one on another storey). */
+const EYES = 1.7, LEVEL = 6; // yards
+export function inSight(g: Inside, from: number, yards: number): number[] {
+  const r0 = (g.cell[from]! / g.cols) | 0, k0 = g.cell[from]! - r0 * g.cols, z0 = g.z[from]! + EYES, span = Math.floor(yards / CELL), out: number[] = [];
+  const clear = (r: number, k: number, z: number): boolean => {
+    const n = Math.max(Math.abs(r - r0), Math.abs(k - k0));
+    for (let s = 1; s < n; s++) {
+      const c = Math.round(r0 + ((r - r0) * s) / n) * g.cols + Math.round(k0 + ((k - k0) * s) / n), h = z0 + ((z - z0) * s) / n;
+      for (let i = g.solid[c]!; i < g.solid[c + 1]!; i++) if (g.spans[i * 2]! <= h && g.spans[i * 2 + 1]! >= h) return false;
+    }
+    return true;
+  };
+  for (let r = Math.max(0, r0 - span); r <= Math.min(g.rows - 1, r0 + span); r++)
+    for (let k = Math.max(0, k0 - span); k <= Math.min(g.cols - 1, k0 + span); k++) {
+      const flat = Math.hypot(r - r0, k - k0) * CELL, c = r * g.cols + k;
+      if (flat > yards) continue;
+      for (let i = g.start[c]!; i < g.start[c + 1]!; i++) {
+        const dz = g.z[i]! - g.z[from]!;
+        if (Math.abs(dz) <= LEVEL && Math.hypot(flat, dz) <= yards && clear(r, k, g.z[i]! + EYES)) out.push(i);
+      }
+    }
+  return out;
 }
 
 /** The quickest way from a floor: seconds to every floor it reaches, and the floor before each. Walking close to a wall

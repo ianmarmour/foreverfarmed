@@ -44,6 +44,8 @@ export interface ClassicObject {
 /** One spawn of a lootable object: [map, x, y, z (world yards), respawn seconds, pool (0: none)]. */
 export type ClassicNode = [number, number, number, number, number, number];
 
+/** How a mob moves about when no one's near: up to so many yards from its spot, or along a path (x, y, z after x, y, z). */
+export type Roams = number | number[];
 export interface Classic {
   items: Record<string, ClassicItem>;
   creatures: Record<string, ClassicCreature>;
@@ -52,8 +54,8 @@ export interface Classic {
   nodes: Record<string, ClassicNode[]>;
   /** creature -> every spawn of it inside an instance (dungeon, raid or battleground): [map, x, y, z (world yards), how
    *  many of it are up there on average (less than one where the point picks among several creatures, or the creature
-   *  among several points)] */
-  inside: Record<string, [number, number, number, number, number][]>;
+   *  among several points), how it moves about (Roams)] */
+  inside: Record<string, [number, number, number, number, number, Roams?][]>;
   /** objects inside dungeons and raids that are clicked, not looted (for quests): id -> [name, [map, x, y, z][]] */
   fixtures: Record<string, [string, [number, number, number, number][]]>;
   /** pool -> [most up at once (0: no limit), the pool it belongs to (0: none)] */

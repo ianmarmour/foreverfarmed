@@ -2,7 +2,8 @@
 // way Mythic Dungeon Tools lays a run out.
 //   Packs: spawns within PACK yards on foot of each other are pulled together.
 //   The way: the quickest through every boss the group is after: walking, plus the whole fight with every pack that would
-//     notice it (packs that can be walked around are left standing). The bosses come in the game's own order unless going
+//     notice it: any that sees one of the five, from its spot or from anywhere on its patrol (packs that can be walked
+//     around are left standing). The bosses come in the game's own order unless going
 //     against it saves more than SWAP seconds, and the last one ends the run. Ground walked a second time counts double.
 //   Between two stops it keeps to the middle of the passage: each leg is laid again near the quickest one, past the same
 //     packs, with walls costing extra up to MIDDLE yards away, and then drawn straight where that's no nearer to a wall.
@@ -11,12 +12,14 @@
 //     what's right next to it (NEXT yards) always when none of it is elite: nobody hugs a wall to get around a few lashers.
 //   What opens a boss's door is killed before it (gates).
 //   Optional bosses and quest stops are taken when they make the run at most SIDE seconds longer (a boss's own fight aside).
-import { CELL, around, floorAt, insideOf, leapTo, markWalk, placeOf, quickest, reachable, shut, spread, type Inside } from './inside.ts';
+import { CELL, around, floorAt, inSight, insideOf, leapTo, markWalk, placeOf, quickest, reachable, shut, spread, type Inside } from './inside.ts';
 
 const SPEED = 7; // yards a second on foot
 const PACK = 9;
 const DPS = 1200, DRINK = 1.25, CORPSE = 1.5, START = 3; // a fight: health ÷ the group's damage, drinking with it, looting, getting to it
 const SWAP = 15, SIDE = 30;
+const PARTY = 4; // yards: five players keep to a line no better than that, and a mob that sees any one of them comes
+const HEARS = 8; // yards: near enough to come round a corner
 const AGAIN = 1; // how much longer ground that's been walked before counts: a way that doubles back is taken only when it's much shorter
 const PATCH = 16; // columns: what counts as the same ground
 const BESIDE = 30, NEXT = 20; // yards on foot
@@ -26,7 +29,7 @@ const ASIDE = 16; // yards: how far a leg may be from the quickest one to get th
 const EDGE = 60; // yards of map read around the spawns
 
 type Point = [number, number, number];
-export interface Spawn { id: number; at: Point; /** how many of it are there on average */ n: number }
+export interface Spawn { id: number; at: Point; /** how many of it are there on average */ n: number; /** how it moves about (lib/classic.ts) */ roams?: number | number[] }
 export interface Run {
   door: Point;
   /** doors that stay closed */
@@ -89,7 +92,8 @@ export function findRoute(run: Run, solids: Float32Array[]): Route {
   const on = new Map<number, number[]>();
   spawns.forEach((x, i) => { on.set(x.floor, [...(on.get(x.floor) ?? []), i]); });
   const parent = spawns.map((_, i) => i), find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
-  spawns.forEach((x, i) => { for (const f of around(g, x.floor, PACK)) for (const k of on.get(f) ?? []) parent[find(i)] = find(k); });
+  const path = (s: Spawn): number[] => (Array.isArray(s.roams) ? s.roams : []), walks = spawns.map((x) => path(x.s).join());
+  spawns.forEach((x, i) => { for (const f of around(g, x.floor, PACK)) for (const k of on.get(f) ?? []) if (walks[k] === walks[i]) parent[find(i)] = find(k); });
   const groups = new Map<number, typeof spawns>();
   spawns.forEach((x, i) => { const r = find(i); groups.set(r, [...(groups.get(r) ?? []), x]); });
   const count = (list: Spawn[]): number => list.reduce((t, m) => t + m.n, 0);
@@ -101,15 +105,27 @@ export function findRoute(run: Run, solids: Float32Array[]): Route {
   };
   const packs = [...[...groups.values()].map((l) => pack(l, false)), ...scripted.map((x) => pack([x], true))];
 
-  // Which packs notice someone where: at 18 yards for a mob of the group's level, a yard more or less for each level.
+  // Which packs notice someone where: in sight, at 18 yards for a mob of the group's level, a yard more or less for each level.
   const zones: (number[] | undefined)[] = new Array<number[] | undefined>(g.cell.length);
   const packAt = new Map<Spawn, number>();
   packs.forEach((p, k) => { for (const m of p.mobs) packAt.set(m, k); });
-  const noticing = new Map<number, Set<number>>();
+  const noticing = new Map<number, Set<number>>(), views = new Map<string, number[]>();
+  /** The floors along a patrol's path, one every few yards: whoever comes near any of it meets the patrol sooner or later. */
+  const posts = (p: number[]): number[] => {
+    const out: number[] = [];
+    for (let i = 3; i < p.length; i += 3) { const n = Math.max(1, Math.round(Math.hypot(p[i]! - p[i - 3]!, p[i + 1]! - p[i - 2]!) / 5)); for (let k = 0; k < n; k++) { const at = [0, 1, 2].map((d) => p[i - 3 + d]! + ((p[i + d]! - p[i - 3 + d]!) * k) / n) as Point, f = floorAt(g, ...at, 4, ok); if (f >= 0) out.push(f); } }
+    return [...new Set(out)];
+  };
   for (const x of spawns) {
     if (run.mob(x.s.id).calm) continue;
     const k = packAt.get(x.s)!, mine = noticing.get(k) ?? noticing.set(k, new Set()).get(k)!;
-    for (const f of around(g, x.floor, Math.max(5, Math.min(25, 18 + run.mob(x.s.id).level - run.level)))) mine.add(f);
+    const far = Math.max(5, Math.min(25, 18 + run.mob(x.s.id).level - run.level)) + PARTY + (typeof x.s.roams === 'number' ? Math.min(5, x.s.roams) / 2 : 0);
+    for (const post of [x.floor, ...posts(path(x.s))]) {
+      const key = `${post},${far}`;
+      let seen = views.get(key);
+      if (!seen) views.set(key, seen = [...inSight(g, post, far), ...around(g, post, HEARS)]);
+      for (const f of seen) mine.add(f);
+    }
   }
   for (const [k, mine] of noticing) for (const f of mine) (zones[f] ??= []).push(k);
   const sets: number[][] = [[]], known = new Map([['', 0]]), zone = new Int32Array(g.cell.length);
@@ -295,6 +311,15 @@ export function findRoute(run: Run, solids: Float32Array[]): Route {
     const weak = p.off <= NEXT && p.mobs.every((m) => { const f = run.mob(m.id); return f.weak && !f.calm; });
     if (!weak && count(p.mobs.filter((m) => (killed.get(m.id) ?? 0) + m.n <= run.want(m.id) + 0.5)) * 2 < p.n) continue;
     p.at = nearest(p); add(p);
+  }
+  // A patrol is met on its path, where that comes nearest the way.
+  for (const p of packs) {
+    const w = p.at >= 0 && p.mobs[0] ? path(p.mobs[0]) : [];
+    if (!w.length) continue;
+    const here = places[p.at]!, first = p.mobs[0]!.at, on: Point[] = posts(w).map((f) => placeOf(g, f));
+    if (!on.length) continue;
+    const to = on.reduce((a, b) => (Math.hypot(b[0] - here[0], b[1] - here[1], (b[2] - here[2]) * 3) < Math.hypot(a[0] - here[0], a[1] - here[1], (a[2] - here[2]) * 3) ? b : a));
+    p.mobs = p.mobs.map((m) => ({ ...m, at: [0, 1, 2].map((d) => m.at[d as 0] - first[d as 0] + to[d as 0]) as Point }));
   }
   const yards = places.reduce((t, p, i) => t + (i ? Math.hypot(p[0] - places[i - 1]![0], p[1] - places[i - 1]![1]) : 0), 0);
   return { g, way, line: places, yards, packs: packs.filter((p) => p.mobs.length), quests, lost, skipped, missed };

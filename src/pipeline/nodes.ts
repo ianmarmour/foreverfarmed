@@ -182,6 +182,8 @@ const ESTIMATED: Record<string, NodesFile['types'][string]> = {
 // in Mount Hyjal (Demonsage, Marefoil) give what they did, and so do scarce extras; and the
 // high-level herbs "have a 1-3% chance to also contain 1 bonus Black Lotus". Doubled: the herbs a node is picked for (what
 // most gathers give), not the rare extras in it. https://worldofwarcraft.blizzard.com/en-gb/news/24315281
+// That is 4 a pick on average, from 1.12's 1 to 3. A pick is a roll: players on Blizzard's forums report 4 to 6 or 7 since
+// (us 2454570, 2454577, 2454856; eu 652101, 652109), one 1 to 6 (us 2456457), and still "more than x2" on December 23.
 const BLACK_LOTUS = 13468;
 const ONE_ZONE = new Set(['Demonsage', 'Marefoil']);
 const LOTUS_BONUS = new Set(['Gromsblood', 'Golden Sansam', 'Dreamfoil', 'Mountain Silversage', 'Plaguebloom', 'Icecap', 'Black Lotus', 'Demonsage', 'Marefoil']);
