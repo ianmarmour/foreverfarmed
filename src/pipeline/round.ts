@@ -1,0 +1,7 @@
+/** Rounds a number to some decimals. */
+const roundTo = (value: number, decimals: number): number => {
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+};
+
+export { roundTo };

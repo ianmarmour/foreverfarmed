@@ -113,7 +113,6 @@
         "src/pipeline/lib/terrain.ts",
         "src/pipeline/lib/util.ts",
         "src/pipeline/lib/wmo.ts",
-        "src/pipeline/nodes.ts",
         "src/pipeline/paths.ts",
         "src/pipeline/routes.ts",
         "src/pipeline/state.ts",
