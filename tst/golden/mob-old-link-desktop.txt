@@ -12,8 +12,8 @@ Português
 한국어
 简体中文
 繁體中文
-Auction Data: 14:15 UTC (37 min ago)
-Drop Data: 14:37 UTC (16 min ago)
+Auction Data: 20:16 UTC (31 min ago)
+Drop Data: 20:18 UTC (29 min ago)
 Open world
 ✕
 Normal
@@ -27,77 +27,77 @@ Search
 1
 Winterfall Totemic
 Level 54–55
-	102	78%	Winterspring
+	108	80%	Winterspring
 	538
 items
 	15	6 min
 2
-Black Slayer
-Level 46–48
-	95	90%	Blasted Lands
-	500
-items
-	14	5 min
-3
 Winterfall Ursa
 Level 57–58
-	92	78%	Winterspring
+	98	80%	Winterspring
 	538
 items
 	16	5 min
+3
+Black Slayer
+Level 46–48
+	96	92%	Blasted Lands
+	500
+items
+	14	5 min
 4
+Rabid Shardtooth
+Level 59–60
+	85	81%	Winterspring
+	469
+items
+	21	6 min
+5
 Winterfall Shaman
 Level 56–57
-	78	81%	Winterspring
+	81	83%	Winterspring
 	527
 items
 	17	5 min
-5
+6
 Frostsaber Pride Watcher
 Level 59–60
-	57	82%	Winterspring
+	61	84%	Winterspring
 	461
 items
 	5	6 min
-6
+7
 Cyclone Warrior
 Level 57–59
-	29	95%	Silithus
+	37	98%	Silithus
 	394
 items
 	5	5 min
-7
+8
 Decaying Horror
 Level 56–57
-	19	78%	Western Plaguelands
+	20	82%	Western Plaguelands
 	478
 items
 	2	5 min
-8
-Withered Protector
-Level 55–56
-	7	84%	Felwood
-	477
-items
-	1	5 min
 9
+Ghostfang Alpha
+Level 56–57
+	17	97%	Mount Hyjal
+	27
+items
+	1	8 min
+10
 Swarming Imp
 Level 55–56
-	6	46%	Azshara
+	14	79%	Azshara
 	148
 items
 	7	?
-10
-Night Web Matriarch
-Level 5
-	477	45%	Tirisfal Glades
-	36
-items
-	1	5 min
 ✕
 Winterfall Totemic
 Winterspring (Open world) · level 54–55 · 15 spawns
-10231
+10887
 gold per hour
 228
 kills per hour
@@ -112,34 +112,34 @@ ITEM
 DROP CHANCE
 SELLS / DAY
 GOLD / HOUR
-Winterfall Firewater
-9.5%
-466
-2941
 Winterfall E'ko
 20%
-388
-2933
+1,569
+3299
+Winterfall Firewater
+9.5%
+2,135
+2795
 Pattern: Frostsaber Gloves
 2.7%
-3
+11
 387
 vendor
 Runecloth
 22%
-7,634
+32,119
 360
 Major Healing Potion
 1.2%
-1,255
-7106
+5,343
+7394
 Superior Mana Potion
 0.77%
-724
-6412
+1,902
+5825
 Jagged Axe
 0.15%
-3
+7
 4713
 vendor
 Winterfall Spirit Beads
@@ -149,22 +149,22 @@ Winterfall Spirit Beads
 vendor
 Deep Fried Plantains
 4.4%
-254
+265
 2019
 vendor
 Morning Glory Dew
 2.3%
-1,447
+4,885
 1044
 vendor
 Scroll of Strength III
 0.24%
-129
-5
+289
+495
 Scroll of Agility III
 0.19%
-208
-163
+278
+181
 Mithril Lockbox
 0.21%
 —
@@ -172,8 +172,8 @@ Mithril Lockbox
 vendor
 Sealed Artisan's Writ
 0.22%
-1,316
-78
+3,600
+81
 Winterfall Ritual Totem
 5.8%
 —
@@ -198,17 +198,22 @@ Loot tables for Forever 1.60.1.71619
 Remove this filter
 Winterfall Totemic
 228 kills an hour at 350 DPS, 16 s a kill
-Winterfall Firewater: 9.5% drop
 Winterfall E'ko: 20% drop
+Winterfall Firewater: 9.5% drop
 Runecloth: 22% drop
-Black Slayer
-208 kills an hour at 350 DPS, 17 s a kill
-Vulture Gizzard: 26% drop
-Buzzard Wing: 31% drop
-Mystery Meat: 32% drop
 Winterfall Ursa
 166 kills an hour at 350 DPS, 22 s a kill
 Runecloth: 33% drop
+Black Slayer
+208 kills an hour at 350 DPS, 17 s a kill
+Vulture Gizzard: 26% drop
+Mystery Meat: 32% drop
+Buzzard Wing: 31% drop
+Rabid Shardtooth
+160 kills an hour at 350 DPS, 22 s a kill
+Recipe: Bear Bruscitti: 5.4% drop
+Shardtooth E'ko: 20% drop
+Big Bear Meat: 29% drop
 Winterfall Shaman
 128 kills an hour at 350 DPS, 28 s a kill
 Winterfall Firewater: 9.8% drop
@@ -217,30 +222,25 @@ Frostsaber Pride Watcher
 104 kills an hour: its spawns allow only that many (you could kill 149 at 350 DPS)
 Recipe: Swiftstrike Steak: 5.8% drop
 Tiger Meat: 41% drop
-Frostsaber E'ko: 4.0% drop
+Traveler's Backpack: 0.053% drop
 Cyclone Warrior
 62 kills an hour at 350 DPS, 58 s a kill
 Elemental Air: 24% drop
 Essence of Air: 16% drop
-Traveler's Backpack: 0.071% drop
+Breath of Wind: 19% drop
 Decaying Horror
 43 kills an hour: its spawns allow only that many (you could kill 158 at 350 DPS)
 Living Essence: 4.6% drop
 Recipe: Greater Nature Protection Potion: 0.62% drop
 Traveler's Backpack: 0.067% drop
-Withered Protector
-22 kills an hour: its spawns allow only that many (you could kill 238 at 350 DPS)
-Living Essence: 3.7% drop
-Traveler's Backpack: 0.064% drop
-Skullflame Shield: 0.001% drop
+Ghostfang Alpha
+18 kills an hour: its spawns allow only that many (you could kill 229 at 350 DPS)
+Recipe: Flank au Poivre: 4.4% drop
+Red Wolf Meat: 21% drop
+Tender Wolf Meat: 22% drop
 Swarming Imp
-22 kills an hour: its spawns allow only that many (you could kill 139 at 350 DPS)
+22 kills an hour: its spawns allow only that many (you could kill 175 at 350 DPS)
+Grove Subjugator's Blade: 1.1% drop
+Satyr's Touch: 2.8% drop
 Traveler's Backpack: 0.088% drop
-Blackmaw Pouch: 3.4% drop
-Burnside Rifle: 0.27% drop
 Not in the 1.12 spawn tables: counted as 5 min
-Night Web Matriarch
-22 kills an hour: its spawns allow only that many (you could kill 1,094 at 350 DPS)
-Flimsy Chain Gloves: 0.42% drop
-Battered Buckler: 0.83% drop
-Bent Large Shield: 0.42% drop

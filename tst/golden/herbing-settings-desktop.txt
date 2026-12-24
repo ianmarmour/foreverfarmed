@@ -17,8 +17,8 @@ Português
 한국어
 简体中文
 繁體中文
-Auction Data: 14:14 UTC (38 min ago)
-Drop Data: 14:37 UTC (16 min ago)
+Auction Data: 20:14 UTC (33 min ago)
+Drop Data: 20:18 UTC (29 min ago)
 Settings
 Herbalism
 Travel
@@ -58,13 +58,13 @@ Search
 #	LOCATION	GOLD / HOUR	PLANTS / HOUR	LAP DURATION	TOP HERBS	SKILL
 1
 Blasted Lands
-67 spawns
-	76	119	6 min
+63 spawns
+	72	117	6 min
 	250
 2
 Burning Steppes
 19 spawns
-	13	50	5 min
+	12	50	5 min
 	230
 
 Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
@@ -85,3 +85,5 @@ Layer swaps an hour. Every layer has its own nodes, so a lap after a swap finds 
 Gromsblood
 Firebloom
 Sungrass
+Stranglevine
+Scarce Herb Seeds

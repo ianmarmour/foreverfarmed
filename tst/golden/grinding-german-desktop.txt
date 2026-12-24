@@ -12,8 +12,8 @@ Português
 한국어
 简体中文
 繁體中文
-Auction Data: 14:14 UTC (38 min ago)
-Drop Data: 14:37 UTC (16 min ago)
+Auction Data: 20:14 UTC (33 min ago)
+Drop Data: 20:18 UTC (29 min ago)
 Open world
 ✕
 Normal
@@ -25,61 +25,68 @@ Search
 /
 #	MOB	GOLD / HOUR	AH SHARE	LOCATION	TOP DROPS	LOOT TABLE	SPAWNS	RESPAWN
 1
-Schwarzer Töter
-Level 46–48
-	106	91%	Blasted Lands
-	500
-items
-	14	5 min
-2
 Totemiker der Winterfelle
 Level 54–55
-	104	78%	Winterspring
+	106	79%	Winterspring
 	538
 items
 	15	6 min
+2
+Schwarzer Töter
+Level 46–48
+	103	92%	Blasted Lands
+	500
+items
+	14	5 min
 3
 Ursa der Winterfelle
 Level 57–58
-	93	78%	Winterspring
+	95	83%	Winterspring
 	538
 items
 	16	5 min
 4
+Tollwütiger Splitterzahn
+Level 59–60
+	78	79%	Winterspring
+	469
+items
+	21	6 min
+5
 Schamane der Winterfelle
 Level 56–57
-	76	80%	Winterspring
+	77	81%	Winterspring
 	527
 items
 	17	5 min
-5
+6
 Rudelbehüterin der Frostsäbler
 Level 59–60
-	53	81%	Winterspring
+	54	82%	Winterspring
 	461
 items
 	5	6 min
-6
+7
 Wirbelsturmkrieger
 Level 57–59
-	30	95%	Silithus
+	31	97%	Silithus
 	394
 items
 	5	5 min
-7
+8
 Verfallender Schrecken
 Level 56–57
-	19	78%	Western Plaguelands
+	19	80%	Western Plaguelands
 	478
 items
 	2	5 min
-8
-Siechender Beschützer
+9
+Swarming Imp
 Level 55–56
-	9	88%	Felwood
-	477
+	14	78%	Azshara
+	148
 items
-	1	5 min
+	7	?
 
 Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
 
@@ -89,19 +96,24 @@ Sponsor this project
 Hover texts:
 Loot tables for Forever 1.60.1.71619
 Remove this filter
-Schwarzer Töter
-208 kills an hour at 350 DPS, 17 s a kill
-Geiermuskelmagen: 26% drop
-Bussardflügel: 31% drop
-Eigenartiges Fleisch: 32% drop
 Totemiker der Winterfelle
 228 kills an hour at 350 DPS, 16 s a kill
 E'ko der Winterfelle: 20% drop
 Feuerwasser der Winterfelle: 9.5% drop
 Runenstoff: 22% drop
+Schwarzer Töter
+208 kills an hour at 350 DPS, 17 s a kill
+Geiermuskelmagen: 26% drop
+Bussardflügel: 31% drop
+Eigenartiges Fleisch: 32% drop
 Ursa der Winterfelle
 166 kills an hour at 350 DPS, 22 s a kill
 Runenstoff: 33% drop
+Tollwütiger Splitterzahn
+160 kills an hour at 350 DPS, 22 s a kill
+Rezept: Bärengeschnetzeltes: 5.4% drop
+E'ko eines Splitterzahns: 20% drop
+Großbärenfleisch: 29% drop
 Schamane der Winterfelle
 128 kills an hour at 350 DPS, 28 s a kill
 Feuerwasser der Winterfelle: 9.8% drop
@@ -110,7 +122,7 @@ Rudelbehüterin der Frostsäbler
 104 kills an hour: its spawns allow only that many (you could kill 149 at 350 DPS)
 Rezept: Flinkschlagsteak: 5.8% drop
 Tigerfleisch: 41% drop
-Reiserucksack: 0.053% drop
+E'ko eines Frostsäblers: 4.0% drop
 Wirbelsturmkrieger
 62 kills an hour at 350 DPS, 58 s a kill
 Elementarluft: 24% drop
@@ -121,8 +133,9 @@ Verfallender Schrecken
 Essenz des Lebens: 4.6% drop
 Rezept: Großer Naturschutztrank: 0.62% drop
 Reiserucksack: 0.067% drop
-Siechender Beschützer
-22 kills an hour: its spawns allow only that many (you could kill 238 at 350 DPS)
-Essenz des Lebens: 3.7% drop
-Muster: Geisterzwirnkapuze: 0.57% drop
-Reiserucksack: 0.064% drop
+Swarming Imp
+22 kills an hour: its spawns allow only that many (you could kill 175 at 350 DPS)
+Grove Subjugator's Blade: 1.1% drop
+Satyr's Touch: 2.8% drop
+Reiserucksack: 0.088% drop
+Not in the 1.12 spawn tables: counted as 5 min

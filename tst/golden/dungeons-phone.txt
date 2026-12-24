@@ -17,8 +17,8 @@ Português
 한국어
 简体中文
 繁體中文
-Auction Data: 14:14 UTC
-Drop Data: 14:37 UTC
+Auction Data: 20:14 UTC
+Drop Data: 20:18 UTC
 Settings
 Search
 /
@@ -29,11 +29,11 @@ A boss run by a group of five: the quickest way through the bosses, with only th
 1
 The Stockade
 level 23–26
-	3	124
+	4	128
 2
 Ragefire Chasm
 level 13–15
-	2	8448
+	2	100
 
 Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
 

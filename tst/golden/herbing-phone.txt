@@ -17,20 +17,20 @@ Português
 한국어
 简体中文
 繁體中文
-Auction Data: 14:14 UTC
-Drop Data: 14:37 UTC
+Auction Data: 20:14 UTC
+Drop Data: 20:18 UTC
 Settings
 Search
 /
 #	LOCATION	GOLD / HOUR
 1
 Burning Steppes
-50 spawns
-	89
+49 spawns
+	84
 2
 Blasted Lands
-57 spawns
-	68
+54 spawns
+	63
 
 Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
 

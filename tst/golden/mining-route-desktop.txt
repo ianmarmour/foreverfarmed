@@ -17,92 +17,94 @@ Português
 한국어
 简体中文
 繁體中文
-Auction Data: 14:14 UTC (38 min ago)
-Drop Data: 14:37 UTC (16 min ago)
+Auction Data: 20:14 UTC (33 min ago)
+Drop Data: 20:18 UTC (29 min ago)
 Settings
 Search
 /
 #	LOCATION	GOLD / HOUR	VEINS / HOUR	LAP DURATION	TOP ORE	SKILL
 1
 Burning Steppes
-65 spawns
-	90	92	7 min
+62 spawns
+	83	89	6 min
 	275
 2
 Blasted Lands
-35 spawns
-	44	74	5 min
+59 spawns
+	32	75	9 min
 	245
 ✕
 Burning Steppes
 Mining 300 · EU PvP Alliance
-9085
+8354
 gold per hour
-11
+8.9
 veins per loop
-7.1 min
+6.0 min
 per loop
 ROUTE
 +
 −
-0:00 / 7:03
+0:00 / 5:58
 ORE
 ITEM
 PER HOUR
 GOLD / HOUR
 Arcane Crystal
-4.3
-3334
+3.4
+2623
 Thorium Ore
-72 veins × 2.2
-154
-2347
+71 veins × 2.1
+151
+2278
 Blue Sapphire
-1.2
-1038
+1.3
+1099
 Dense Stone
-124
-811
+120
+716
 Dark Iron Ore
-4.3 veins × 3
-13
-461
+4.9 veins × 3
+15
+530
 Truesilver Ore
-5.9 veins × 3
-18
-292
+5.5 veins × 3
+16
+267
 Gold Ore
-5.3 veins × 3
-16
-184
-Mithril Ore
-5.2 veins × 3
-16
-153
+4 veins × 3
+12
+146
 Huge Emerald
-1.2
-124
+1.3
+141
 Azerothian Diamond
-1.1
-124
+1.3
+136
+Mithril Ore
+3.9 veins × 2.9
+11
+109
 Large Opal
-1.2
-8230
+1.3
+9189
+Pitchblende
+6.8
+8869
 Star Ruby
-1.5
-7865
+1.6
+7827
 Solid Stone
-16
-2797
+11
+1996
 Black Vitriol
 0.9
-886
-Tainted Vitriol
-56 veins × 1
-55
-55
+880
+Bauxite
+0.7
+231
 
-Ride the line and watch the minimap: a vein up within 100 yards shows there. Turn off for those at the marked spots, and ride past the spots with nothing up. That's 5 min on the line and 2 min turning off and mining a lap, fights included (2 s a swing, several swings a vein, 3 s to remount). About 12 s of each lap is fighting mobs, ones you ride past and ones by the spots (at 350 DPS); the route rides around their camps where that's quicker. A picked vein comes back about 5 minutes later somewhere in its part of the zone, often out of sight of this loop; each of 8 layer swaps an hour finds them all back. Grey dots are ore veins this loop leaves out. Many veins are in caves and mines: the route rides into them. Hover a spot to see which veins it can have.
+Ride the line and watch the minimap: a vein up within 100 yards shows there. Turn off for those at the marked spots, and ride past the spots with nothing up. That's 4 min on the line and 2 min turning off and mining a lap, fights included (2 s a swing, several swings a vein, 3 s to remount). About 12 s of each lap is fighting mobs, ones you ride past and ones by the spots (at 350 DPS); the route rides around their camps where that's quicker. A picked vein comes back about 5 minutes later somewhere in its part of the zone, often out of sight of this loop; each of 10 layer swaps an hour finds them all back. Grey dots are ore veins this loop leaves out. Many veins are in caves and mines: the route rides into them. Hover a spot to see which veins it can have.
 
 Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
 
