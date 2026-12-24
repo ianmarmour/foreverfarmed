@@ -1848,7 +1848,7 @@ async function drawRoute(r: DungeonRow): Promise<void> {
   const bring = (i: number, smooth: boolean): void => { const li = line(i); if (li && list.scrollHeight > list.clientHeight + 4) list.scrollTo({ top: li.offsetTop - list.clientHeight / 3, behavior: smooth ? 'smooth' : 'instant' }); };
   let next = -1;
   const map = showDungeonMap(box, {
-    size: m.size, picture: `data/dungeon-maps/${file}.webp`, way: m.way, walked: m.walked.map((y) => y / WALK_SPEED), pulls, stops, money: share,
+    size: m.size, picture: `data/dungeon-maps/${file}.webp`, parts: (m.parts ?? [0]).map((from, i) => ({ from, picture: `data/dungeon-maps/${file}${m.parts ? `.${i + 1}` : ''}.webp` })), way: m.way, walked: m.walked.map((y) => y / WALK_SPEED), pulls, stops, money: share,
     left: m.left.map((l) => ({ dots: dots(l.spots), text: words(l.spots) })), floors: () => get<DungeonFloors>(`data/dungeon-maps/${file}.floors.json`),
   }, {
     time: (done, now, playing) => {

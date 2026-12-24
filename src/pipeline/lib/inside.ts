@@ -5,7 +5,7 @@
 export const CELL = 0.5; // yards
 const TALL = 1.9; // yards of room a character needs
 const STEP = 1.0; // yards up or down between neighbouring columns: stairs and ramps (up to about 60 degrees)
-const DROP = 14; // yards: falls up to this cost no health
+const DROP = 22; // yards: falls up to 14 cost no health, one of 22 about 15% of it: groups jump those too
 const STEEPEST = Math.cos((52 * Math.PI) / 180);
 
 export interface Inside {

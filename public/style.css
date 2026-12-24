@@ -411,6 +411,10 @@ button.lr.unfold:hover { background: var(--panel2); }
 .dm-over:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 .dm-views { position: absolute; left: 8px; top: 8px; background: #151a1edd; }
 .dm-views button { padding: 5px 12px; min-width: 46px; }
+.dm-parts { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); align-items: center; background: #151a1edd; }
+.dm-parts[hidden] { display: none; }
+.dm-parts span { padding: 0 4px 0 10px; color: var(--ink2); font-size: 13px; }
+.dm-parts button { padding: 5px 10px; min-width: 32px; }
 .dm-tip { position: absolute; pointer-events: none; max-width: 260px; padding: 7px 10px; background: #101417f5; border: 1px solid var(--line2); border-radius: 6px; font-size: 12.5px; line-height: 1.45; box-shadow: 0 6px 20px #0008; }
 .dm-tip b { display: block; }
 .dm-tip span { color: var(--ink2); }

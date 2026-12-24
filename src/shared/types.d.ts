@@ -232,6 +232,9 @@ export interface DungeonMap {
   quests: [number, [number, number, number], string, string[]][];
   left: { off: number; spots: DungeonSpot[] }[];
   also: [number, number][];
+  /** where the way passes over or under itself the map is cut in parts, each with its own picture (<dungeon>.<part>.webp, from
+   *  1): where on the way each starts */
+  parts?: number[];
   run: DungeonRun;
 }
 /** dungeon-maps/<dungeon>.floors.json: [lowest height, base64 of 16-bit whole numbers: yards east, yards south, twentieths

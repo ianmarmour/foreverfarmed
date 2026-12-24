@@ -7,6 +7,7 @@
 //   Between two stops it keeps to the middle of the passage: each leg is laid again near the quickest one, past the same
 //     packs, with walls costing extra up to MIDDLE yards away, and then drawn straight where that's no nearer to a wall.
 //   Where it does come back the way it went, both ways are drawn as one line (bundle).
+//   What stands right beside the way (BESIDE yards) is pulled too when players' loot shows groups killing it.
 //   What opens a boss's door is killed before it (gates).
 //   Optional bosses and quest stops are taken when they make the run at most SIDE seconds longer (a boss's own fight aside).
 import { CELL, around, floorAt, insideOf, leapTo, markWalk, placeOf, quickest, reachable, spread, type Inside } from './inside.ts';
@@ -17,6 +18,7 @@ const DPS = 1200, DRINK = 1.25, CORPSE = 1.5, START = 3; // a fight: health ÷ t
 const SWAP = 15, SIDE = 30;
 const AGAIN = 1; // how much longer ground that's been walked before counts: a way that doubles back is taken only when it's much shorter
 const PATCH = 16; // columns: what counts as the same ground
+const BESIDE = 20; // yards on foot
 const BESIDE_WAY = 25; // yards: what a script brings this close to the way is fought
 const MIDDLE = 10, HUG = 4; // yards: how far from a wall the way likes to be, and how much further (times) hugging one counts as
 const ASIDE = 16; // yards: how far a leg may be from the quickest one to get there
@@ -34,6 +36,8 @@ export interface Run {
   quests: { key: string; at: Point[] }[];
   /** what has to be dead before a boss can be fought: all of them, or a number of them (need) */
   gates: { before: number; spawns: Spawn[]; need: number }[];
+  /** how many of a mob players' loot shows a run killing */
+  want: (id: number) => number;
   /** the boss that has to be dead before this one shows up or fights (0: none) */
   after: (id: number) => number;
   level: number;
@@ -268,11 +272,21 @@ export function findRoute(run: Run, solids: Float32Array[]): Route {
     if (s.quest) quests.push({ key: s.quest, at: way.length - 1, spot: x.at });
   }
   const places = bundle(g, way, line, stops), off = spread(g, way);
+  const nearest = (p: Pack): number => {
+    const a = placeOf(g, p.floor), far = (b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1], (a[2] - b[2]) * 3);
+    return places.reduce((best, b, i) => (far(b) < far(places[best]!) ? i : best), 0);
+  };
   for (const p of packs) {
     p.off = off[p.floor]!;
     if (p.at >= 0 || !p.scripted || p.off > BESIDE_WAY) continue;
-    const a = placeOf(g, p.floor), far = (b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1], (a[2] - b[2]) * 3);
-    p.at = places.reduce((best, b, i) => (far(b) < far(places[best]!) ? i : best), 0);
+    p.at = nearest(p);
+  }
+  // Beside the way, the nearest first, up to as many of a kind as players kill.
+  const killed = new Map<number, number>(), add = (p: Pack): void => { for (const m of p.mobs) killed.set(m.id, (killed.get(m.id) ?? 0) + m.n); };
+  for (const p of packs) if (p.at >= 0) add(p);
+  for (const p of packs.filter((p) => p.at < 0 && !p.scripted && !p.boss && p.off <= BESIDE).sort((a, b) => a.off - b.off)) {
+    if (count(p.mobs.filter((m) => (killed.get(m.id) ?? 0) + m.n <= run.want(m.id) + 0.5)) * 2 < p.n) continue;
+    p.at = nearest(p); add(p);
   }
   const yards = places.reduce((t, p, i) => t + (i ? Math.hypot(p[0] - places[i - 1]![0], p[1] - places[i - 1]![1]) : 0), 0);
   return { g, way, line: places, yards, packs: packs.filter((p) => p.mobs.length), quests, lost, skipped, missed };
@@ -409,8 +423,30 @@ export function pullsOf(r: Route): Pull[] {
   return pulls;
 }
 
+const OVER = 14, STOREY = 9, CROSS = 30, FEW = 3; // yards beside, yards above, yards of way; pulls
+/** Cuts a way wherever it goes on above or below itself (CROSS yards of it), so that a map from above shows each part without
+ *  another on top: where each starts. A part of fewer than FEW pulls, such as a flight of stairs, goes with the one before. */
+export function partsOf(way: Point[], pulls: number[]): number[] {
+  const key = (x: number, y: number): string => `${x},${y}`, square = (v: number): number => Math.floor(v / OVER), starts = [0];
+  let seen = new Map<string, Point[]>(), above = 0, from = -1;
+  for (let i = 0; i < way.length; i++) {
+    const p = way[i]!, x = square(p[0]), y = square(p[1]);
+    let over = false;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) over ||= (seen.get(key(x + a, y + b)) ?? []).some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < OVER && Math.abs(p[2] - q[2]) > STOREY);
+    if (over) { if (from < 0) { from = i; above = 0; } else above += Math.hypot(p[0] - way[i - 1]![0], p[1] - way[i - 1]![1]); } else from = -1;
+    if (over && above > CROSS) { starts.push(from); i = from; seen = new Map(); from = -1; }
+    const here = way[i]!, k = key(square(here[0]), square(here[1])), l = seen.get(k);
+    if (l) l.push(here); else seen.set(k, [here]);
+  }
+  for (let k = starts.length - 1; k >= 0; k--) {
+    const n = pulls.filter((at) => at >= starts[k]! && at < (starts[k + 1] ?? Infinity)).length;
+    if (n < FEW && starts.length > 1) starts.splice(Math.max(k, 1), 1);
+  }
+  return starts;
+}
+
 /** The floors within `reach` yards of the way and the packs, as squares a yard wide: [east, south, height] yards from a corner. */
-export function floorsNear(r: Route, reach: number, [maxX, maxY]: [number, number]): [number, number, number][] {
+export function floorsNear(r: Pick<Route, 'g' | 'way' | 'packs'>, reach: number, [maxX, maxY]: [number, number]): [number, number, number][] {
   const near = spread(r.g, [...r.way, ...r.packs.map((p) => p.floor)], reach), squares = new Map<string, [number, number, number, number]>();
   for (let f = 0; f < near.length; f++) {
     if (near[f] === Infinity) continue;

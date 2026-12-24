@@ -16,11 +16,11 @@ import { attDungeon, attDungeonNames, attQuests } from './lib/att.ts';
 import { loadClassic } from './lib/classic.ts';
 import { clientFiles, noting, same } from './lib/client.ts';
 import { pictureOf, solidsOf } from './lib/dungeon-map.ts';
-import { boxOf, findRoute, floorsNear, pullsOf, type Pack, type Run, type Spawn } from './lib/dungeon-route.ts';
+import { boxOf, findRoute, floorsNear, partsOf, pullsOf, type Pack, type Run, type Spawn } from './lib/dungeon-route.ts';
 import { floorAt, placeOf, spread } from './lib/inside.ts';
 import { OUT, ROOT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
-const VERSION = 17; // bump when the rules change, to work every dungeon out again
+const VERSION = 20; // bump when the rules change, to work every dungeon out again
 const log = logger('dungeon-routes');
 const dir = path.join(STATE, 'dungeons'), outDir = path.join(OUT, 'dungeon-maps');
 const D = readJson<DungeonsFile | null>(path.join(OUT, 'dungeons.json'), null), S = readJson<DungeonSpawns | null>(path.join(dir, 'spawns.json'), null);
@@ -123,6 +123,7 @@ function runOf(name: string): { run: Run; ordered: (id: number) => boolean; rate
   const seen = [...here.keys()].filter((id) => !bosses.has(id) && looted(id) !== undefined), usual = Math.min(1, total(seen.map((id) => looted(id)!)) / Math.max(1, total(seen.map(all))));
   const rate = (id: number): number => (looted(id) === undefined || !all(id) ? usual || 1 : Math.min(1, (looted(id)! + 5 * usual) / (all(id) + 5)));
   const n = new Map(d.mobs), sum = (id: number): number => here.get(id) ?? 0;
+  const want = (id: number): number => (bosses.has(id) ? 0 : (here.get(id) ?? 0) * rate(id));
   const goal = (id: number): boolean => bosses.has(id) && (n.get(id) ?? 0) >= SURE && (looted(id) === undefined || looted(id)! >= top * GOAL);
   const at = (id: number): Point | undefined => { const p = SCRIPTED[id]; return typeof p === 'number' ? (at(p) ?? stand.find(([m]) => m === p)?.slice(1, 4) as Point | undefined) : p; };
   const moved = [...here.keys()].filter((id) => SCRIPTED[id]);
@@ -136,9 +137,9 @@ function runOf(name: string): { run: Run; ordered: (id: number) => boolean; rate
   const ids = [...new Set([...spawns, ...scripted].map((s) => s.id))], stops = questStops(name);
   const option = (id: number): boolean => bosses.has(id) && !goal(id) && (n.get(id) ?? 0) >= SURE;
   return {
-    run: { door: DOORS[name]!, spawns, scripted, quests: stops.map((s, i) => ({ key: String(i), at: s.at })), gates, level: d.lv[1] || 60, mob: fact, boss: (id) => bosses.has(id), goal, option, order: () => -1, after: (id) => AFTER[id] ?? 0 },
+    run: { door: DOORS[name]!, spawns, scripted, quests: stops.map((s, i) => ({ key: String(i), at: s.at })), gates, level: d.lv[1] || 60, mob: fact, boss: (id) => bosses.has(id), goal, option, order: () => -1, after: (id) => AFTER[id] ?? 0, want },
     // One a quest summons has no place in the order.
-    ordered: (id) => here.has(id) || listed.has(id) || !!ORDER[id], rate, also, stops, facts: [map, DOORS[name], spawns, scripted, also, stops, gates, d.lv, ids.map((id) => [id, fact(id), bosses.has(id), goal(id), AFTER[id] ?? 0]), S!.runs[name]!.things, d.boxes.map((b) => b[5])],
+    ordered: (id) => here.has(id) || listed.has(id) || !!ORDER[id], rate, also, stops, facts: [map, DOORS[name], spawns, scripted, also, stops, gates, d.lv, ids.map((id) => [id, fact(id), bosses.has(id), goal(id), AFTER[id] ?? 0, round(want(id), 1)]), S!.runs[name]!.things, d.boxes.map((b) => b[5])],
   };
 }
 
@@ -172,9 +173,13 @@ for (const name of Object.keys(S.runs)) {
     const north = edge(0, 1), west = edge(1, 1), size: [number, number] = [edge(1, -1) + west, edge(0, -1) + north];
     const page = (p: readonly number[]): Point => [round(west - p[1]!, 1), round(north - p[0]!, 1), round(p[2]!, 1)];
     const squares = floorsNear(r, FLOORS, [north, west]);
-    const { image, pieces } = await pictureOf(from.client, map, [north - size[1], west - size[0], north, west], ([x0, y0, z0, x1, y1, z1]) => squares.some(([e, s, z]) => north - s >= x0 && north - s <= x1 && west - e >= y0 && west - e <= y1 && z >= z0 - 2 && z <= z1));
+    const draw = async (near: Point[], file: string): Promise<number> => {
+      const { image, pieces } = await pictureOf(from.client, map, [north - size[1], west - size[0], north, west], ([x0, y0, z0, x1, y1, z1]) => near.some(([e, s, z]) => north - s >= x0 && north - s <= x1 && west - e >= y0 && west - e <= y1 && z >= z0 - 2 && z <= z1));
+      await image.resize(2048, 2048, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 78 }).toFile(path.join(outDir, file));
+      return pieces;
+    };
     fs.mkdirSync(outDir, { recursive: true });
-    await image.resize(2048, 2048, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 78 }).toFile(path.join(outDir, `${slug(name)}.webp`));
+    const pieces = await draw(squares, `${slug(name)}.webp`);
     const low = squares.reduce((m, q) => Math.min(m, q[2]), Infinity), bits = new Int16Array(squares.length * 3);
     squares.forEach(([e, s, z], i) => bits.set([e, s, Math.round((z - low) * 20)], i * 3));
     writeJson(path.join(outDir, `${slug(name)}.floors.json`), [round(low, 2), Buffer.from(bits.buffer).toString('base64')] satisfies DungeonFloors);
@@ -182,6 +187,14 @@ for (const name of Object.keys(S.runs)) {
     const pulls = pullsOf(r), stops = new Set([...pulls, ...r.quests].map((p) => p.at)), kept = way.map((_, i) => i).filter((i) => i % 5 === 0 || i === way.length - 1 || stops.has(i)), at = new Map(kept.map((i, k) => [i, k]));
     const walked = [0];
     for (let i = 1; i < way.length; i++) walked.push(walked[i - 1]! + Math.hypot(way[i]![0] - way[i - 1]![0], way[i]![1] - way[i - 1]![1]));
+    // Where it passes over itself, a part at a time, each with a picture of its own rooms only.
+    const parts = partsOf(way, pulls.map((p) => p.at)), partAt = (i: number): number => parts.findLastIndex((from) => i >= from);
+    for (const old of fs.readdirSync(outDir)) if (new RegExp(`^${slug(name)}\\.\\d+\\.webp$`).test(old)) fs.unlinkSync(path.join(outDir, old));
+    if (parts.length > 1) for (const [k, start] of parts.entries()) {
+      const mine = { g: r.g, way: r.way.slice(start, parts[k + 1]), packs: r.packs.filter((p) => p.at >= 0 && partAt(p.at) === k) };
+      await draw(floorsNear(mine, FLOORS, [north, west]), `${slug(name)}.${k + 1}.webp`);
+    }
+    for (const i of parts) if (!at.has(i)) at.set(i, at.get(kept.find((q) => q >= i)!)!);
     const spots = (packs: Pack[]): DungeonSpot[] => {
       const by = new Map<string, DungeonSpot>();
       for (const m of packs.flatMap((p) => p.mobs)) { const p = page(m.at), k = p.join(), s = by.get(k); if (s) s[3].push([m.id, m.n]); else by.set(k, [...p, [[m.id, m.n]]]); }
@@ -198,6 +211,7 @@ for (const name of Object.keys(S.runs)) {
       quests: r.quests.map((q) => [at.get(q.at)!, page(q.spot), quests[+q.key]!.target, quests[+q.key]!.quests]),
       left: left.map((p) => ({ off: Number.isFinite(p.off) ? Math.round(p.off) : -1, spots: spots([p]) })),
       also: missing.map((m) => [m.id, round(m.n * (run.boss(m.id) ? 1 : rate(m.id)), 2)]),
+      ...(parts.length > 1 ? { parts: parts.map((i) => at.get(i)!) } : {}),
       run: { mobs: [...kills].map(([id, n]) => [id, round(n, 2)]), boxes: boxes.map((n) => round(n, 2)), walk: Math.round(r.yards), map: slug(name) },
     };
     writeJson(file, out);

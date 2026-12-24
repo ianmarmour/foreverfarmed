@@ -10,6 +10,8 @@ export interface MapStop { at: number; where: Point; name: string; quests: strin
 export interface MapRun {
   size: [number, number];
   picture: string;
+  /** where the way passes over itself, the map in parts: where on the way each starts, and its picture (one: all of it) */
+  parts: { from: number; picture: string }[];
   way: Point[];
   /** seconds walked at each point of the way */
   walked: number[];
@@ -39,6 +41,7 @@ const NEAREST = 35, FARTHEST = 1600; // yards from the camera to what it looks a
 export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): DungeonMapView {
   box.innerHTML = `<div class="dm-view"><canvas class="dm-gl"></canvas><canvas class="dm-over" tabindex="0" aria-label="Map of the run: drag to move, scroll to zoom"></canvas>
       <div class="seg dm-views" role="group" aria-label="View"><button data-view="map" aria-pressed="true">Map</button><button data-view="3d" aria-pressed="false">3D</button></div>
+      ${run.parts.length > 1 ? `<div class="seg dm-parts" role="group" aria-label="Part of the run"><span>Part</span>${run.parts.map((_, i) => `<button data-part="${i}" aria-pressed="${!i}" aria-label="Part ${i + 1}">${i + 1}</button>`).join('')}</div>` : ''}
       <div class="rzoom dm-zoom"><button data-step="0.7" aria-label="Zoom in">+</button><button data-step="1.43" aria-label="Zoom out">−</button></div>
       <div class="dm-tip" hidden></div></div>
     <div class="rplay"><button class="rbtn" aria-label="Play the run"><svg width="16" height="16" viewBox="0 0 18 18" fill="currentColor"><path d="${PLAY}"/></svg></button>
@@ -55,20 +58,29 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
   const starts = pulls.map((p) => { const s = spent + walked[p.at]!; spent += p.secs; return s; });
   const end = spent + walked[walked.length - 1]!;
   const flat2 = (a: Point, b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  // The part each place of the way is in, and the one on show (from above only: 3D shows them all).
+  const partAt = (i: number): number => Math.max(0, run.parts.findLastIndex((p) => i >= p.from));
+  let part = 0;
+  const here = (i: number): boolean => !flat || partAt(i) === part;
+  // A pack left standing is on the part whose way comes closest, heights counting double.
+  const leftPart = run.left.map((l) => { const q = l.dots[0]?.at; return q && run.parts.length > 1 ? partAt(way.reduce((best, p, i) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1], (p[2] - q[2]) * 2); return d < best[1] ? [i, d] as const : best; }, [0, Infinity] as readonly [number, number])[0]) : 0; });
   const middles = pulls.map((p): Point => { const at = p.dots.length ? p.dots.map((d) => d.at) : [way[p.at]!]; return [mean(at.map((q) => q[0])), mean(at.map((q) => q[1])), mean(at.map((q) => q[2]))]; });
   // How far around its middle a pull reaches, with some room: the floor's way only counts outside it.
   const wide = pulls.map((p, i) => 7 + p.dots.reduce((m, d) => Math.max(m, flat2(d.at, middles[i]!)), 0));
-  const track: [Point, number][] = [[way[0]!, 0]];
+  // One beside the way is passed in a bend, not walked into and back out of.
+  const run2 = [0], aside = pulls.map((p, i) => flat2(middles[i]!, way[p.at]!));
+  for (let i = 1; i < way.length; i++) run2.push(run2[i - 1]! + flat2(way[i]!, way[i - 1]!));
+  const track: [Point, number, number][] = [[way[0]!, 0, 0]];
   for (let i = 0; i <= pulls.length; i++) {
     const last = i === pulls.length, from = i ? pulls[i - 1]!.at : 0, to = last ? way.length - 1 : pulls[i]!.at;
     let a = from + 1, b = to;
-    if (i) while (a <= b && flat2(way[a]!, middles[i - 1]!) < wide[i - 1]!) a++;
-    if (!last) while (b >= a && flat2(way[b]!, middles[i]!) < wide[i]!) b--;
-    const leg = [track[track.length - 1]![0], ...way.slice(a, b + 1), ...(last ? [] : [middles[i]!])], off = i ? starts[i - 1]! + pulls[i - 1]!.secs : 0, on = last ? end : starts[i]!;
+    if (i) while (a <= b && (flat2(way[a]!, middles[i - 1]!) < wide[i - 1]! || run2[a]! - run2[from]! < aside[i - 1]!)) a++;
+    if (!last) while (b >= a && (flat2(way[b]!, middles[i]!) < wide[i]! || run2[to]! - run2[b]! < aside[i]!)) b--;
+    const leg = [track[track.length - 1]![0], ...way.slice(a, b + 1), ...(last ? [] : [middles[i]!])], partOf = (k: number): number => partAt(k > b - a + 1 ? to : a + k - 1), off = i ? starts[i - 1]! + pulls[i - 1]!.secs : 0, on = last ? end : starts[i]!;
     const long = leg.reduce((t, p, k) => t + (k ? flat2(p, leg[k - 1]!) : 0), 0);
     let gone = 0;
-    leg.forEach((p, k) => { if (k) { gone += flat2(p, leg[k - 1]!); track.push([p, off + (long ? gone / long : 1) * (on - off)]); } });
-    if (!last) track.push([middles[i]!, on + pulls[i]!.secs]);
+    leg.forEach((p, k) => { if (k) { gone += flat2(p, leg[k - 1]!); track.push([p, off + (long ? gone / long : 1) * (on - off), partOf(k)]); } });
+    if (!last) track.push([middles[i]!, on + pulls[i]!.secs, partAt(pulls[i]!.at)]);
   }
   /** Where the run is at a time: [a place on the way, how far to the next]. */
   const place = (time: number): [number, number] => {
@@ -105,7 +117,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     cam.x -= (dx * c - q * s) * k; cam.y -= (dx * s + q * c) * k; dirty = true;
   };
   const fit = (): void => {
-    const all = [...way, ...pulls.flatMap((p) => p.dots.map((d) => d.at))];
+    const all = [...way.filter((_, i) => here(i)), ...pulls.filter((p) => here(p.at)).flatMap((p) => p.dots.map((d) => d.at))];
     cam.x = mean(all.map((p) => p[0])); cam.y = mean(all.map((p) => p[1])); cam.z = flat ? 0 : middle; cam.far = 400;
     for (let k = 0; k < 14; k++) {
       aim();
@@ -118,12 +130,12 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
   };
 
   /* ---- the picture, and the floors it's laid over in 3D ---- */
-  const picture = new Image();
-  picture.onload = () => { dirty = true; };
-  picture.src = run.picture;
+  const load = (src: string): HTMLImageElement => { const image = new Image(); image.onload = () => { dirty = true; }; image.src = src; return image; };
+  let picture: HTMLImageElement | null = null; // of everything, for 3D
+  const pictures: HTMLImageElement[] = [];
   let draw3d: (() => void) | null = null;
   const build3d = async (): Promise<void> => {
-    const [[low, packed]] = await Promise.all([run.floors(), picture.decode()]);
+    const [[low, packed]] = await Promise.all([run.floors(), (picture ??= load(run.picture)).decode()]);
     const gl = glCanvas.getContext('webgl', { antialias: true, alpha: true });
     if (!gl) throw new Error('no WebGL');
     const raw = new Int16Array(Uint8Array.from(atob(packed), (c) => c.charCodeAt(0)).buffer), count = raw.length / 3;
@@ -173,7 +185,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
   };
 
   /* ---- drawing ---- */
-  type Hit = { x: number; y: number; r: number; pull: number; title: string; text: string; of?: MapPull | undefined };
+  type Hit = { x: number; y: number; r: number; pull: number; title: string; text: string; of?: MapPull | undefined; part?: number };
   let full = false, now = 0, playing = false, pointed = -1, dirty = true, hits: Hit[] = [], areas: (Path2D | null)[] = [];
   const hull = (points: [number, number][]): [number, number][] => {
     const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -213,7 +225,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); ctx.lineJoin = ctx.lineCap = 'round';
     glCanvas.hidden = flat;
     if (!flat) draw3d?.();
-    else if (picture.complete && picture.naturalWidth) { const a = put(0, 0, 0), b = put(run.size[0], run.size[1], 0); ctx.drawImage(picture, a[0], a[1], b[0] - a[0], b[1] - a[1]); }
+    else if ((pictures[part] ??= load(run.parts[part]!.picture)).naturalWidth) { const a = put(0, 0, 0), b = put(run.size[0], run.size[1], 0); ctx.drawImage(pictures[part]!, a[0], a[1], b[0] - a[0], b[1] - a[1]); }
     hits = [];
     const scale = Math.max(0.75, Math.min(2.6, (H / cam.far) * 0.9)), [ai, af] = place(now);
     const dots = (list: Dot[], pull: number, color: string, alpha: number, title: string, text: string, of?: MapPull): void => {
@@ -228,11 +240,11 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
       ctx.globalAlpha = 1;
     };
     const done = (i: number): boolean => !full && now >= starts[i]! + pulls[i]!.secs;
-    for (const l of run.left) dots(l.dots, -1, full ? '#f2c14e' : '#7d868e', full ? 1 : 0.6, full ? '' : 'Skipped', full ? '' : l.text);
+    for (const [k, l] of run.left.entries()) if (!flat || leftPart[k] === part) dots(l.dots, -1, full ? '#f2c14e' : '#7d868e', full ? 1 : 0.6, full ? '' : 'Skipped', full ? '' : l.text);
     // The way from pull to pull, then each pull's area in its colour, around all of its mobs, and the mobs.
     const reach = 5 + 4.5 * scale, spots = pulls.map((p) => (p.dots.length ? p.dots.map((d) => d.at) : [way[p.at]!]).map((q) => put(q[0], q[1], q[2] + 1)));
     const lit = (i: number): boolean => i === pointed || (!full && now > 0 && now >= starts[i]! && !done(i));
-    areas = pulls.map((_, i) => (full || !spots[i]!.every((q) => q[2] > cam.far * 0.06) ? null : areaOf(spots[i]!.map((q): [number, number] => [q[0], q[1]]), reach)));
+    areas = pulls.map((_, i) => (full || !here(pulls[i]!.at) || !spots[i]!.every((q) => q[2] > cam.far * 0.06) ? null : areaOf(spots[i]!.map((q): [number, number] => [q[0], q[1]]), reach)));
     if (!full) {
       const points = track.map(([p]) => put(p[0], p[1], p[2] + 1)), pen = lines.getContext('2d')!;
       pen.setTransform(1, 0, 0, 1, 0, 0); pen.globalCompositeOperation = 'source-over'; pen.clearRect(0, 0, lines.width, lines.height);
@@ -240,7 +252,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
       const line = (to: number, color: string, width: number): void => {
         pen.beginPath();
         let up = true;
-        for (let i = 0; i <= to; i++) { const p = points[i]!; if (p[2] < cam.far * 0.06) up = true; else if (up) { up = false; pen.moveTo(p[0], p[1]); } else pen.lineTo(p[0], p[1]); }
+        for (let i = 0; i <= to; i++) { const p = points[i]!; if (p[2] < cam.far * 0.06 || (flat && track[i]![2] !== part)) up = true; else if (up) { up = false; pen.moveTo(p[0], p[1]); } else pen.lineTo(p[0], p[1]); }
         pen.strokeStyle = color; pen.lineWidth = width; pen.stroke();
       };
       line(points.length - 1, '#000a', 6); line(points.length - 1, '#f2c14e', 2.8);
@@ -249,7 +261,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
       for (const a of areas) if (a) pen.fill(a); // it runs between the pulls, not beneath them
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lines, 0, 0); ctx.restore();
     }
-    const shown = pulls.map((_, i) => i).sort((a, b) => Number(lit(a)) - Number(lit(b)));
+    const shown = pulls.map((_, i) => i).filter((i) => here(pulls[i]!.at)).sort((a, b) => Number(lit(a)) - Number(lit(b)));
     for (const i of shown) {
       const area = areas[i], on = lit(i);
       if (!area) continue;
@@ -262,6 +274,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     for (const i of shown) { const p = pulls[i]!; dots(p.dots, i, full ? '#f2c14e' : pullColor(i, 74), done(i) ? 0.35 : 1, full ? '' : `Pull ${i + 1}${p.boss ? `: ${p.boss}` : ''}`, full ? '' : p.text, full ? undefined : p); }
     // Quest stops: a yellow exclamation mark.
     for (const s of run.stops) {
+      if (!here(s.at)) continue;
       const p = put(s.where[0], s.where[1], s.where[2] + 1);
       if (!seen(p)) continue;
       ctx.beginPath(); ctx.arc(p[0], p[1], 8.5, 0, 7); ctx.fillStyle = '#0e1113f0'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffd100'; ctx.stroke();
@@ -270,8 +283,8 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     }
     // Numbers: a tag in the pull's colour on the edge of its area, where it covers the fewest mobs and tags; a boss's is
     // on the boss, with its name.
-    const taken: [number, number][] = [], bosses: [string, number, number, boolean][] = [], mobsAt = spots.flat(), tag = Math.max(6.5, Math.min(10, 4 + 4 * scale));
-    const order = pulls.map((_, i) => i).sort((a, b) => Number(b === pointed) - Number(a === pointed) || Number(!!pulls[b]!.boss) - Number(!!pulls[a]!.boss) || a - b);
+    const taken: [number, number][] = [], bosses: [string, number, number, boolean][] = [], mobsAt = shown.flatMap((i) => spots[i]!), tag = Math.max(6.5, Math.min(10, 4 + 4 * scale));
+    const order = [...shown].sort((a, b) => Number(b === pointed) - Number(a === pointed) || Number(!!pulls[b]!.boss) - Number(!!pulls[a]!.boss) || a - b);
     for (const i of order) {
       const p = pulls[i]!, r = full ? 6.5 : p.boss ? tag + 2.5 : tag;
       if (full && !p.boss) continue;
@@ -311,7 +324,17 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
       if (best) { named.push(best.box); label(text, best.x, best.y, '#f2cd7a', best.align); } else if (must) label(text, x + 17, y, '#f2cd7a');
     }
     if (full) return;
+    // Where the way goes on to another part, and comes from one.
+    if (flat) for (const [to, at] of [[part - 1, track.findIndex((t) => t[2] === part)], [part + 1, track.findLastIndex((t) => t[2] === part)]] as const) if (run.parts[to] && at >= 0) {
+      const p = put(...track[at]![0]), text = `${to > part ? 'To' : 'From'} part ${to + 1}`;
+      ctx.font = '600 12px system-ui,sans-serif';
+      const w = ctx.measureText(text).width + 16;
+      ctx.beginPath(); ctx.roundRect(p[0] - w / 2, p[1] - 11, w, 22, 11); ctx.fillStyle = '#0e1113f0'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#f2c14e'; ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f2cd7a'; ctx.fillText(text, p[0], p[1] + 0.5);
+      hits.push({ x: p[0], y: p[1], r: 14, pull: -1, part: to, title: text, text: '' });
+    }
     // The group: an arrow along the way.
+    if (flat && track[ai]![2] !== part) return;
     const a = track[ai]![0], b = track[Math.min(ai + 1, track.length - 1)]![0], [x, y] = put(a[0] + (b[0] - a[0]) * af, a[1] + (b[1] - a[1]) * af, a[2] + (b[2] - a[2]) * af + 1.5);
     let hx = 0, hy = 0;
     for (let i = ai + 1; i < track.length && Math.hypot(hx, hy) < 9; i++) { const q = put(...track[i]![0]); hx = q[0] - x; hy = q[1] - y; }
@@ -320,11 +343,19 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     if (now <= 0) { const right = x + 90 > W; label('Entrance', right ? x - 16 : x + 16, y, '#fff', right ? 'right' : 'left'); }
   };
 
+  const showPart = (to: number, look = true): void => {
+    if (to === part || !run.parts[to]) return;
+    part = to; dirty = true;
+    for (const b of box.querySelectorAll<HTMLElement>('[data-part]')) b.setAttribute('aria-pressed', String(Number(b.dataset.part) === to));
+    if (look && flat) fit();
+  };
+
   /* ---- time ---- */
   const tick = (): void => {
     const isDone = (i: number): boolean => now >= starts[i]! + pulls[i]!.secs && now > 0;
     nowText.innerHTML = `${clock(now)} · <b>${run.money(pulls.reduce((s, p, i) => s + (isDone(i) ? p.gold : 0), 0))}</b>`;
     on.time(isDone, now, playing);
+    if (now > 0) showPart(track[place(now)[0]]![2]); // the map goes along with the group
     dirty = true;
   };
   const play = (yes: boolean): void => {
@@ -381,9 +412,10 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
   const up = (e: PointerEvent): void => {
     down.delete(e.pointerId); pinch = 0;
     if (!down.size) view.classList.remove('dragging');
-    if (e.type !== 'pointerup' || moved >= 6 || full) return;
+    if (e.type !== 'pointerup' || moved >= 6) return;
     const r = over.getBoundingClientRect(), hit = hitAt(e.clientX - r.left, e.clientY - r.top);
-    if (hit && hit.pull >= 0) on.pick(hit.pull);
+    if (hit?.part !== undefined) showPart(hit.part);
+    else if (hit && hit.pull >= 0 && !full) on.pick(hit.pull);
   };
   over.addEventListener('pointerup', up);
   over.addEventListener('pointercancel', up);
@@ -399,12 +431,15 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     if (key) { e.preventDefault(); key(); dirty = true; }
   });
   box.addEventListener('click', (e) => {
-    const button = (e.target as Element).closest<HTMLElement>('[data-step], [data-view]');
+    const button = (e.target as Element).closest<HTMLElement>('[data-step], [data-view], [data-part]');
     if (button?.dataset.step) zoom(Number(button.dataset.step));
+    if (button?.dataset.part) showPart(Number(button.dataset.part));
     if (button?.dataset.view) {
       const tilt = button.dataset.view === '3d', show = (): void => {
         flat = !tilt; cam.pitch = tilt ? TILTED : ABOVE; cam.yaw = tilt ? 0.35 : 0;
         for (const b of box.querySelectorAll<HTMLElement>('[data-view]')) b.setAttribute('aria-pressed', String(b === button));
+        const switches = box.querySelector<HTMLElement>('.dm-parts');
+        if (switches) switches.hidden = tilt;
         fit();
       };
       if (!tilt || draw3d) show();
@@ -429,7 +464,9 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     full: (yes) => { full = yes; if (yes) play(false); dirty = true; },
     point: (pull) => { pointed = pull; dirty = true; },
     go: (pull) => {
-      const p = pulls[pull]!, at = p.dots.length ? p.dots.map((d) => d.at) : [way[p.at]!];
+      const p = pulls[pull]!;
+      showPart(partAt(p.at), false);
+      const at = p.dots.length ? p.dots.map((d) => d.at) : [way[p.at]!];
       cam.x = mean(at.map((q) => q[0])); cam.y = mean(at.map((q) => q[1])); cam.z = flat ? 0 : at[0]![2]; cam.far = Math.min(cam.far, 150);
       pointed = pull; dirty = true;
     },
