@@ -32,6 +32,7 @@ const nameOf = (id: number): string => mobs.get(id)?.[1] ?? names.get(id) ?? '';
 const looted = (id: number): number | undefined => WH[`npc:${id}`]?.drops?.of;
 
 type Point = [number, number, number];
+type Shut = [number, number, number, number?];
 /** Where a player stands after the entrance portal (CMaNGOS areatrigger_teleport). */
 const DOORS: Record<string, Point> = {
   'The Stockade': [48.98, 0.48, -16.39], 'Ragefire Chasm': [0.8, -8.23, -15.53], 'Shadowfang Keep': [-228.19, 2111.41, 76.89], 'The Deadmines': [-14.57, -385.48, 62.46],
@@ -40,12 +41,16 @@ const DOORS: Record<string, Point> = {
   'Scarlet Monastery Graveyard': [1687.27, 1050.09, 18.68], 'Scarlet Monastery Library': [253.67, -206.62, 18.68], 'Scarlet Monastery Armory': [1608.1, -318.92, 18.67], 'Scarlet Monastery Cathedral': [853.18, 1319.18, 18.67],
   'Lower Blackrock Spire': [78.35, -226.84, 49.77], 'Upper Blackrock Spire': [78.35, -226.84, 49.77], 'Blackrock Depths': [456.93, 34.09, -68.09], Scholomance: [190.82, 126.33, 137.23],
   'Stratholme Live': [3392.84, -3364.44, 142.97], 'Stratholme Undead': [3590.87, -3643.22, 138.49], Maraudon: [755.08, -617.7, -32.92],
-  "The Shaper's Terrace": [-5908.3, -998.3, 8.6], 'Hall of Thanes': [-103.8, 5.3, 510.9], // by the pond everyone jumps into; the foot of the stairs from Ironforge
+  "The Shaper's Terrace": [-5908.3, -998.3, 8.6], 'Hall of Thanes': [-103.8, 5.3, 510.9], 'Ruins of Lordaeron': [1799, 133, 70.5], // by the pond everyone jumps into; the foot of the stairs from Ironforge; the castle's ramparts
+  'City of Dalaran': [380.5, 527.5, 42.5], 'Excavation Site: Wetlands': [-3704, -2417, 165.2], // the sewer pipe; the top of the slope into the marsh
   'Dire Maul East': [47.45, -153.67, -2.71], 'Dire Maul West': [-65.66, 159.56, -3.46], 'Dire Maul North': [254.92, -19.46, -2.56],
 };
 /** Doors that stay closed, by the way a written guide goes round them (Warcraft Tavern's): Faldrim's hall is entered from the
- *  west corridor and left by the south-eastern one. */
-const SHUT: Record<string, Point[]> = { 'Hall of Thanes': [[9, 0, 500], [99, 0, 500], [-12, -30, 487]] };
+ *  west corridor and left by the south-eastern one; the sewers' left path is locked; nobody climbs the banks between the
+ *  raptors' thicket and the last ruins, but goes round by the dig site. The fourth number: how many yards around are shut (5). */
+const SHUT: Record<string, Shut[]> = {
+  'City of Dalaran': [[366, 345, 75]], 'Excavation Site: Wetlands': [[-3930, -1855, 154, 110], [-3962, -2010, 155, 50]], 'Hall of Thanes': [[9, 0, 500], [99, 0, 500], [-12, -30, 487]],
+};
 /** Where a script brings a boss (or moves him before he's fought), from CMaNGOS' scripts and summon tables; for one that
  *  comes with another mob, that mob. */
 const SCRIPTED: Record<number, Point | number> = {

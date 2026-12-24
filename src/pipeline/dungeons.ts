@@ -304,8 +304,8 @@ const GUIDED: Record<string, { map: number; bosses: [number, number, number, num
   ] },
 };
 // Others from Wowhead's map pins of what was looted there: as many spots of each mob as a run has of it.
-for (const [place, { map, name, top, left, high, wide, above }] of Object.entries(PINNED)) {
-  const mobs = (out[place]?.mobs ?? []).flatMap(([id, n]) => { const pins = (WH[`npc:${id}`]?.pins?.[name] ?? []).map(([x, y]): [number, number] => [top - (y / 100) * high, left - (x / 100) * wide]), spots = spotsOf(pins, Math.max(1, Math.round(n))); return spots.map(([x, y]): [number, number, number, number, number] => [id, round(x, 1), round(y, 1), above, round(n / spots.length, 3)]); });
+for (const [place, { map, name, top, left, high, wide, above, below }] of Object.entries(PINNED)) {
+  const mobs = (out[place]?.mobs ?? []).flatMap(([id, n]) => { const pins = (WH[`npc:${id}`]?.pins?.[name] ?? []).map(([x, y]): [number, number] => [top - (y / 100) * high, left - (x / 100) * wide]), spots = spotsOf(pins, Math.max(1, Math.round(n))); return spots.map(([x, y]): [number, number, number, number, number] => [id, round(x, 1), round(y, 1), below?.[1].includes(id) ? below[0] : above, round(n / spots.length, 3)]); });
   if (mobs.length) spawned[place] = { map, place, calm: [], mobs, things: [] };
 }
 for (const [place, { map, bosses }] of Object.entries(GUIDED)) { const here = new Set(out[place]?.bosses); if (here.size) spawned[place] = { map, place, calm: [], mobs: bosses.filter(([id]) => here.has(id)).map(([id, x, y, z]) => [id, x, y, z, 1]), things: [] }; }

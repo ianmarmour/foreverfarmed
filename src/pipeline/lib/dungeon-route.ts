@@ -30,7 +30,7 @@ export interface Spawn { id: number; at: Point; /** how many of it are there on 
 export interface Run {
   door: Point;
   /** doors that stay closed */
-  shut?: Point[];
+  shut?: [number, number, number, number?][];
   /** everything that stands there */
   spawns: Spawn[];
   /** what a script brings: it notices no one, and is fought where it comes */
@@ -65,7 +65,7 @@ export function boxOf(run: Run): [Point, Point] {
 
 export function findRoute(run: Run, solids: Float32Array[]): Route {
   const g = insideOf(solids, boxOf(run).flat() as [number, number, number, number, number, number]);
-  for (const at of run.shut ?? []) shut(g, at);
+  for (const [x, y, z, yards] of run.shut ?? []) shut(g, [x, y, z], yards);
   const door = floorAt(g, ...run.door, 6);
   if (door < 0) throw new Error('no floor at the entrance');
   let ok = reachable(g, door);

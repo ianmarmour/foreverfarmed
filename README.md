@@ -44,7 +44,7 @@ plus:
   each other are one pack, and the group walks to the nearest pack left, on foot, the straight lines stretched by 30% for
   corridors and stairs, or a boss run's real way; Forever's new dungeons, with no positions, 25 yards a pack of three), looting (1 s a corpse:
   five loot at once), rolling (2 s a greed roll on each uncommon or better drop, mostly while the next pull goes on), drinking (15 s for each minute of fighting) and 3 s a
-  chest, ground loot or node. Real groups take 1 to 5 times that (they wait, mark, buff, die and, at lower levels, hit
+  chest, ground loot or node. Real groups take 1 to 6 times that (they wait, mark, buff, die and, at lower levels, hit
   less hard), so all of it is stretched until a boss run at 1,200 DPS takes as long as groups on record: the quicker
   quarter of the full runs MetaBot's players logged (20 or more a dungeon, read again once a week by `lib/run-times.ts`), or, for
   wings MetaBot has only together, the middle of the runs on video that wowforever.vi.ki timed. At most 5 instances an hour. Each dungeon's panel shows where the gold comes from, its boss value (your share a kill, and the best
@@ -81,9 +81,11 @@ plus:
   pulls, each with its mobs, gold and time, skipped packs in gray, and the run played back. Where a run passes over or
   under itself its map is cut into parts, each with a picture of its own rooms only. Chests and nodes count when
   within 25 yards of the way. Forever's new dungeons have no recorded positions, so they get no map: their boss run is what
-  players record killing there. Hall of Thanes has one from Wowhead's map pins of what was looted there, each mob at as many spots as a run
-  has of it, once the frame of Wowhead's picture was fitted to the client's rooms (`lib/pinned.ts`); two of its doors and
-  a corridor nobody uses are shut (`SHUT` in dungeon-routes.ts). The Shaper's Terrace has one all the same: its bosses stand where two written guides
+  players record killing there. Hall of
+  Thanes, Ruins of Lordaeron, City of Dalaran and Excavation Site: Wetlands have one from Wowhead's map pins of what was
+  looted there, each mob at as many spots as a run has of it, once the frame of Wowhead's picture was fitted to the client's
+  floors, or to the places a written guide puts each mob in (`lib/pinned.ts`); locked doors and ways nobody takes are shut
+  (`SHUT` in dungeon-routes.ts). The Shaper's Terrace has one all the same: its bosses stand where two written guides
   describe them, on the landmarks of the client's own map (`GUIDED` in dungeons.ts); its trash has no known spots, so it
   isn't drawn, only counted. A run's gold is shown by where it comes from:
   trash and boss items, coin (each mob's, split evenly), chests and crates, ground loot and gathering. The table's

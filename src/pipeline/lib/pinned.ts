@@ -11,9 +11,14 @@ export interface Pinned {
   wide: number;
   /** a height above every floor pins are on: they stand on the floor below it */
   above: number;
+  /** the same for mobs on a lower floor: [height, who] */
+  below?: [number, number[]];
 }
 export const PINNED: Record<string, Pinned> = {
   'Hall of Thanes': { map: 3065, name: 'The Hall of Thanes', top: 613, left: 481.8, high: 732.5, wide: 1104.7, above: 512 }, // 1,113 of 1,114 pins on a floor
+  'City of Dalaran': { map: 2959, name: 'City of Dalaran', top: 578, left: 933.4, high: 797, wide: 1195.5, above: 115, below: [80, [247126, 255066, 255068, 255069, 255070, 255072, 269134]] }, // the undead: in the sewers
+  'Ruins of Lordaeron': { map: 2999, name: 'Ruins of Lordaeron', top: 2677.8, left: 1472.2, high: 1611.4, wide: 2417.2, above: 74 },
+  'Excavation Site: Wetlands': { map: 2998, name: 'Excavation Site: Wetlands', top: -2218.1, left: -341.7, high: 3044.7, wide: 4567, above: 174 }, // open ground: by the marsh, thicket, dig site and ruins a written guide puts each mob in
 };
 
 /** The k places a mob most likely stands, from where it was looted: its pins in k groups, each around the pin in its middle. */
