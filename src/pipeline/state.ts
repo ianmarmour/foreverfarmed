@@ -46,6 +46,7 @@ function pull(): void {
     }
     for (const p of b.paths) copy(path.join(dir, p), path.join(ROOT, p), p, () => false);
     fs.writeFileSync(path.join(WORK, `${b.name}.tree`), git(dir, 'rev-parse', 'HEAD^{tree}'));
+    fs.writeFileSync(path.join(WORK, `${b.name}.commit`), git(dir, 'rev-parse', 'HEAD'));
     fs.rmSync(dir, { recursive: true, force: true });
     log(`pulled ${b.name}`);
   }
@@ -62,12 +63,20 @@ function push(): void {
     git(dir, 'add', '-A');
     git(dir, '-c', 'user.name=Forever Farmed', '-c', 'user.email=foreverfarmed@users.noreply.github.com', 'commit', '-q', '--allow-empty', '-m', `${b.name} ${new Date().toISOString()}`);
     const tree = git(dir, 'rev-parse', 'HEAD^{tree}');
-    const before = fs.existsSync(path.join(WORK, `${b.name}.tree`)) ? fs.readFileSync(path.join(WORK, `${b.name}.tree`), 'utf8').trim() : '';
+    const known = (what: string): string => { const f = path.join(WORK, `${b.name}.${what}`); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim() : ''; };
+    const before = known('tree');
     if (tree === before) log(`${b.name} unchanged`);
     else {
-      git(dir, 'push', '-q', '-f', origin(), `HEAD:refs/heads/${b.name}`);
-      fs.writeFileSync(path.join(WORK, `${b.name}.tree`), tree);
-      log(`pushed ${b.name}`);
+      // Only over the commit this run started from: a newer one (a first pass worked out elsewhere) stays.
+      try {
+        git(dir, 'push', '-q', `--force-with-lease=refs/heads/${b.name}:${known('commit')}`, origin(), `HEAD:refs/heads/${b.name}`);
+        fs.writeFileSync(path.join(WORK, `${b.name}.tree`), tree);
+        fs.writeFileSync(path.join(WORK, `${b.name}.commit`), git(dir, 'rev-parse', 'HEAD'));
+        log(`pushed ${b.name}`);
+      } catch (e) {
+        if (!/stale info|rejected/.test(String((e as { stderr?: unknown }).stderr ?? e))) throw e;
+        log(`${b.name} was changed meanwhile: kept the newer one`);
+      }
     }
     fs.rmSync(dir, { recursive: true, force: true });
   }
