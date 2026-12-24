@@ -13,7 +13,7 @@ import { compareBuilds } from './build.ts';
 import { LOCALES } from './languages.ts';
 
 /** The client's tables, except for those that only one step needs. */
-const TABLES = ['ItemSparse', 'Item', 'AreaTable', 'UiMap', 'Lock', 'FactionTemplate', 'ItemAppearance', 'ItemModifiedAppearance'] as const;
+const TABLES = ['ItemSparse', 'Item', 'AreaTable', 'Map', 'UiMap', 'Lock', 'FactionTemplate', 'ItemAppearance', 'ItemModifiedAppearance'] as const;
 type ClientTable = (typeof TABLES)[number];
 
 /** The tables of one version of the game. */

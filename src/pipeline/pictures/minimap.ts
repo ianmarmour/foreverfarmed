@@ -5,10 +5,11 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { z } from 'zod';
 import { type ZoneNodes, nodeCatalogSchema } from '../../schema/gathering.ts';
+import { type ClientFiles, openClientFiles } from '../client/client-files.ts';
+import { type Tile, findTileArea, isOverlapping, readTiles } from '../client/tiles.ts';
 import { downloadClientFile } from '../download.ts';
 import { attempt } from '../fallback.ts';
 import { readData, readOptionalData, writeData } from '../files.ts';
-import { TILE, readMinimaps, tileCorner } from '../lib/terrain.ts';
 import type { PipelineContext, PipelineStep } from '../step.ts';
 import { decodeTexture } from './texture.ts';
 
@@ -25,21 +26,15 @@ const PIXELS = 512;
 /** `state/terrain/minimap.json`: the file ID that each tile was made from. */
 const convertedSchema = z.record(z.string(), z.number());
 
-const isUnderZone = (column: number, row: number, { box: [south, east, north, west] }: ZoneNodes): boolean => {
-  const [top, left] = tileCorner(column, row);
-  return top > south && top - TILE < north && left > east && left - TILE < west;
-};
+const isUnderZone = (tile: Tile, { box: [south, east, north, west] }: ZoneNodes): boolean => isOverlapping(findTileArea(tile), { south, east, north, west });
 
-/** The tiles of a map that lie under a zone. The paths step downloads the file that lists them. */
-const findTiles = (mapId: number, zones: readonly ZoneNodes[], { stateFolder, log }: PipelineContext): readonly MinimapTile[] => {
-  const indexFile = path.join(stateFolder, 'terrain/raw', `wdt-${mapId}.bin`);
-  if (!fs.existsSync(indexFile)) {
-    log(`Map ${mapId} has no terrain yet. Run npm run pipeline -- paths first.`);
-    return [];
-  }
-  return readMinimaps(fs.readFileSync(indexFile))
-    .filter(([column, row]) => zones.some((zone) => isUnderZone(column, row, zone)))
-    .map(([column, row, fileId]) => ({ key: `${mapId}/${column}_${row}`, fileId }));
+/** Finds the tiles of a map that lie under a zone. */
+const findTiles = async (mapId: number, zones: readonly ZoneNodes[], client: ClientFiles): Promise<readonly MinimapTile[]> => {
+  const indexId = client.findMapIndex(mapId);
+  const tiles = indexId > 0 ? readTiles(await client.readFile(indexId)) : [];
+  return tiles
+    .filter((tile) => tile.terrainId > 0 && tile.pictureId > 0 && zones.some((zone) => isUnderZone(tile, zone)))
+    .map(({ column, row, pictureId }) => ({ key: `${mapId}/${column}_${row}`, fileId: pictureId }));
 };
 
 const convertTile = async ({ fileId }: MinimapTile, file: string): Promise<void> => {
@@ -51,7 +46,9 @@ const convertTile = async ({ fileId }: MinimapTile, file: string): Promise<void>
 const updateMinimap = async (context: PipelineContext): Promise<void> => {
   const { dataFolder, stateFolder, log } = context;
   const { zones } = readData(path.join(dataFolder, 'nodes.json'), nodeCatalogSchema);
-  const tiles = [...Map.groupBy(zones.values(), ({ mapId }) => mapId)].flatMap(([mapId, onMap]) => findTiles(mapId, onMap, context));
+  const client = openClientFiles(context);
+  const zonesByMap = [...Map.groupBy(zones.values(), ({ mapId }) => mapId)];
+  const tiles = (await Promise.all(zonesByMap.map(([mapId, onMap]) => findTiles(mapId, onMap, client)))).flat();
   const findFile = (key: string): string => path.join(dataFolder, 'minimap', `${key}.webp`);
 
   const convertedFile = path.join(stateFolder, 'terrain/minimap.json');
