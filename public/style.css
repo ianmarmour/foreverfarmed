@@ -248,6 +248,7 @@ html.beta .beta-tag { display: inline-flex !important; }
 .hint:empty { display: none; }
 .pace select { background: var(--panel); color: var(--ink); border: 1px solid var(--line2); border-radius: 5px; padding: 1px 4px; font: inherit; }
 .more { display: block; margin: 16px auto 0; padding: 9px 20px; border-radius: var(--r); border: 1px solid var(--line2); background: var(--panel); color: var(--ink2); }
+.more[hidden] { display: none; }
 .q-poor { color: var(--q-poor); } .q-common { color: var(--q-common); } .q-uncommon { color: var(--q-uncommon); }
 .q-rare { color: var(--q-rare); } .q-epic { color: var(--q-epic); } .q-legendary { color: var(--q-legendary); } .q-artifact { color: var(--q-artifact); }
 
