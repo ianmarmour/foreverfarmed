@@ -47,6 +47,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
       <div class="rzoom dm-zoom"><button data-step="0.7" aria-label="Zoom in">+</button><button data-step="1.43" aria-label="Zoom out">−</button></div>
       <div class="dm-tip" hidden></div></div>
     <div class="rplay"><button class="rbtn" aria-label="Play the run"><svg width="16" height="16" viewBox="0 0 18 18" fill="currentColor"><path d="${PLAY}"/></svg></button>
+      <button class="rbtn" data-reset aria-label="Back to the start" title="Back to the start"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M2.2 2.2v4h4z"/></svg></button>
       <input type="range" min="0" max="1000" value="0" aria-label="Time in the run"><span class="rtime dm-now"></span></div>`;
   const el = <T extends Element>(s: string): T => box.querySelector<T>(s)!;
   const view = el<HTMLElement>('.dm-view'), over = el<HTMLCanvasElement>('.dm-over'), glCanvas = el<HTMLCanvasElement>('.dm-gl'), tip = el<HTMLElement>('.dm-tip');
@@ -411,6 +412,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     requestAnimationFrame(loop);
   };
   playButton.addEventListener('click', () => { if (!playing && now >= end) now = 0; last = performance.now(); play(!playing); });
+  el<HTMLElement>('[data-reset]').addEventListener('click', () => { play(false); now = 0; slider.value = '0'; follow = false; showPart(0, false); fit(); tick(); });
   slider.addEventListener('input', () => { now = (Number(slider.value) / 1000) * end; tick(); });
 
   /* ---- pointer, wheel and keys ---- */
