@@ -60,6 +60,18 @@ interface ClassicSpawn {
   readonly poolId: number;
 }
 
+/** One spawn of a creature inside a dungeon, a raid, or a battleground, in world yards. */
+interface InstanceSpawn {
+  readonly mapId: number;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** How many are there on average, which is less than one for a spot that several creatures share. */
+  readonly count: number;
+  /** How many yards it wanders, or the corners of its path as x, y, z after x, y, z. */
+  readonly roams: number | readonly number[] | null;
+}
+
 /** A group of spawns of which only some are up at once. */
 interface ClassicPool {
   /** The most that are up at once, or 0 for no limit. */
@@ -118,6 +130,10 @@ const spawnSchema = z
   .tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()])
   .transform(([mapId, x, y, height, respawnSeconds, poolId]): ClassicSpawn => ({ mapId, x, y, z: height, respawnSeconds, poolId }));
 
+const instanceSpawnSchema = z
+  .tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.union([z.number(), z.array(z.number())]).optional()])
+  .transform(([mapId, x, y, height, count, roams]): InstanceSpawn => ({ mapId, x, y, z: height, count, roams: roams ?? null }));
+
 const poolSchema = range.transform(([limit, parentId]): ClassicPool => ({ limit, parentId }));
 
 const FILE = path.resolve(import.meta.dirname, '../../../source/classic.json.gz');
@@ -126,6 +142,7 @@ const classicSchema = z.object({
   creatures: createTable(creatureSchema),
   objects: createTable(objectSchema),
   nodes: createTable(z.array(spawnSchema)),
+  inside: createTable(z.array(instanceSpawnSchema)),
   pools: createTable(poolSchema),
 });
 
@@ -135,13 +152,15 @@ interface ClassicWorld {
   readonly objects: ReadonlyMap<number, ClassicObject>;
   /** Every spawn of each object. */
   readonly objectSpawns: ReadonlyMap<number, readonly ClassicSpawn[]>;
+  /** The spawns of each creature inside an instance. */
+  readonly instanceSpawns: ReadonlyMap<number, readonly InstanceSpawn[]>;
   readonly pools: ReadonlyMap<number, ClassicPool>;
 }
 
 const readClassicWorld = (): ClassicWorld => {
-  const { creatures, objects, nodes, pools } = readData(FILE, classicSchema);
-  return { creatures, objects, objectSpawns: nodes, pools };
+  const { creatures, objects, nodes, inside, pools } = readData(FILE, classicSchema);
+  return { creatures, objects, objectSpawns: nodes, instanceSpawns: inside, pools };
 };
 
 export { readClassicWorld };
-export type { ClassicCreature, ClassicDrop, ClassicLoot, ClassicObject, ClassicPool, ClassicSpawn, ClassicWorld };
+export type { ClassicCreature, ClassicDrop, ClassicLoot, ClassicObject, ClassicPool, ClassicSpawn, ClassicWorld, InstanceSpawn };

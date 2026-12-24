@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createSpawn, createType, createWorld } from './samples.ts';
+import { createWorld } from '../testing/sources.ts';
+import { createSpawn, createType } from './samples.ts';
 import { createSpawnPools, findLimitedPool, findShareUp, findTypicalPoolSize, listSharesUp } from './spawn-pools.ts';
 
 const createSpawns = (count: number, poolId: number) => Array.from({ length: count }, () => createSpawn(1, 1, { poolId }));

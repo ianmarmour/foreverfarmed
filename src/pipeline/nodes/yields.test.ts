@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { createRecord } from '../testing/sources.ts';
 import type { NodeYield } from '../../schema/gathering.ts';
-import { createRecord, createType } from './samples.ts';
+import { createType } from './samples.ts';
 import { countRolls, listYields, rollAmounts } from './yields.ts';
 
 const DREAMFOIL = 13463;

@@ -40,7 +40,7 @@ export type PoolEntry = [number, number, number, number];
  * Respawn, up-at-once, health and spawn spacing come from the 1.12 tables (a rare that picks one of five spots is up
  * 1 at a time).
  * flags: 1 faction NPC, 2 event only, 4 new in Forever, 8 skinnable, 16 coin measured in Forever, 32 skull level,
- *        64 level and health estimated (Forever's new dungeons and raids: dungeons.ts)
+ *        64 level and health estimated (Forever's new dungeons and raids: the dungeons step)
  */
 export type MobRow = [number, string, number, number, number, string, Kind, number, number, number, number, PoolEntry[], number, number, number, number, number, number];
 
@@ -209,13 +209,13 @@ export type HostileFile = Record<string, [number, number, number, number, number
  *  them, [other npc, how many of it come][]][]] (points where nothing else comes aren't listed); mobs: each npc that
  *  comes -> [health, melee damage a second, 1 if elite]. */
 export interface FightsFile { mobs: Record<string, [number, number, number]>; pulls: Record<string, [number, [number, [number, number][]][]]> }
-/** dungeons.json (dungeons.ts): dungeon -> its levels (the middle of its kills), mobs ([npc, how many]), and the
+/** dungeons.json (the dungeons step): dungeon -> its levels (the middle of its kills), mobs ([npc, how many]), and the
  *  objects inside that can be looted: [name, kind (c chest or crate, g loot on the ground, h herb, o ore), skill a node
  *  needs, how many (pooled spawns count in part), [item, units one opening gives][], its object id]; bosses: its boss
  *  mobs (one a run doesn't always have counts in part); few: Forever's new dungeon, with no 1.12 data: how many of each mob a run has comes from the
  *  recorded kills. */
 export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number, number][]; bosses?: number[]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][], number][]; packs?: number; walk?: number; group?: number; reals?: number[]; few?: 1 }>;
-/** state/dungeons/spawns.json (dungeons.ts, for dungeon-routes.ts): where everything in a dungeon stands, world yards.
+/** state/dungeons/spawns.json (the dungeons step, for dungeon-routes.ts): where everything in a dungeon stands, world yards.
  *  mobs: [npc, x, y, z, how many of it are there on average]; things: its lootable objects, [object, x, y, z, how many].
  *  place: the dungeon a run of several is part of; calm: mobs that attack no one. missed: how many times less fully Wowhead records a dungeon's trash than its bosses (all five loot a boss). */
 export interface DungeonSpawns { missed: number; runs: Record<string, { map: number; place: string; calm: number[]; mobs: [number, number, number, number, number, (number | number[])?][]; things: [number, number, number, number, number][] }> }
@@ -225,7 +225,7 @@ export interface DungeonSpawns { missed: number; runs: Record<string, { map: num
  *  where their mobs stand isn't known, and they lose the share of their trash groups leave elsewhere). */
 export interface DungeonRun { mobs: [number, number][]; boxes: number[]; walk?: number; map?: string }
 export type DungeonRuns = Record<string, DungeonRun>;
-/** dungeon-times.json (lib/run-times.ts): how long groups that know the place really take: [minutes, recorded runs, the
+/** dungeon-times.json (the dungeons step): how long groups that know the place really take: [minutes, recorded runs, the
  *  dungeons they are for (together)][]. */
 export type DungeonTimes = [number, number, string[]][];
 /** Where a mob stands: [yards east, yards south (of the picture's corner), height, [npc, how many on average][] (several
@@ -257,7 +257,7 @@ export type DungeonFloors = [number, string];
  *  clear, units a boss run][]. skins: what skinning every corpse adds. */
 export type DungeonPool = [number, number, number][];
 export type DungeonPools = Record<string, { boss: DungeonPool; trash: DungeonPool; skins: { boss: DungeonPool; trash: DungeonPool } }>;
-/** reals.json (dungeons.ts): what a Tarnished Undermine Real buys. crate: the crate Booty Bay's Undermine Trader sells
+/** reals.json (the dungeons step): what a Tarnished Undermine Real buys. crate: the crate Booty Bay's Undermine Trader sells
  *  for cost Reals; items: what one holds on average, [item, units]; opened: how many openings that comes from. A
  *  dungeon's reals (above) are its bosses that give each player one, once a day. */
 export interface RealsFile { crate: number; cost: number; opened: number; items: [number, number][] }
@@ -266,6 +266,6 @@ export interface RealsFile { crate: number; cost: number; opened: number; items:
  *  opened, corpses skinned); items: how many of those had it, and how many at a time when that isn't one (on average, and at
  *  most); coin: copper
  *  a corpse; rank: 0 normal, 1 elite, 2 rare elite, 3 boss, 4 rare; pins: where an object stands, or a mob of one of
- *  the new dungeons placed from its pins (lib/pinned.ts) was looted, map name -> [x %, y %][]. */
+ *  the new dungeons placed from its pins (dungeons/pinned-places.ts) was looted, map name -> [x %, y %][]. */
 export interface WowheadTable { of: number; items: Record<string, [n: number, each?: number, most?: number]> }
 export type WowheadFile = Record<string, { name: string; day: string; rank?: number; lv?: [number, number]; coin?: number; drops?: WowheadTable; skin?: WowheadTable; pins?: Record<string, [number, number][]> }>;
