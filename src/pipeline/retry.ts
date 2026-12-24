@@ -18,3 +18,4 @@ const retry = async <Result>(task: () => Promise<Result>, limits: RetryLimits, a
 };
 
 export { retry };
+export type { RetryLimits };

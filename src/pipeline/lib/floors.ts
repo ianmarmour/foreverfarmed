@@ -1,4 +1,4 @@
-// The floors of placed models (lib/wmo.ts: caves, mines, buildings, bridges) on a zone's grid, for travel:
+// The floors of placed models (client/models.ts: caves, mines, buildings, bridges) on a zone's grid, for travel:
 //   - a model floor within a step of the ground is the ground (a building's floor, a bridge's ends);
 //   - a model floor over a hole in the ground (a cave mouth) stands in for it;
 //   - every other model floor is a floor of its own on that square: a cave or mine floor under the hills, an upper

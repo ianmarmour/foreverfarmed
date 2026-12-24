@@ -7,7 +7,7 @@ import { LOCALES } from './languages.ts';
 
 vi.mock('node:timers/promises', () => ({ setTimeout: () => Promise.resolve() }));
 
-const TABLES = ['Item', 'AreaTable', 'UiMap', 'Lock', 'FactionTemplate', 'ItemAppearance', 'ItemModifiedAppearance'];
+const TABLES = ['Item', 'AreaTable', 'Map', 'UiMap', 'Lock', 'FactionTemplate', 'ItemAppearance', 'ItemModifiedAppearance'];
 const context = useTestPipeline();
 
 /** Puts every table of a version on the server. */
@@ -33,13 +33,13 @@ describe('updateClientTables', () => {
     expect(readClientTable(tables, 'ItemSparse', { locale: 'deDE' })).toEqual([{ ID: '1', Locale: 'deDE' }]);
     expect(readClientTable(tables, 'ItemSparse', { locale: 'deDE', columns: ['Locale'] })).toEqual([{ Locale: 'deDE' }]);
     expect(findClientTables(context)).toEqual(tables);
-    expect(context.requests).toHaveLength(17);
+    expect(context.requests).toHaveLength(18);
 
     await updateClientTables(context);
-    expect(context.requests).toHaveLength(18);
+    expect(context.requests).toHaveLength(19);
     vi.setSystemTime(new Date('2026-12-25T12:00:00Z'));
     await updateClientTables(context);
-    expect(context.requests).toHaveLength(35);
+    expect(context.requests).toHaveLength(37);
   });
 
   it('replaces the tables of an older version', async () => {

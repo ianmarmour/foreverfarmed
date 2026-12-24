@@ -4,50 +4,49 @@
 // each of its rooms (the client's WMOMinimapTexture table), two pixels a yard.
 import sharp, { type Sharp } from 'sharp';
 import { decodeTexture } from '../pictures/texture.ts';
-import { inParallel, type ClientFiles } from './client.ts';
-import { TILE, UNIT, readAdt, readMinimaps, readWdt } from './terrain.ts';
-import { place, readGroupBox, readGroups, readObjFiles, readPlacements, readRoot, readTriangles, readWorldModel, type Placement } from './wmo.ts';
+import { runInBatches } from '../batch.ts';
+import type { ClientFiles } from '../client/client-files.ts';
+import { type PlacedModel, placeTriangles, readModel, readPlacedModels, readRoomBox, readRoomTriangles, readWholeModel } from '../client/models.ts';
+import { SQUARE_YARDS, readTerrain } from '../client/terrain.ts';
+import { TILE_YARDS, findTileArea, isOverlapping, readTiles } from '../client/tiles.ts';
 
 /** x, y in world yards: [minX, minY, maxX, maxY] (x runs north, y west). */
 export type Area = [number, number, number, number];
-const overlaps = (col: number, row: number, [minX, minY, maxX, maxY]: Area): boolean => {
-  const north = (32 - row) * TILE, west = (32 - col) * TILE;
-  return north > minX && north - TILE < maxX && west > minY && west - TILE < maxY;
-};
+const tilesIn = (wdt: Buffer, [south, east, north, west]: Area) => readTiles(wdt).filter((tile) => isOverlapping(findTileArea(tile), { south, east, north, west }));
 
 /** Every solid triangle in (or near) an area of a dungeon's map: arrays of 9 floats a triangle, world yards. */
 export async function solidsOf(client: ClientFiles, map: number, area: Area): Promise<Float32Array[]> {
-  const wdt = await client.file(await client.wdtOf(map)), models = new Map<number, Float32Array>();
+  const wdt = await client.readFile(client.findMapIndex(map)), models = new Map<number, Float32Array>();
   const trianglesOf = async (root: number): Promise<Float32Array> => {
     let t = models.get(root);
     if (t) return t;
-    const parts = await inParallel(readGroups(await client.file(root)), 6, async (g) => readTriangles(await client.file(g)));
+    const parts = await runInBatches(readModel(await client.readFile(root)).roomFileIds, 6, async (g) => readRoomTriangles(await client.readFile(g)));
     t = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
     let o = 0;
     for (const p of parts) { t.set(p, o); o += p.length; }
     models.set(root, t);
     return t;
   };
-  const whole = readWorldModel(wdt);
-  if (whole) return [place(await trianglesOf(whole.file), whole)];
+  const whole = readWholeModel(wdt);
+  if (whole) return [placeTriangles(await trianglesOf(whole.fileId), whole)];
   const out: Float32Array[] = [];
-  const tiles = readWdt(wdt).filter(([col, row]) => overlaps(col, row, area));
-  for (const c of (await inParallel(tiles, 6, async ([, , id]) => readAdt(await client.file(id)))).flat()) {
+  const tiles = tilesIn(wdt, area);
+  for (const c of (await runInBatches(tiles.filter((t) => t.terrainId), 6, async ({ terrainId }) => readTerrain(await client.readFile(terrainId)))).flat()) {
     // Each 4⅙-yard square of ground: four triangles around its middle, all facing up.
     const v: number[] = [];
     for (let i = 0; i < 8; i++)
       for (let j = 0; j < 8; j++) {
-        if (c.holes & (1n << BigInt(i * 8 + j))) continue;
-        const x = c.x - i * UNIT, y = c.y - j * UNIT, h = (k: number): number => c.heights[k]!;
-        const nw = [x, y, h(i * 17 + j)], ne = [x, y - UNIT, h(i * 17 + j + 1)], sw = [x - UNIT, y, h((i + 1) * 17 + j)], se = [x - UNIT, y - UNIT, h((i + 1) * 17 + j + 1)];
-        const middle = [x - UNIT / 2, y - UNIT / 2, h(i * 17 + 9 + j)];
+        if (c.isHole[i * 8 + j]) continue;
+        const x = c.x - i * SQUARE_YARDS, y = c.y - j * SQUARE_YARDS, h = (k: number): number => c.heights[k]!;
+        const nw = [x, y, h(i * 17 + j)], ne = [x, y - SQUARE_YARDS, h(i * 17 + j + 1)], sw = [x - SQUARE_YARDS, y, h((i + 1) * 17 + j)], se = [x - SQUARE_YARDS, y - SQUARE_YARDS, h((i + 1) * 17 + j + 1)];
+        const middle = [x - SQUARE_YARDS / 2, y - SQUARE_YARDS / 2, h(i * 17 + 9 + j)];
         for (const [a, b] of [[ne, nw], [nw, sw], [sw, se], [se, ne]] as const) v.push(...middle, ...a, ...b);
       }
     out.push(Float32Array.from(v));
   }
-  const placed = new Map<number, Placement>();
-  for (const list of await inParallel(readObjFiles(wdt).filter(([col, row]) => overlaps(col, row, area)), 6, async ([, , id]) => readPlacements(await client.file(id)))) for (const p of list) placed.set(p.uid, p);
-  for (const p of placed.values()) out.push(place(await trianglesOf(p.file), p));
+  const placed = new Map<number, PlacedModel>();
+  for (const list of await runInBatches(tiles.filter((t) => t.placementsId), 6, async ({ placementsId }) => readPlacedModels(await client.readFile(placementsId)))) for (const p of list) placed.set(p.id, p);
+  for (const p of placed.values()) out.push(placeTriangles(await trianglesOf(p.fileId), p));
   return out;
 }
 
@@ -55,25 +54,25 @@ export async function solidsOf(client: ClientFiles, map: number, area: Area): Pr
  *  maxX, maxY, maxZ]) laid over it: first what's out in the open or over
  *  everything (the thorns above Razorfen Kraul), then the lowest first. Returns the picture and the pixels a yard. */
 export async function pictureOf(client: ClientFiles, map: number, area: Area, used: (box: [number, number, number, number, number, number]) => boolean): Promise<{ image: Sharp; scale: number; pieces: number }> {
-  const wdt = await client.file(await client.wdtOf(map)), whole = readWorldModel(wdt), [minX, minY, maxX, maxY] = area;
+  const wdt = await client.readFile(client.findMapIndex(map)), whole = readWholeModel(wdt), [minX, minY, maxX, maxY] = area;
   // A piece: its picture's file, the four corners of its square in the world, and where in the picture (0 to 1 across and
   // down, or in pixels at two a yard for a room) a place in the world is.
   interface Piece { file: number; box: Area; at: (x: number, y: number, w: number, h: number) => [number, number] }
   const ground: Piece[] = [], rooms: (Piece & { low: number })[] = [];
-  if (!whole) for (const [col, row, file] of readMinimaps(wdt)) if (overlaps(col, row, area)) {
-    const north = (32 - row) * TILE, west = (32 - col) * TILE;
-    ground.push({ file, box: [north - TILE, west - TILE, north, west], at: (x, y, w, h) => [((west - y) / TILE) * w, ((north - x) / TILE) * h] });
+  if (!whole) for (const tile of tilesIn(wdt, area)) if (tile.terrainId && tile.pictureId) {
+    const { north, west, south, east } = findTileArea(tile);
+    ground.push({ file: tile.pictureId, box: [south, east, north, west], at: (x, y, w, h) => [((west - y) / TILE_YARDS) * w, ((north - x) / TILE_YARDS) * h] });
   }
-  const placed = new Map<number, Placement>();
-  if (whole) placed.set(whole.uid, whole);
-  else for (const list of await inParallel(readObjFiles(wdt).filter(([col, row]) => overlaps(col, row, area)), 6, async ([, , id]) => readPlacements(await client.file(id)))) for (const p of list) placed.set(p.uid, p);
+  const placed = new Map<number, PlacedModel>();
+  if (whole) placed.set(whole.id, whole);
+  else for (const list of await runInBatches(tilesIn(wdt, area).filter((t) => t.placementsId), 6, async ({ placementsId }) => readPlacedModels(await client.readFile(placementsId)))) for (const p of list) placed.set(p.id, p);
   for (const p of placed.values()) {
-    const root = await client.file(p.file), { id, groups, open } = readRoot(root), rows = (await client.rows('WMOMinimapTexture', 'WMOID', id)).filter((r) => groups[Number(r.GroupNum)]);
+    const { id, rooms: parts, roomFileIds } = readModel(await client.readFile(p.fileId)), groups = parts.map(({ box: b }) => [b.south, b.east, b.bottom, b.north, b.west, b.top] as const), open = parts.map((part) => part.isOutdoor), rows = (await client.findRows('WMOMinimapTexture', 'WMOID', id)).filter((r) => groups[Number(r.GroupNum)]);
     if (!rows.length) continue;
     // A room's pictures have the model's x to the right and its y up, two pixels a yard; the model stands turned about.
     // And Dire Maul's rooms are saved half turned from the model's own list of them, which the pictures go by.
-    const saved = whole ? await inParallel(readGroups(root), 6, async (g) => readGroupBox(await client.file(g))) : groups;
-    const least = (list: number[][]): number => list.reduce((m, b) => Math.min(m, b[0]!), Infinity), yaw = p.yaw + (Math.abs(least(saved) - least(groups)) > 5 ? Math.PI : 0);
+    const saved = whole ? await runInBatches(roomFileIds, 6, async (g) => readRoomBox(await client.readFile(g))) : parts.map((part) => part.box);
+    const least = (list: readonly { south: number }[]): number => list.reduce((m, b) => Math.min(m, b.south), Infinity), yaw = p.turn + (Math.abs(least(saved) - least(parts.map((part) => part.box))) > 5 ? Math.PI : 0);
     const c = Math.cos(yaw), s = Math.sin(yaw), at = (x: number, y: number): [number, number] => [p.x + c * x - s * y, p.y + s * x + c * y];
     const boxOf = (x0: number, y0: number, x1: number, y1: number): Area => { const q = [at(x0, y0), at(x1, y0), at(x0, y1), at(x1, y1)], xs = q.map((v) => v[0]), ys = q.map((v) => v[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
     const cover = groups.map((b, i) => open[i]! || groups.filter((o) => { const x = (o[0] + o[3]) / 2, y = (o[1] + o[4]) / 2; return x > b[0] && x < b[3] && y > b[1] && y < b[4]; }).length > groups.length / 2);
@@ -86,8 +85,8 @@ export async function pictureOf(client: ClientFiles, map: number, area: Area, us
     }
   }
   rooms.sort((a, b) => (a.low === b.low ? 0 : a.low - b.low));
-  const scale = rooms.length ? 2 : 512 / TILE, W = Math.round((maxY - minY) * scale), H = Math.round((maxX - minX) * scale), out = Buffer.alloc(W * H * 4), all = [...ground, ...rooms];
-  const pictures = await inParallel(all, 6, async (p) => decodeTexture(await client.file(p.file)));
+  const scale = rooms.length ? 2 : 512 / TILE_YARDS, W = Math.round((maxY - minY) * scale), H = Math.round((maxX - minX) * scale), out = Buffer.alloc(W * H * 4), all = [...ground, ...rooms];
+  const pictures = await runInBatches(all, 6, async (p) => decodeTexture(await client.readFile(p.file)));
   // Where a tile has no ground its picture is one flat gray.
   for (const { rgba } of pictures.slice(0, ground.length)) for (let i = 0; i < rgba.length; i += 4) if (rgba[i] === 112 && rgba[i + 1] === 113 && rgba[i + 2] === 112) rgba[i + 3] = 0;
   // Pixel by pixel: where it is in the world, and so in the piece's picture (between its four nearest pixels). An empty

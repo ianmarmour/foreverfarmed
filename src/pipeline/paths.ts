@@ -1,20 +1,23 @@
 // Travel between herb sites over the real terrain, for gathering routes: public/data/paths/<zone>.json.
-// The terrain comes from WoW Forever's own client files on wago.tools (lib/terrain.ts); paths follow the rules in
+// The terrain comes from WoW Forever's own client files on wago.tools (client/); paths follow the rules in
 // lib/paths.ts. For each herb site: its nearest other sites by travel time, with the yards ridden and swum, at each
 // fall setting (how much health a cliff drop may cost). A zone is worked out again only when a file it reads (its
 // terrain tiles; for ore also the placed models near its sites), its sites or the mobs near them change. Files are
 // compared by content: a new client build has them downloaded again and checked, not every zone worked out again.
-// Raw terrain files stay in state/terrain/raw (not kept on the branches).
+// The client's files stay in state/client (not kept on the branches).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { HostileFile, NodesFile, PathsFile, ShapesFile } from '../shared/types.d.ts';
-import { clientFiles, inParallel } from './lib/client.ts';
+import { openClientFiles } from './client/client-files.ts';
+import { type PlacedModel, placeTriangles, readModel, readPlacedModels, readRoomTriangles } from './client/models.ts';
+import { type TerrainBlock, readTerrain } from './client/terrain.ts';
+import { findTileArea, isOverlapping, readTiles, type Tile } from './client/tiles.ts';
+import { runInBatches } from './batch.ts';
 import { zoneFloors, type Floors } from './lib/floors.ts';
 import { REF_HEALTH, aggroRadius, classify, danger, pullDamage, safeFall, standAt, traveller } from './lib/paths.ts';
-import { TILE, UNIT, readAdt, readWdt, zoneGrid, type TerrainChunk } from './lib/terrain.ts';
+import { UNIT, zoneGrid } from './lib/terrain.ts';
 import { OUT, STATE, logger, readJson, writeJson } from './lib/util.ts';
-import { place, readGroups, readObjFiles, readPlacements, readTriangles, type Placement } from './lib/wmo.ts';
 
 const VERSION = 6; // bump when the path rules change, to work every zone out again
 const NEAR_MODEL = 30; // yards: a placed model this close to an ore site is read for its floors
@@ -24,7 +27,6 @@ const RADIUS = 600; // yards of riding searched around each site
 const NEAREST = 16; // neighbours kept per site
 const log = logger('paths');
 const dir = path.join(STATE, 'terrain');
-const rawDir = path.join(dir, 'raw');
 const outDir = path.join(OUT, 'paths');
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -33,52 +35,48 @@ if (!nodes) throw new Error('public/data/nodes.json is missing: run npm run pipe
 const hostile = readJson<HostileFile | null>(path.join(dir, 'hostile.json'), null);
 if (!hostile) throw new Error('state/terrain/hostile.json is missing: run npm run pipeline -- nodes first');
 
-// Each continent's tiles; the index is read again when the build changes.
-const tilesOf = new Map<number, [number, number, number][]>();
 // What each zone was worked out from: every file it read, with its content (sha1). Within a build these are known
 // without downloading anything; a new build may have changed any file, so the raw files are fetched again and each
 // zone's files compared.
 const done = readJson<{ build?: string; zones?: Record<string, string>; inputs?: Record<string, string[]> }>(path.join(dir, 'done.json'), {});
-const { build, sameBuild, file, shaOf, wdtOf } = await clientFiles(rawDir, done.build, log);
+const client = openClientFiles({ dataFolder: OUT, stateFolder: STATE, log }), { build } = client;
+// A list of what was read has the names these files had when the zones' keys were made.
+const shaOf = async (id: number, name: string): Promise<string> => `${name}=${await client.hashFile(id)}`;
 const zonesDone: Record<string, string> = done.zones ?? {};
-const inputsDone: Record<string, string[]> = sameBuild ? (done.inputs ?? {}) : {};
+const inputsDone: Record<string, string[]> = done.build === build ? (done.inputs ?? {}) : {};
 
 let worked = 0;
-// Placed models (caves, mines, buildings) per map: each tile's obj0 file, read once a map is needed.
-const objOf = new Map<number, [number, number, number][]>();
-const placedOf = new Map<number, Placement[]>();
+// Placed models (caves, mines, buildings), by the file that lists them.
+const placedOf = new Map<number, readonly PlacedModel[]>();
 const modelTris = new Map<number, Float32Array>(); // WMO root file -> its solid triangles in model yards
-async function placements(map: number, tiles: [number, number, number][]): Promise<Placement[]> {
-  if (!objOf.has(map)) objOf.set(map, readObjFiles(await file(await wdtOf(map), `wdt-${map}.bin`)));
-  const want = new Set(tiles.map(([c, r]) => `${c}/${r}`)), seen = new Set<number>(), out: Placement[] = [];
-  for (const [c, r, id] of objOf.get(map)!) {
-    if (!want.has(`${c}/${r}`)) continue;
+async function placements(tiles: Tile[]): Promise<PlacedModel[]> {
+  const seen = new Set<number>(), out: PlacedModel[] = [];
+  for (const { placementsId: id } of tiles) {
+    if (!id) continue;
     let list = placedOf.get(id);
-    if (!list) { list = readPlacements(await file(id, `${id}.obj0`)); placedOf.set(id, list); }
-    for (const p of list) if (!seen.has(p.uid)) { seen.add(p.uid); out.push(p); }
+    if (!list) { list = readPlacedModels(await client.readFile(id)); placedOf.set(id, list); }
+    for (const p of list) if (!seen.has(p.id)) { seen.add(p.id); out.push(p); }
   }
   return out;
 }
 /** The placed models an ore zone's paths read: those near its sites (the mines and caves they're in, buildings next to them). */
-async function nearSites(map: number, box: [number, number, number, number], tiles: [number, number, number][], sites: (readonly [NodesFile['zones'][string]['sites'][number], number])[]): Promise<Placement[]> {
+async function nearSites(box: [number, number, number, number], tiles: Tile[], sites: (readonly [NodesFile['zones'][string]['sites'][number], number])[]): Promise<PlacedModel[]> {
   const [minX, minY, maxX, maxY] = box;
   const where = sites.map(([[px, py]]) => [maxX - (py / 100) * (maxX - minX), maxY - (px / 100) * (maxY - minY)] as const);
-  return (await placements(map, tiles)).filter((p) => where.some(([x, y]) => x > p.box[0] - NEAR_MODEL && x < p.box[3] + NEAR_MODEL && y > p.box[1] - NEAR_MODEL && y < p.box[4] + NEAR_MODEL));
+  return (await placements(tiles)).filter(({ box: b }) => where.some(([x, y]) => x > b.south - NEAR_MODEL && x < b.north + NEAR_MODEL && y > b.east - NEAR_MODEL && y < b.west + NEAR_MODEL));
 }
 /** Every file a zone's paths are worked out from, with its content: the terrain tiles, and for ore the map's tile
  *  index, the tiles' model placements and the models near the sites (each model's root and group files). */
-async function inputsOf(map: number, box: [number, number, number, number], tiles: [number, number, number][], sites: Parameters<typeof nearSites>[3], models: boolean): Promise<string[]> {
+async function inputsOf(map: number, box: [number, number, number, number], tiles: Tile[], sites: Parameters<typeof nearSites>[2], models: boolean): Promise<string[]> {
   const out: string[] = [];
-  for (const [, , id] of tiles) out.push(await shaOf(id, `${id}.adt`));
+  for (const { terrainId: id } of tiles) if (id) out.push(await shaOf(id, `${id}.adt`));
   if (models) {
-    out.push(await shaOf(await wdtOf(map), `wdt-${map}.bin`));
-    if (!objOf.has(map)) objOf.set(map, readObjFiles(await file(await wdtOf(map), `wdt-${map}.bin`)));
-    const want = new Set(tiles.map(([c, r]) => `${c}/${r}`));
-    for (const [c, r, id] of objOf.get(map)!) if (want.has(`${c}/${r}`)) out.push(await shaOf(id, `${id}.obj0`));
-    const roots = [...new Set((await nearSites(map, box, tiles, sites)).map((p) => p.file))].sort((a, b) => a - b);
+    out.push(await shaOf(client.findMapIndex(map), `wdt-${map}.bin`));
+    for (const { placementsId: id } of tiles) if (id) out.push(await shaOf(id, `${id}.obj0`));
+    const roots = [...new Set((await nearSites(box, tiles, sites)).map((p) => p.fileId))].sort((a, b) => a - b);
     for (const root of roots) {
       out.push(await shaOf(root, `wmo-${root}.bin`));
-      for (const g of readGroups(await file(root, `wmo-${root}.bin`))) out.push(await shaOf(g, `wmo-${g}.bin`));
+      for (const g of readModel(await client.readFile(root)).roomFileIds) out.push(await shaOf(g, `wmo-${g}.bin`));
     }
   }
   return out;
@@ -86,8 +84,7 @@ async function inputsOf(map: number, box: [number, number, number, number], tile
 async function trianglesOf(root: number): Promise<Float32Array> {
   let t = modelTris.get(root);
   if (t) return t;
-  const groups = readGroups(await file(root, `wmo-${root}.bin`));
-  const parts = await inParallel(groups, 4, async (g) => readTriangles(await file(g, `wmo-${g}.bin`)));
+  const parts = await runInBatches(readModel(await client.readFile(root)).roomFileIds, 4, async (g) => readRoomTriangles(await client.readFile(g)));
   t = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
   let o = 0;
   for (const p of parts) { t.set(p, o); o += p.length; }
@@ -110,19 +107,16 @@ for (const [zone, z] of Object.entries(nodes.zones)) {
     const sites = z.sites.map((s, i) => [s, i] as const).filter(([s]) => s[2].some((id) => nodes.types[id]?.[1] === nk));
     const out = path.join(outDir, `${zone}${suffix}.json`), shapesOut = path.join(outDir, `${zone}${suffix}.shapes.json`);
     const doneKey = nk === 'h' ? zone : `${zone}${suffix}`;
-    const wdt = sites.length ? await wdtOf(z.map) : 0;
+    const wdt = sites.length ? client.findMapIndex(z.map) : 0;
     if (!wdt) { fs.rmSync(out, { force: true }); fs.rmSync(shapesOut, { force: true }); delete zonesDone[doneKey]; continue; }
-    if (!tilesOf.has(z.map)) tilesOf.set(z.map, readWdt(await file(wdt, `wdt-${z.map}.bin`)));
-    const [minX, minY, maxX, maxY] = z.box;
-    const tiles = tilesOf.get(z.map)!.filter(([col, row]) => {
-      const xMax = (32 - row) * TILE, yMax = (32 - col) * TILE;
-      return xMax > minX && xMax - TILE < maxX && yMax > minY && yMax - TILE < maxY;
-    });
+    const [south, east, north, west] = z.box;
+    const tiles = readTiles(await client.readFile(wdt)).filter((tile) => isOverlapping(findTileArea(tile), { south, east, north, west }));
+    const ground = tiles.filter((tile) => tile.terrainId).map(({ column, row, terrainId }) => [column, row, terrainId]);
     const mobs = hostile[zone] ?? [];
     // Herb sites by position only (as before heights were known); ore sites with their heights, and the model rules.
     const keyOf = (inputs: string[]): string => crypto.createHash('sha1').update(JSON.stringify(nk === 'h'
-      ? [VERSION, inputs, tiles, z.box, sites.map(([s]) => s.slice(0, 3)), mobs]
-      : [VERSION, ORE_VERSION, inputs, tiles, z.box, sites.map(([s]) => s), mobs])).digest('hex').slice(0, 16);
+      ? [VERSION, inputs, ground, z.box, sites.map(([s]) => s.slice(0, 3)), mobs]
+      : [VERSION, ORE_VERSION, inputs, ground, z.box, sites.map(([s]) => s), mobs])).digest('hex').slice(0, 16);
     const have = fs.existsSync(out) && fs.existsSync(shapesOut);
     // Within a build a zone's files are known; after a new one they're fetched and compared.
     if (have && zonesDone[doneKey]) {
@@ -135,15 +129,15 @@ for (const [zone, z] of Object.entries(nodes.zones)) {
     if (Date.now() - started > BUDGET) { left++; continue; }
     const t0 = Date.now();
     const inputs = await inputsOf(z.map, z.box, tiles, sites, models);
-    const chunks: TerrainChunk[] = [];
-    for (const [, , id] of tiles) chunks.push(...readAdt(await file(id, `${id}.adt`)));
+    const chunks: TerrainBlock[] = [];
+    for (const { terrainId: id } of tiles) if (id) chunks.push(...readTerrain(await client.readFile(id)));
     const g = zoneGrid(z.box, chunks);
     let floors: Floors | undefined;
     if (models) {
       // Only the models around the sites (the mines and caves they're in, buildings next to them): the rest of the zone
       // is travelled over the ground as for herbs.
-      const placed = await nearSites(z.map, z.box, tiles, sites);
-      const worlds = await inParallel(placed, 1, async (p) => place(await trianglesOf(p.file), p));
+      const placed = await nearSites(z.box, tiles, sites);
+      const worlds = await runInBatches(placed, 1, async (p) => placeTriangles(await trianglesOf(p.fileId), p));
       floors = zoneFloors(g, worlds);
     }
     const kind = classify(g, floors);
@@ -199,7 +193,7 @@ for (const [zone, z] of Object.entries(nodes.zones)) {
     zonesDone[doneKey] = keyOf(inputs);
     inputsDone[doneKey] = inputs;
     worked++;
-    log(`zone ${zone}${suffix}: ${sites.length} sites, ${tiles.length} tiles${floors ? `, ${floors.cell.length} model floor squares` : ''}, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    log(`zone ${zone}${suffix}: ${sites.length} sites, ${ground.length} tiles${floors ? `, ${floors.cell.length} model floor squares` : ''}, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   }
 }
 writeJson(path.join(dir, 'done.json'), { build, zones: zonesDone, inputs: inputsDone });

@@ -6,15 +6,15 @@
 // Which bosses groups go for is recorded: Wowhead's counts of looted corpses (source/wowhead.json). Those also tell how much
 // trash real runs kill (a boss's corpse is looted by all five, a trash mob's by one), printed beside each route's to check
 // it. The quests, and what each needs, are AllTheThings'.
-// A dungeon is worked out again only when its spawns, those counts or a client file it reads change; the raw files stay in
-// state/dungeons/raw (not kept on the branches).
+// A dungeon is worked out again only when its spawns, those counts or a client file it reads change; the client's files stay in
+// state/client (not kept on the branches).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DungeonFloors, DungeonMap, DungeonPool, DungeonPools, DungeonRuns, DungeonsFile, DungeonSpawns, DungeonSpot, MobRow, PoolChunk, Version, WowheadFile } from '../shared/types.d.ts';
 import { attDungeon, attDungeonNames, attQuests } from './lib/att.ts';
 import { loadClassic } from './lib/classic.ts';
-import { clientFiles, noting, same } from './lib/client.ts';
+import { isUnchanged, openClientFiles, trackClientFiles } from './client/client-files.ts';
 import { pictureOf, solidsOf } from './lib/dungeon-map.ts';
 import { boxOf, findRoute, floorsNear, partsOf, pullsOf, type Pack, type Run, type Spawn } from './lib/dungeon-route.ts';
 import { floorAt, spread } from './lib/inside.ts';
@@ -164,7 +164,7 @@ function runOf(name: string): { run: Run; ordered: (id: number) => boolean; rate
 }
 
 const done = readJson<{ build?: string; runs?: Record<string, { build: string; key: string; inputs: string[] }> }>(path.join(dir, 'done.json'), {});
-const client = await clientFiles(path.join(dir, 'raw'), done.build, log);
+const client = openClientFiles({ dataFolder: OUT, stateFolder: STATE, log });
 const started = Date.now(), BUDGET = (Number(process.env.DUNGEON_MINUTES) || 8) * 60_000;
 const only = process.env.DUNGEONS?.split(',');
 let worked = 0, later = 0;
@@ -177,13 +177,13 @@ for (const name of Object.keys(S.runs)) {
   const { run, ordered, rate, also, stops: quests, facts } = runOf(name), file = path.join(outDir, `${slug(name)}.json`);
   const key = crypto.createHash('sha1').update(JSON.stringify([VERSION, facts])).digest('hex').slice(0, 16), was = done.runs?.[name];
   // After a new build of the client the files it was worked out from are fetched again and compared.
-  if (was?.key === key && fs.existsSync(file) && (was.build === client.build || (await same(client, was.inputs).catch(() => false)))) { save(name, { ...was, build: client.build }); continue; }
+  if (was?.key === key && fs.existsSync(file) && (was.build === client.build || (await isUnchanged(client, was.inputs).catch(() => false)))) { save(name, { ...was, build: client.build }); continue; }
   if (Date.now() - started > BUDGET) { later++; continue; }
   try {
-    const t0 = Date.now(), from = noting(client), { map, things } = S.runs[name]!;
+    const t0 = Date.now(), from = trackClientFiles(client), { map, things } = S.runs[name]!;
     // A few dungeons have their fights listed for several difficulties, some only in part: the fullest list, the last of equals.
     const lists = new Map<string, Record<string, string>[]>();
-    for (const r of await from.client.rows('DungeonEncounter', 'MapID', map)) { const k = r.DifficultyID ?? ''; lists.set(k, [...(lists.get(k) ?? []), r]); }
+    for (const r of await from.client.findRows('DungeonEncounter', 'MapID', map)) { const k = r.DifficultyID ?? ''; lists.set(k, [...(lists.get(k) ?? []), r]); }
     const enc = [...lists.values()].reduce((a, b) => (b.length >= a.length ? b : a), []), order = new Map(enc.map((r) => [(r.Name_lang ?? '').toLowerCase(), Number(r.OrderIndex)]));
     run.order = (id) => (!ordered(id) ? -1 : ORDER[id] ?? order.get((mobs.get(id)?.[1] ?? '').toLowerCase()) ?? -1);
     const [least, most] = boxOf(run), r = findRoute(run, await solidsOf(from.client, map, [least[0], least[1], most[0], most[1]]));
@@ -235,7 +235,7 @@ for (const name of Object.keys(S.runs)) {
       run: { mobs: [...kills].map(([id, n]) => [id, round(n, 2)]), boxes: boxes.map((n) => round(n, 2)), walk: Math.round(r.yards), map: slug(name) },
     };
     writeJson(file, out);
-    save(name, { build: client.build, key, inputs: await from.inputs() });
+    save(name, { build: client.build, key, inputs: [...(await from.listInputs())] });
     worked++;
     const trash = (list: [number, number][]): number => total(list.filter(([id]) => !run.boss(id)).map(([, n]) => n));
     const recorded = total([...standing.get(name)!].filter(([id]) => !run.boss(id)).map(([id, n]) => n * rate(id)));
