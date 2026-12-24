@@ -1395,7 +1395,7 @@ async function openRoute(zone: string): Promise<void> {
   const line = legs.flatMap((l) => l[3]).join(' ').replace(/(\d+) (\d+)/g, '$1,$2');
   const lapMin = sum.lap / 60;
   // How an hour's herbs come from its plants: "31 plants, 2–6 each" (a pick is a roll; the hour counts its average).
-  const amounts = new Map(seen.flatMap((i) => sites[i]![2].flatMap((id) => nodes.types[id]?.[3] ?? [])).flatMap(([item, , , a]) => (a ? [[item, a] as const] : [])));
+  const amounts = new Map(seen.flatMap((i) => sites[i]![2].flatMap((id) => (nodes.types[id]?.[1] === g.node ? nodes.types[id]![3] : []))).flatMap(([item, , , a]) => (a ? [[item, a] as const] : [])));
   const rangeText = ([least = 1, ...chances]: number[]): string => `${least}–${least + chances.length - 1}`;
   const roll = [...amounts.values()][0];
   const gives = (id: number, u: number): string => { const n = sum.from.get(id) ?? 0; return n >= 0.5 ? `<small>${n < 10 ? +n.toFixed(1) : fmtInt(n)} ${g.node === 'h' ? 'plants' : 'veins'}${amounts.has(id) ? `, ${rangeText(amounts.get(id)!)} each` : ` × ${+(u / n).toFixed(1)}`}</small>` : ''; };
