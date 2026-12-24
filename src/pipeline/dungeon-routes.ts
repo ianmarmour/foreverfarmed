@@ -20,7 +20,7 @@ import { boxOf, findRoute, floorsNear, pullsOf, type Pack, type Run, type Spawn 
 import { floorAt, placeOf, spread } from './lib/inside.ts';
 import { OUT, ROOT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
-const VERSION = 3; // bump when the rules change, to work every dungeon out again
+const VERSION = 5; // bump when the rules change, to work every dungeon out again
 const log = logger('dungeon-routes');
 const dir = path.join(STATE, 'dungeons'), outDir = path.join(OUT, 'dungeon-maps');
 const D = readJson<DungeonsFile | null>(path.join(OUT, 'dungeons.json'), null), S = readJson<DungeonSpawns | null>(path.join(dir, 'spawns.json'), null);
@@ -64,9 +64,21 @@ const SCRIPTED: Record<number, Point | number> = {
   10264: [51.11, -266.05, 92.88], 10339: [163.62, -420.33, 110.47], 10429: 10339, 10447: 10339, 10742: 10339, 16042: [57.6, -537.3, 110.9], // Solakar; Gyth, Rend and their waves in the stadium; Valthalak
   16097: [261.1, -437.2, -120], 14351: [546, 535.3, 25.5], // Isalien, Gordok Bushwacker
 };
+/** What has to be dead before a boss can be fought, by CMaNGOS' instance scripts: its kinds of mob, how many (all, when
+ *  there's no number), and of those only the ones within 10 yards of some places. */
+const GATES: { dungeon: string; before: number; mobs: number[]; need?: number; near?: Point[] }[] = [
+  { dungeon: 'Sunken Temple', before: 5710, mobs: [5712, 5713, 5714, 5715, 5716, 5717] }, // the trolls on the balconies: Jammal'an's barrier
+  { dungeon: 'Dire Maul West', before: 11496, mobs: [11480, 11483] }, // the guards of the five pylons: Immol'thar's force field
+  { dungeon: 'Blackrock Depths', before: 9938, mobs: [9956], need: 2 }, // two torches for the Lyceum's braziers: Magmus' doors
+  { dungeon: 'Stratholme Undead', before: 10439, mobs: [10399, 10416, 10417] }, // the ziggurats' acolytes, and the abominations before Ramstein
+  { dungeon: 'Upper Blackrock Spire', before: 9816, mobs: [9818, 9819], near: [[155.3, -286.1, 70.9], [155.3, -353, 70.8], [215.2, -334.7, 76.8], [125.4, -340.5, 70.9], [228.8, -301.5, 76.9], [124.8, -298, 70.9], [192.7, -258.4, 76.9]] }, // the seven rune rooms: the way to Emberseer
+  { dungeon: 'Upper Blackrock Spire', before: 9816, mobs: [10316] }, // who holds Emberseer
+  { dungeon: 'Razorfen Kraul', before: 4422, mobs: [4625] }, // the ward keepers: Agathelos' ward
+  { dungeon: 'Uldaman', before: 2748, mobs: [4857] }, // the stone keepers: the way to Archaedas
+];
 /** The client's order of a dungeon's fights, put right: Balnazzar's, last of the living side, starts with Dathrohan, and the
- *  Unforgiven by the gate is numbered after him. */
-const ORDER: Record<number, number> = { 10812: 6600, 10516: 1500 };
+ *  Unforgiven by the gate is numbered after him; Eranikus only wakes when Jammal'an is dead. */
+const ORDER: Record<number, number> = { 10812: 6600, 10516: 1500, 5709: 8000 };
 const SURE = 0.75; // a boss at least this many runs have is there every run
 const GOAL = 0.5; // killed at least this often next to the most killed ones: what groups go for
 const NEAR = 25; // yards: chests and nodes this close to the way are taken along
@@ -112,15 +124,17 @@ function runOf(name: string): { run: Run; ordered: (id: number) => boolean; rate
   const moved = [...here.keys()].filter((id) => SCRIPTED[id]);
   // A boss counts for as often as it's there.
   const spawns = stand.filter(([id]) => !moved.includes(id)).map(([id, x, y, z, w]): Spawn => ({ id, at: [x, y, z], n: bosses.has(id) ? round(w * Math.min(1, (n.get(id) ?? 0) / sum(id)), 3) : w })).filter((s) => s.n > 0);
+  const gates = GATES.filter((x) => x.dungeon === name).map((x) => ({ before: x.before, need: x.need ?? Infinity,
+    spawns: spawns.filter((s) => x.mobs.includes(s.id) && (!x.near || x.near.some((p) => Math.hypot(p[0] - s.at[0], p[1] - s.at[1], p[2] - s.at[2]) < 12))) }));
   const brought = d.mobs.filter(([id]) => !here.has(id) || moved.includes(id));
   const scripted = brought.flatMap(([id, c]): Spawn[] => { const p = at(id); return p ? [{ id, at: p, n: c }] : []; }), also = brought.filter(([id]) => !at(id)).map(([id, c]): Spawn => ({ id, at: [0, 0, 0], n: c }));
   const fact = (id: number): { level: number; hp: number; calm: boolean } => { const m = mobs.get(id), level = m?.[3] || d.lv[1]; return { level, hp: m?.[15] || (42 * level + 40) * (m?.[4] ? 3 : 1), calm: calm.has(id) }; };
   const ids = [...new Set([...spawns, ...scripted].map((s) => s.id))], stops = questStops(name);
   const option = (id: number): boolean => bosses.has(id) && !goal(id) && (n.get(id) ?? 0) >= SURE;
   return {
-    run: { door: DOORS[name]!, spawns, scripted, quests: stops.map((s, i) => ({ key: String(i), at: s.at })), level: d.lv[1] || 60, mob: fact, boss: (id) => bosses.has(id), goal, option, order: () => -1 },
+    run: { door: DOORS[name]!, spawns, scripted, quests: stops.map((s, i) => ({ key: String(i), at: s.at })), gates, level: d.lv[1] || 60, mob: fact, boss: (id) => bosses.has(id), goal, option, order: () => -1 },
     // One a quest summons has no place in the order.
-    ordered: (id) => here.has(id) || listed.has(id) || !!ORDER[id], rate, also, stops, facts: [map, DOORS[name], spawns, scripted, also, stops, d.lv, ids.map((id) => [id, fact(id), bosses.has(id), goal(id)]), S!.runs[name]!.things, d.boxes.map((b) => b[5])],
+    ordered: (id) => here.has(id) || listed.has(id) || !!ORDER[id], rate, also, stops, facts: [map, DOORS[name], spawns, scripted, also, stops, gates, d.lv, ids.map((id) => [id, fact(id), bosses.has(id), goal(id)]), S!.runs[name]!.things, d.boxes.map((b) => b[5])],
   };
 }
 
@@ -185,7 +199,7 @@ for (const name of Object.keys(S.runs)) {
     const trash = (list: [number, number][]): number => total(list.filter(([id]) => !run.boss(id)).map(([, n]) => n));
     const recorded = total([...standing.get(name)!].filter(([id]) => !run.boss(id)).map(([id, n]) => n * rate(id)));
     log(`${name}: ${pulls.length} pulls, ${left.length} packs left; trash ${Math.round(trash(out.run.mobs))} of ${Math.round(trash(D[name]!.mobs))} (recorded ${Math.round(recorded)}), ${Math.round(r.yards)} yards, ${squares.length} floor squares, ${pieces} pictures, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-    log(`   ${pulls.filter((p) => p.boss).map((p) => nameOf(p.boss)).join(' > ')}${r.skipped.length ? ` | skipped: ${r.skipped.map(nameOf).join(', ')}` : ''}${r.quests.length ? ` | quests: ${r.quests.map((q) => quests[+q.key]!.target).join(', ')}` : ''}`);
+    log(`   ${pulls.filter((p) => p.boss).map((p) => nameOf(p.boss)).join(' > ')}${r.skipped.length ? ` | skipped: ${r.skipped.map(nameOf).join(', ')}` : ''}${r.missed.length ? ` | CAN'T REACH: ${[...new Set(r.missed)].map(nameOf).join(', ')}` : ''}${r.quests.length ? ` | quests: ${r.quests.map((q) => quests[+q.key]!.target).join(', ')}` : ''}`);
     if (missing.length) log(`   nowhere on the map: ${missing.map((m) => `${nameOf(m.id)} ${round(m.n, 2)}`).join(', ')}`);
   } catch (e) {
     log(`${name}: ${e instanceof Error ? e.message : e} (kept as it was)`);

@@ -169,38 +169,46 @@ export function reachable(g: Inside, from: number): Uint8Array {
   }
   return ok;
 }
-/** A jump onto a part of the dungeon no walk leads to: from the nearest edge that can be reached (up to LEAP yards across,
- *  a yard up at most), and the shortest jump down from it when there's no way back. False: none found. */
-const LEAP = 5, FALL = 60; // yards; a long fall ends in water
-export function leapTo(g: Inside, ok: Uint8Array, floor: number): boolean {
-  const part = reachable(g, floor), span = Math.ceil(LEAP / CELL);
-  const jump = (from: Uint8Array, to: Uint8Array, down: number): [number, number] | null => {
-    let best = Infinity, link: [number, number] | null = null;
+/** Marks every floor that can be walked to and from this one (no drops). */
+export function markWalk(g: Inside, floor: number, seen: Uint8Array): void {
+  const queue = [floor];
+  seen[floor] = 1;
+  for (let i; (i = queue.pop()) !== undefined;) for (let d = 0; d < 8; d++) { const j = g.next[i * 8 + d]!; if (j >= 0 && !seen[j]) { seen[j] = 1; queue.push(j); } }
+}
+/** Jumps to and from a floor no walk joins to the entrance: from the nearest edges that can be reached (up to LEAP yards
+ *  across, HOP up at most), and back out the same way when there's none (a pit's rim, or a long fall that ends in water).
+ *  False: it can't be reached. */
+const LEAP = 5, HOP = 1.6, FALL = 60; // yards
+export function leapTo(g: Inside, door: number, floor: number): boolean {
+  const span = Math.ceil(LEAP / CELL);
+  const jump = (from: Uint8Array, to: Uint8Array, down: number): boolean => {
+    let best = Infinity, links: [number, number, number][] = [];
     for (let i = 0; i < from.length; i++) {
-      if (!from[i] || to[i] || g.room[i]! > 1) continue;
+      if (!from[i] || g.room[i]! > 1) continue;
       const slot = [0, 1, 2, 3].find((d) => g.drop[i * 4 + d]! < 0);
       if (slot === undefined) continue;
       const r = (g.cell[i]! / g.cols) | 0, k = g.cell[i]! - r * g.cols;
+      let near = Infinity, there = -1;
       for (let rr = Math.max(0, r - span); rr <= Math.min(g.rows - 1, r + span); rr++)
         for (let kk = Math.max(0, k - span); kk <= Math.min(g.cols - 1, k + span); kk++) {
           const flat = Math.hypot(rr - r, kk - k) * CELL, c = rr * g.cols + kk;
           if (flat > LEAP) continue;
           for (let j = g.start[c]!; j < g.start[c + 1]!; j++) {
-            const fall = g.z[i]! - g.z[j]!;
-            if (!to[j] || from[j] || fall < -1 || fall > down || flat + Math.abs(fall) >= best) continue;
-            best = flat + Math.abs(fall); link = [i * 4 + slot, j];
+            const fall = g.z[i]! - g.z[j]!, far = flat + Math.abs(fall);
+            if (to[j] && !from[j] && fall >= -HOP && fall <= down && far < near) { near = far; there = j; }
           }
         }
+      if (near > best + 0.5) continue;
+      best = Math.min(best, near); links.push([i * 4 + slot, there, near]);
     }
-    return link;
+    links = links.filter((l) => l[2] <= best + 0.5);
+    for (const [at, j] of links) g.drop[at] = j;
+    return links.length > 0;
   };
-  const there = jump(ok, part, DROP);
-  if (!there) return false;
-  g.drop[there[0]] = there[1];
-  let back = false;
-  for (let i = 0; i < part.length && !back; i++) back = !!part[i] && !!ok[i];
-  const down = back ? null : jump(part, ok, FALL);
-  if (down) g.drop[down[0]] = down[1];
+  const ok = reachable(g, door);
+  if (!ok[floor] && !jump(ok, reachable(g, floor), DROP)) return false;
+  const part = reachable(g, floor);
+  if (!part[door]) jump(part, reachable(g, door), FALL);
   return true;
 }
 /** Yards on foot from the nearest of some floors to every floor (Infinity: further than `max`). */

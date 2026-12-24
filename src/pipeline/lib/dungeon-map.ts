@@ -86,7 +86,8 @@ export async function pictureOf(client: ClientFiles, map: number, area: Area, us
   });
   // Pasted pixel by pixel: pieces hang over the edges, and an empty (see-through) pixel leaves what's below it.
   const out = Buffer.alloc(W * H * 4);
-  for (const p of pieces)
+  for (const p of pieces) {
+    if (!p.data.some((v, i) => (i & 3) !== 3 && v)) continue; // a room saved without a picture is black
     for (let y = Math.max(0, -p.top); y < p.height && p.top + y < H; y++)
       for (let x = Math.max(0, -p.left); x < p.width && p.left + x < W; x++) {
         const i = (y * p.width + x) * 4, o = ((p.top + y) * W + p.left + x) * 4, a = p.data[i + 3]!;
@@ -94,5 +95,6 @@ export async function pictureOf(client: ClientFiles, map: number, area: Area, us
         for (let k = 0; k < 3; k++) out[o + k] = Math.round((p.data[i + k]! * a + out[o + k]! * (255 - a)) / 255);
         out[o + 3] = Math.max(a, out[o + 3]!);
       }
+  }
   return { image: sharp(out, { raw: { width: W, height: H, channels: 4 } }), scale, pieces: pieces.length };
 }
