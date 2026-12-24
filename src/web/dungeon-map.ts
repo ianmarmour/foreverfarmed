@@ -33,7 +33,8 @@ export interface DungeonMapView { full: (on: boolean) => void; go: (pull: number
 export const pullColor = (i: number, light = 62, alpha = 1): string => `hsl(${(i * 47 + 8) % 360} 78% ${light}% / ${alpha})`;
 export const clock = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const PLAY = 'M4 2l12 7-12 7z', PAUSE = 'M3 2h4v14H3zM11 2h4v14h-4z';
-const PLAYBACK = 26; // times as fast as the run
+const WALKING = 10, FIGHTING = 30; // times as fast as the run
+const CLOSE = 170, GLIDE = 0.22; // while it plays the camera stays over the group: from this many yards, once it has glided there (seconds)
 const LENS = 0.46; // half the camera's angle
 const TILTED = 0.95, ABOVE = Math.PI / 2 - 0.0001;
 const STOREY = 9; // yards up or down that are still the same floor
@@ -99,6 +100,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
   /* ---- camera: looks at (x, y, z) from `far` yards, turned by yaw, tilted by pitch; x east, y south, z up ---- */
   const heights = way.map((p) => p[2]).sort((a, b) => a - b), middle = heights[heights.length >> 1]!;
   const cam = { x: 0, y: 0, z: 0, yaw: 0, pitch: ABOVE, far: 400 };
+  let follow = false, nearing = false, off: Point = [0, 0, 0]; // over the group, still coming closer, and how far off it yet
   let W = 1, H = 1, dpr = 1, flat = true, matrix = new Float32Array(16);
   const times = (a: number[], b: number[]): Float32Array<ArrayBuffer> => {
     const out = new Float32Array(16);
@@ -118,7 +120,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     const h = flat ? 0 : z, m = matrix, w = m[3]! * x + m[7]! * y + m[11]! * h + m[15]!;
     return [((m[0]! * x + m[4]! * y + m[8]! * h + m[12]!) / w) * (W / 2) + W / 2, H / 2 - ((m[1]! * x + m[5]! * y + m[9]! * h + m[13]!) / w) * (H / 2), w];
   };
-  const zoom = (by: number): void => { cam.far = Math.max(NEAREST, Math.min(FARTHEST, cam.far * by)); dirty = true; };
+  const zoom = (by: number): void => { nearing = false; cam.far = Math.max(NEAREST, Math.min(FARTHEST, cam.far * by)); dirty = true; };
   const pan = (dx: number, dy: number): void => {
     const k = (cam.far * 2 * Math.tan(LENS)) / H, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), q = dy / Math.max(0.35, Math.sin(cam.pitch));
     cam.x -= (dx * c - q * s) * k; cam.y -= (dx * s + q * c) * k; dirty = true;
@@ -365,24 +367,45 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     for (const b of box.querySelectorAll<HTMLElement>('[data-part]')) b.setAttribute('aria-pressed', String(Number(b.dataset.part) === to));
     if (look && flat) fit();
   };
+  /** Where the group is now. */
+  const group = (): Point => { const [i, f] = place(now), a = track[i]![0], b = track[Math.min(i + 1, track.length - 1)]![0]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, flat ? 0 : a[2] + (b[2] - a[2]) * f]; };
+  /** The camera over the group, `secs` after it last was. */
+  const accompany = (secs: number): void => {
+    const left = Math.exp(-secs / GLIDE), at = group();
+    off = [off[0] * left, off[1] * left, off[2] * left];
+    [cam.x, cam.y, cam.z] = [at[0] + off[0], at[1] + off[1], at[2] + off[2]];
+    if (nearing) cam.far += (CLOSE - cam.far) * (1 - left);
+  };
 
   /* ---- time ---- */
   const tick = (): void => {
     const isDone = (i: number): boolean => now >= starts[i]! + pulls[i]!.secs && now > 0;
     nowText.innerHTML = `${clock(now)} · <b>${run.money(pulls.reduce((s, p, i) => s + (isDone(i) ? p.gold : 0), 0))}</b>`;
     on.time(isDone, now, playing);
-    if (now > 0) showPart(track[place(now)[0]]![2]); // the map goes along with the group
+    if (now > 0) showPart(track[place(now)[0]]![2], !follow); // the map goes along with the group
+    if (follow) accompany(0);
     dirty = true;
   };
   const play = (yes: boolean): void => {
     playing = yes;
+    if (yes) {
+      const at = group();
+      follow = true; nearing = cam.far > CLOSE; off = [cam.x - at[0], cam.y - at[1], cam.z - at[2]];
+    }
     playButton.setAttribute('aria-label', yes ? 'Pause' : 'Play the run');
     playButton.querySelector('path')!.setAttribute('d', yes ? PAUSE : PLAY);
   };
   let last = 0;
   const loop = (time: number): void => {
     if (!box.isConnected) return; // the panel shows something else now
-    if (playing) { now = Math.min(end, now + ((time - last) / 1000) * PLAYBACK); if (now >= end) play(false); slider.value = String((now / end) * 1000); tick(); }
+    if (playing) {
+      const secs = (time - last) / 1000, fighting = pulls.some((p, i) => now >= starts[i]! && now < starts[i]! + p.secs);
+      now = Math.min(end, now + secs * (fighting ? FIGHTING : WALKING));
+      if (now >= end) play(false);
+      slider.value = String((now / end) * 1000);
+      if (follow) accompany(secs);
+      tick();
+    }
     last = time;
     if (dirty && W > 1) draw();
     requestAnimationFrame(loop);
@@ -408,8 +431,8 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     if (p) {
       const dx = e.clientX - p.x, dy = e.clientY - p.y, other = [...down].find(([id]) => id !== e.pointerId)?.[1];
       moved += Math.abs(dx) + Math.abs(dy);
-      if (other) { const d = Math.hypot(e.clientX - other.x, e.clientY - other.y); if (pinch) zoom(pinch / d); pinch = d; pan(dx / 2, dy / 2); }
-      else if (flat || p.button === 2 || e.shiftKey) pan(dx, dy);
+      if (other) { const d = Math.hypot(e.clientX - other.x, e.clientY - other.y); if (pinch) zoom(pinch / d); pinch = d; if (!follow) pan(dx / 2, dy / 2); }
+      else if (flat || p.button === 2 || e.shiftKey) { if (moved >= 6) follow = false; if (!follow) pan(dx, dy); } // dragged away from the group
       else { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.2, Math.min(ABOVE, cam.pitch + dy * 0.005)); dirty = true; }
       p.x = e.clientX; p.y = e.clientY; tip.hidden = true;
       return;
@@ -444,7 +467,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
       '+': () => zoom(0.88), '=': () => zoom(0.88), '-': () => zoom(1.14),
     };
     const key = keys[e.key];
-    if (key) { e.preventDefault(); key(); dirty = true; }
+    if (key) { e.preventDefault(); if (flat && e.key.startsWith('Arrow')) follow = false; key(); dirty = true; }
   });
   box.addEventListener('click', (e) => {
     const button = (e.target as Element).closest<HTMLElement>('[data-step], [data-view], [data-part]');
@@ -456,7 +479,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
         for (const b of box.querySelectorAll<HTMLElement>('[data-view]')) b.setAttribute('aria-pressed', String(b === button));
         const switches = box.querySelector<HTMLElement>('.dm-parts');
         if (switches) switches.hidden = tilt;
-        fit();
+        if (follow && playing) accompany(9); else fit();
       };
       if (!tilt || draw3d) show();
       else {
@@ -481,6 +504,7 @@ export function showDungeonMap(box: HTMLElement, run: MapRun, on: MapEvents): Du
     point: (pull) => { pointed = pull; dirty = true; },
     go: (pull) => {
       const p = pulls[pull]!;
+      follow = false;
       showPart(partAt(p.at), false);
       const at = p.dots.length ? p.dots.map((d) => d.at) : [way[p.at]!];
       cam.x = mean(at.map((q) => q[0])); cam.y = mean(at.map((q) => q[1])); cam.z = flat ? 0 : at[0]![2]; cam.far = Math.min(cam.far, 150);
