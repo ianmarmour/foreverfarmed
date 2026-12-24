@@ -5,7 +5,7 @@
 // the 1.12 tables (every lootable object's spawns, with its map, and its loot table): Forever's new dungeons have none.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { DungeonsFile, DungeonSpawns, ItemRow, MobRow, RealsFile, WowheadFile } from '../shared/types.d.ts';
+import type { DungeonsFile, DungeonSpawns, ItemRow, MobRow, NodesFile, RealsFile, WowheadFile } from '../shared/types.d.ts';
 import { attDungeon, type AttDungeon } from './lib/att.ts';
 import { loadClassic } from './lib/classic.ts';
 import { PINNED, spotsOf } from './lib/pinned.ts';
@@ -19,6 +19,7 @@ const W = await new Sources(path.join(STATE, 'src')).wago();
 const mobs = readJson<MobRow[]>(path.join(OUT, 'loot', 'mobs.json'), []);
 if (!mobs.length) throw new Error('public/data/loot/mobs.json is missing: run npm run loot first');
 
+const N = readJson<NodesFile>(path.join(OUT, 'nodes.json'), { types: {}, zones: {} }); // what a herb or ore node gives (nodes.ts)
 // Which objects are herb or ore nodes, and the skill each needs (the client's Lock table, as in nodes.ts).
 const lockSkill = new Map<number, ['h' | 'o', number]>();
 for (const r of W.Lock)
@@ -169,10 +170,11 @@ function entry(name: string, map: number, list: MobRow[], countOf: (m: MobRow) =
   for (const [id, n] of count) {
     const o = C.objects[id];
     if (!o) continue;
-    // What one opening gives, quest items left out: [item, units].
-    const loot = Object.entries(o.loot).filter(([, e]) => e.length < 3).map(([item, e]): [number, number] => [+item, round(e[1], 3)]).filter(([, u]) => u > 0);
+    const lock = lockSkill.get(o.lock), node = lock?.[1] ? N.types[id] : undefined;
+    // What one opening (a picked herb, a vein mined out) gives, quest items left out: [item, units].
+    const loot = node ? node[3].map(([item, , u]): [number, number] => [item, round(u * node[5], 3)])
+      : Object.entries(o.loot).filter(([, e]) => e.length < 3).map(([item, e]): [number, number] => [+item, round(e[1], 3)]).filter(([, u]) => u > 0);
     if (!loot.length) continue;
-    const lock = lockSkill.get(o.lock);
     const kind = lock?.[1] ? lock[0] : CHEST.test(o.name) ? 'c' : 'g';
     boxes.push([o.name, kind, lock?.[1] ?? 0, round(n, 2), loot, +id]);
   }
