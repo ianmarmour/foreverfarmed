@@ -155,7 +155,8 @@ export interface PathsFile {
    *  [site, yards ridden, yards swum, the leg's shape (an index into the zone's shapes file), seconds lost to mobs on
    *  the way, at lib/paths.ts's REF_DPS, and the health of the ordinary mobs fought in them (both absent: none)] */
   legs: Record<string, ([number, number, number, number] | [number, number, number, number, number, number])[]>[];
-  /** site -> what a gatherer fights there: [health of the ordinary mobs in reach, elites in reach] (absent: none) */
+  /** site -> what a gatherer fights there: [health of the mobs in reach, 1 if that pull would overwhelm a character at
+   *  the reference DPS and health (the site is skipped)] (absent: none) */
   fight?: Record<string, [number, number]>;
 }
 
@@ -191,7 +192,7 @@ export type RouteLines = [number, number, number, number[]][][];
 
 /** Mobs that attack a level-60 gatherer, per zone (state/terrain/hostile.json, made by nodes.ts for paths.ts):
  *  [x %, y % of the zone map, level, health, elite (1) or not (0)]. */
-export type HostileFile = Record<string, [number, number, number, number, number][]>;
+export type HostileFile = Record<string, [number, number, number, number, number, number][]>;
 /** fights.json (nodes.ts): what comes into a pull when farming a mob. pulls: npc -> [its spawn points, [how many of
  *  them, [other npc, how many of it come][]][]] (points where nothing else comes aren't listed); mobs: each npc that
  *  comes -> [health, melee damage a second, 1 if elite]. */

@@ -39,8 +39,16 @@ export interface Leg {
 export const aggroRadius = (level: number): number => Math.max(5, 20 + level - 60);
 /** What a mob costs a rider who passes through its aggro radius: it chases, dazes and dismounts, so it's fought (its
  *  health at REF_DPS, the damage a second paths and loops are worked out at; a page rescales to its own), then the rider
- *  remounts. An elite costs a fixed half minute (slipped away from, or fought with help). */
-export const REF_DPS = 350, REMOUNT_SECS = 3, ELITE_PASS_SECS = 30;
+ *  remounts, elites the same. A mob that would overwhelm the rider (more damage before it dies than REF_HEALTH) can't be
+ *  fought: its aggro circle is a wall that paths go around (WALL_SECS a yard, unless there's no other way). */
+export const REF_DPS = 350, REF_HEALTH = 5000, REMOUNT_SECS = 3, WALL_SECS = 120;
+/** Damage taken from a pull of [health, damage a second] mobs at this DPS: killed one at a time in the order that takes
+ *  least (the most damage a second of fighting first), each hitting until it's dead. */
+export function pullDamage(list: [number, number][], dps = REF_DPS): number {
+  let t = 0, dmg = 0;
+  for (const [hp, d] of [...list].sort((a, b) => b[1] / Math.max(1, b[0]) - a[1] / Math.max(1, a[0]))) { t += hp / dps; dmg += d * t; }
+  return dmg;
+}
 
 /** Each square's cost for mobs, a yard: seconds (secs) and the health fought (hp). A mob adds its pass cost spread over
  *  its aggro circle's width, so riding straight through costs the whole fight and clipping its edge a share. Overlapping
@@ -48,8 +56,9 @@ export const REF_DPS = 350, REMOUNT_SECS = 3, ELITE_PASS_SECS = 30;
 export interface MobCost { secs: Float32Array; hp: Float32Array }
 export function danger(g: ZoneGrid, mobs: HostileFile[string]): MobCost {
   const secs = new Float32Array(g.rows * g.cols), hpYard = new Float32Array(g.rows * g.cols);
-  for (const [px, py, level, hp, elite] of mobs) {
-    const R = aggroRadius(level), perYard = (elite ? ELITE_PASS_SECS : hp / REF_DPS + REMOUNT_SECS) / (2 * R), hpPer = elite ? 0 : hp / (2 * R);
+  for (const [px, py, level, hp, , dps] of mobs) {
+    const wall = pullDamage([[hp, dps]]) > REF_HEALTH;
+    const R = aggroRadius(level), perYard = wall ? WALL_SECS : (hp / REF_DPS + REMOUNT_SECS) / (2 * R), hpPer = wall ? 0 : hp / (2 * R);
     const r0 = (py / 100) * g.rows, k0 = (px / 100) * g.cols, span = Math.ceil(R / UNIT);
     for (let r = Math.max(0, Math.floor(r0) - span); r <= Math.min(g.rows - 1, Math.floor(r0) + span); r++)
       for (let k = Math.max(0, Math.floor(k0) - span); k <= Math.min(g.cols - 1, Math.floor(k0) + span); k++)

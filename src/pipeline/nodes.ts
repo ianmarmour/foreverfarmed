@@ -203,6 +203,44 @@ for (const [kind, data, sec] of [['h', GM.herbs, 'Herb Gathering'], ['o', GM.ore
     }
   }
 }
+// Nodes that grow in each other's places. GatherMate2 lists a spot once per node seen there, its position rounded to a
+// tenth of a percent of the map (3.5 yards) and taken where the gatherer stood. Two nodes that don't share spawn points
+// are seen within PIN_YARDS of each other about 1% of the time (311 pairs in 1.12's zones); in Mount Hyjal Demonsage is on
+// Mountain Silversage's spots 35% of the time and Heavy Thorium on Rich Thorium's 98%. Those are one set of spots that
+// grow one or the other, and a spot only one has been seen on so far grows both all the same. How often each: with a
+// spots seen as the first, b as the second and both as either, a share both / b of all spots has been seen as the first,
+// and that takes -ln(1 - both / b) sightings a spot (Poisson); the two rates side by side are the mix.
+const PIN_YARDS = 10, SHARED = 0.2, MIN_SPOTS = 25;
+for (const [zone, z] of Object.entries(out.zones)) {
+  if (questieZones.has(zone)) continue;
+  const yx = (z.box[3] - z.box[1]) / 100, yy = (z.box[2] - z.box[0]) / 100;
+  const near = (a: [number, number, ...unknown[]], b: [number, number, ...unknown[]]): boolean => Math.hypot((a[0] - b[0]) * yx, (a[1] - b[1]) * yy) <= PIN_YARDS;
+  const ids = Object.keys(z.up).map(Number), used = new Set<number>();
+  for (const a of ids) for (const b of ids) {
+    if (a === b || used.has(a) || used.has(b) || out.types[a]![1] !== out.types[b]![1]) continue;
+    const A = z.sites.filter((s) => s[2].includes(a)), B = z.sites.filter((s) => s[2].includes(b));
+    if (A.length > B.length || A.length < MIN_SPOTS) continue;
+    const both = A.filter((s) => B.some((t) => near(s, t))).length;
+    if (both / A.length < SHARED) continue;
+    used.add(a).add(b);
+    const rate = (seen: number, of: number): number => -Math.log(1 - Math.min(seen / of, 1 - 0.5 / of)); // seen on every one: half a spot short
+    const ra = rate(both, B.length), rb = rate(both, A.length), mix = ra / (ra + rb);
+    // One site per spot, the first position kept.
+    const merged: typeof z.sites = [];
+    for (const s of z.sites) {
+      if (!s[2].includes(a) && !s[2].includes(b)) { merged.push(s); continue; }
+      const at = merged.find((t) => t[2].includes(a) && near(s, t));
+      if (at) { for (const id of s[2]) if (!at[2].includes(id)) at[2].push(id); }
+      else { for (const id of [a, b]) if (!s[2].includes(id)) s[2].push(id); merged.push(s); }
+    }
+    z.sites = merged;
+    // A spot's chance of each is its share up over the nodes it can be: the pair's share up, by the mix instead of half and half.
+    const share = z.up[b]!;
+    z.up[a] = round(2 * share * mix, 3);
+    z.up[b] = round(2 * share * (1 - mix), 3);
+    log(`${maps[zone]?.[1]}: ${out.types[a]![0]} and ${out.types[b]![0]} grow on the same spots (${both} of ${A.length} seen on both): ${Math.round(mix * 100)}% ${out.types[a]![0]}`);
+  }
+}
 for (const [zone, z] of Object.entries(out.zones)) if (!z.sites.length) delete out.zones[zone]; // only nodes we don't know
 log(`GatherMate2_Data: ${gmPoints} points in zones QuestieDB has none for${gmUnknown ? `, ${gmUnknown} of nodes we don't know` : ''}`);
 
@@ -235,6 +273,7 @@ const typicalHp = (level: number, elite: number): number => {
 };
 const hostile: HostileFile = {};
 let hostiles = 0;
+const dpsOf = dpsByLevel(C);
 // The same mobs in every zone with a map, with their NPC, for Grinding's fights (below): [x yd, y yd, radius, hp, elite, npc]
 const attackers = new Map<string, [number, number, number, number, number, number][]>();
 const hpOf = new Map<number, number>(), eliteOf = new Map<number, number>(), levelOf = new Map<number, number>();
@@ -262,7 +301,7 @@ for (const id of new Set([...Q.npc.keys(), ...N.keys()])) {
     const yd = attacks(template, zone) ? yardsOf(zone) : null;
     if (yd) for (const [px, py] of pts) if (px !== undefined && py !== undefined && px >= 0) (attackers.get(zone) ?? attackers.set(zone, []).get(zone)!).push([px * yd[0], py * yd[1], aggroRadius(level), hp, elite, id]);
     if (!out.zones[zone] || !attacks(template, zone)) continue;
-    for (const [px, py] of pts) if (px !== undefined && py !== undefined && px >= 0) { (hostile[zone] ??= []).push([round(px, 2), round(py, 2), level, hp, elite]); hostiles++; }
+    for (const [px, py] of pts) if (px !== undefined && py !== undefined && px >= 0) { (hostile[zone] ??= []).push([round(px, 2), round(py, 2), level, hp, elite, C.creatures[id]?.dps ?? dpsOf(level, elite === 1)]); hostiles++; }
   }
 }
 for (const list of Object.values(hostile)) list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -282,7 +321,6 @@ for (const [zone, list] of attackers) {
   list.forEach((a, i) => { const k = `${Math.floor(a[0] / CELL)},${Math.floor(a[1] / CELL)}`; (g.get(k) ?? g.set(k, []).get(k)!).push(i); });
   grid.set(zone, g);
 }
-const dpsOf = dpsByLevel(C);
 const fights: FightsFile = { mobs: {}, pulls: {} };
 for (const id of new Set([...Q.npc.keys(), ...N.keys()])) {
   const q = Q.npc.get(id), x = N.get(id);

@@ -10,14 +10,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { HostileFile, NodesFile, PathsFile, ShapesFile } from '../shared/types.d.ts';
 import { zoneFloors, type Floors } from './lib/floors.ts';
-import { aggroRadius, classify, danger, safeFall, standAt, traveller } from './lib/paths.ts';
+import { REF_HEALTH, aggroRadius, classify, danger, pullDamage, safeFall, standAt, traveller } from './lib/paths.ts';
 import { TILE, UNIT, readAdt, readWdt, zoneGrid, type TerrainChunk } from './lib/terrain.ts';
 import { parseCsv } from './lib/sources.ts';
 import { OUT, STATE, fetchRetry, logger, readJson, writeJson } from './lib/util.ts';
 import { place, readGroups, readObjFiles, readPlacements, readTriangles, type Placement } from './lib/wmo.ts';
 
 const WAGO = 'https://wago.tools';
-const VERSION = 5; // bump when the path rules change, to work every zone out again
+const VERSION = 6; // bump when the path rules change, to work every zone out again
 const NEAR_MODEL = 30; // yards: a placed model this close to an ore site is read for its floors
 const ORE_VERSION = 2; // bump when the cave and model floor rules change, to work every zone's ore paths out again
 const FALLS = [0, 0.5, 0.9]; // share of health a drop may cost: none (14.6 yd), half (42 yd), 90% (64 yd)
@@ -210,15 +210,15 @@ for (const [zone, z] of Object.entries(nodes.zones)) {
     const targets = new Set(siteAt.keys());
     const go = traveller(g, kind, floors, mobs.length ? danger(g, mobs) : undefined);
     // What a gatherer fights at each site: the mobs whose aggro radius reaches where they stand to gather (dismounted,
-    // they come): the health of the ordinary ones, and how many elites.
+    // they come), elites the same: their health, and whether that pull would overwhelm the gatherer (the site is skipped).
     const fight: NonNullable<PathsFile['fight']> = {};
     stand.forEach((st, i) => {
       if (st === null || !mobs.length) return;
       const c = st < g.rows * g.cols ? st : floors!.cell[st - g.rows * g.cols]!, r = (c / g.cols) | 0, k = c - r * g.cols;
-      let hp = 0, elites = 0;
-      for (const [px, py, level, mhp, elite] of mobs)
-        if (Math.hypot((py / 100) * g.rows - r - 0.5, (px / 100) * g.cols - k - 0.5) * UNIT <= aggroRadius(level)) { if (elite) elites++; else hp += mhp; }
-      if (hp || elites) fight[sites[i]![1]] = [hp, elites];
+      const pull: [number, number][] = [];
+      for (const [px, py, level, mhp, , dps] of mobs)
+        if (Math.hypot((py / 100) * g.rows - r - 0.5, (px / 100) * g.cols - k - 0.5) * UNIT <= aggroRadius(level)) pull.push([mhp, dps]);
+      if (pull.length) fight[sites[i]![1]] = [pull.reduce((s, [h]) => s + h, 0), pullDamage(pull) > REF_HEALTH ? 1 : 0];
     });
     const legs: PathsFile['legs'] = FALLS.map(() => ({}));
     const shapes: number[][] = [], shapeId = new Map<string, number>();
