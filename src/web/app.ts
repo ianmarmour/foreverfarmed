@@ -2,7 +2,7 @@
 // data/h/<region>-<house>.json (one auction house, refreshed hourly). Compiled to public/app.js by `npm run web`.
 // Views live in the URL hash as plain names: #us-110, #us-110-items, #us-110-mob-1837, #us-110-item-2589.
 import type {
-  Category, DungeonsFile, FightsFile, HouseFile, Icons, ItemRow, Items, Kind, Maps, Meta, MobRow, MobSource, Names, NodesFile, PoolChunk, PoolEntry, RouteLines, RoutesIndex, RouteSummary, Source, SourceKind, Tips, Version,
+  Category, DungeonsFile, FightsFile, HouseFile, Icons, ItemRow, Items, Kind, Maps, Meta, MobRow, MobSource, Names, NodesFile, PoolChunk, PoolEntry, RealsFile, RouteLines, RoutesIndex, RouteSummary, Source, SourceKind, Tips, Version,
 } from '../shared/types.d.ts';
 
 /** A panel to go back to: a mob's, a route's or a dungeon's, scrolled where it was, with its own way back (up). */
@@ -1078,10 +1078,10 @@ function openRouteNamed(name: string): void {
   else H.want = name;
 }
 window.addEventListener('popstate', () => { if (S.meta) show(readPath(location.pathname)); });
-interface Saved { h?: string; lang?: string; mf?: string[]; d?: number; c?: number; ly?: number; tr?: number; gd?: number; db?: string; dg?: string; hl?: number }
+interface Saved { h?: string; lang?: string; mf?: string[]; d?: number; c?: number; ly?: number; tr?: number; gd?: number; db?: string; dg?: string; dr?: string; hl?: number }
 function save(): void {
   try {
-    const s: Saved = { h: S.house?.key, lang: S.lang, mf: [...S.mfilters], d: S.dps, c: S.cut, ly: S.hops, tr: S.travel, hl: S.health, gd: S.gdps, db: $<HTMLSelectElement>('#dboxes').value, dg: $<HTMLSelectElement>('#dgather').value };
+    const s: Saved = { h: S.house?.key, lang: S.lang, mf: [...S.mfilters], d: S.dps, c: S.cut, ly: S.hops, tr: S.travel, hl: S.health, gd: S.gdps, db: $<HTMLSelectElement>('#dboxes').value, dg: $<HTMLSelectElement>('#dgather').value, dr: $<HTMLSelectElement>('#dreals').value };
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch { /* storage unavailable: preferences just aren't remembered */ }
 }
@@ -1597,6 +1597,7 @@ const DRINK_SHARE = 0.25; // seconds of drinking for each second of fighting (15
 const OPEN_SECS = 3; // opening a chest or picking up loot on the ground, or gathering a node
 const D = {
   data: null as DungeonsFile | null,
+  reals: null as RealsFile | null,
   rows: [] as DungeonRow[],
   sort: null as Sort | null,
   q: '',
@@ -1615,7 +1616,7 @@ interface DungeonRow {
   /** the run's time by what it's spent on */
   time: { fight: number; walk: number; loot: number; drink: number; open: number };
   /** copper a run for the whole group, by where it comes from (trash and bosses: their items; coin: every mob's) */
-  trash: number; boss: number; coin: number; chest: number; ground: number; gather: number;
+  trash: number; boss: number; coin: number; chest: number; ground: number; gather: number; real: number;
   perRun: number; perHour: number; bosses: DungeonBoss[]; boxes: DungeonBox[]; top: number[];
   /** runs an hour, and every drop of its bosses, and of its trash, combined: [item, units a run] */
   runs: number; pools: { boss: [number, number][]; trash: [number, number][] };
@@ -1640,11 +1641,13 @@ function computeDungeons(): void {
   if (!D.data) return;
   const rowOf = new Map(S.mobRows.map((r) => [r.id, r]));
   const boxesOn = $<HTMLSelectElement>('#dboxes').value !== '0', gatherOn = $<HTMLSelectElement>('#dgather').value;
+  // A Real is worth its share of the crate it helps buy; every player gets their own.
+  const realV = $<HTMLSelectElement>('#dreals').value === '1' && D.reals ? D.reals.items.reduce((v, [item, u]) => v + u * unitValue(item), 0) / D.reals.cost : 0;
   D.rows = Object.entries(D.data).map(([name, d]): DungeonRow => {
     const group = d.group ?? GROUP, gdps = (S.gdps * group) / GROUP;
-    let secs = 0, trash = 0, boss = 0, coin = 0, chest = 0, ground = 0, gather = 0, kills = 0, fight = 0, rolls = 0;
+    let secs = 0, trash = 0, boss = 0, coin = 0, chest = 0, ground = 0, gather = 0, kills = 0, fight = 0, rolls = 0, real = 0;
     const bosses: DungeonBoss[] = [], drops = new Map<number, number>(), units = { boss: new Map<number, number>(), trash: new Map<number, number>() };
-    const listed = new Set(d.bosses);
+    const listed = new Set(d.bosses), daily = new Set(d.reals);
     for (const [id, n] of d.mobs) {
       const r = rowOf.get(id);
       if (!r) continue;
@@ -1666,7 +1669,9 @@ function computeDungeons(): void {
         drops.set(item, (drops.get(item) ?? 0) + v * n);
         if (v > bestV) { bestV = v; best = [item, pct]; }
       }
-      if (isBoss) bosses.push({ id, n, perKill, best });
+      const r1 = daily.has(id) ? realV * group : 0;
+      real += r1 * n;
+      if (isBoss) bosses.push({ id, n, perKill: perKill + r1, best });
     }
     const boxes: DungeonBox[] = [];
     for (const [bname, kind, , n, loot] of d.boxes) {
@@ -1683,11 +1688,11 @@ function computeDungeons(): void {
     const walk = ((d.walk ?? (Math.max(1, (d.packs ?? Math.ceil(kills / MOBS_A_PACK)) - 1) * PACK_GAP)) * (d.walk ? WALK_DETOUR : 1)) / WALK_SPEED;
     const loot = kills * LOOT_SECS_CORPSE + rolls * ROLL_SECS, drink = fight * DRINK_SHARE;
     secs = fight + walk + loot + drink + open;
-    const perRun = trash + boss + coin + chest + ground + gather;
+    const perRun = trash + boss + coin + chest + ground + gather + real;
     // At most 5 instances an hour; a run that takes longer gets fewer.
     const runs = secs > 0 ? Math.min(RESETS_PER_HOUR, 3600 / secs) : 0;
     return {
-      name, lv: d.lv, few: !!d.few, kills, secs, group, time: { fight, walk, loot, drink, open }, trash, boss, coin, chest, ground, gather, perRun, perHour: (runs * perRun) / group,
+      name, lv: d.lv, few: !!d.few, kills, secs, group, time: { fight, walk, loot, drink, open }, trash, boss, coin, chest, ground, gather, real, perRun, perHour: (runs * perRun) / group,
       bosses: bosses.sort((a, b) => b.perKill * b.n - a.perKill * a.n), boxes: boxes.sort((a, b) => b.perOpen * b.n - a.perOpen * a.n),
       top: [...drops].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([item]) => item),
       runs, pools: { boss: [...units.boss], trash: [...units.trash] },
@@ -1697,6 +1702,7 @@ function computeDungeons(): void {
 async function renderDungeons(): Promise<void> {
   if (!S.data) return;
   D.data ??= await get<DungeonsFile>('data/dungeons.json').catch((): DungeonsFile => ({}));
+  D.reals ??= await get<RealsFile>('data/reals.json').catch(() => null);
   computeDungeons();
   renderDungeonTable();
   if (D.want) { const want = D.want; D.want = ''; const row = D.rows.find((r) => slug(r.name) === want); if (row) openDungeon(row.name); }
@@ -1705,7 +1711,7 @@ async function renderDungeons(): Promise<void> {
 function renderDungeonTable(): void {
   const [skey, sdir] = D.sort ?? DUNGEON_SORT;
   $('#dgrid thead').innerHTML = head(dungeonCols(), skey, sdir, 'dsort');
-  $('#dhint').textContent = `A full clear by a group of five: every mob, boss, chest and bit of ground loot, every drop rolled with everyone on greed, so you get a fifth of it all. Up to ${RESETS_PER_HOUR} instances an hour.`;
+  $('#dhint').textContent = `A full clear by a group of five: every mob, boss, chest and bit of ground loot, every drop rolled with everyone on greed, so you get a fifth of it all. Up to ${RESETS_PER_HOUR} instances an hour.${$<HTMLSelectElement>('#dreals').value === '1' ? ' Undermine Reals included: the first run of the day.' : ''}`;
   const picked = (r: DungeonRow): number => r.chest + r.ground + r.gather;
   const val = (r: DungeonRow): number => (skey === 'perRun' ? r.perRun : skey === 'secs' ? r.secs : skey === 'boss' ? r.boss : skey === 'trash' ? r.trash : skey === 'coin' ? r.coin : skey === 'boxes' ? picked(r) : r.perHour);
   const q = norm(D.q);
@@ -1750,7 +1756,7 @@ function openDungeon(name: string): void {
   S.mob = 0; S.item = 0; S.back = null; H.open = '';
   D.open = name;
   const share = (c: number): string => money(c / r.group);
-  const parts: [string, number, string][] = [['Trash items', r.trash, '#8a94a6'], ['Boss items', r.boss, '#e9b949'], ['Coin', r.coin, '#c9a227'], ['Chests & crates', r.chest, '#7aa2f7'], ['Ground loot', r.ground, '#9ece6a'], ['Gathering', r.gather, '#bb9af7']];
+  const parts: [string, number, string][] = [['Trash items', r.trash, '#8a94a6'], ['Boss items', r.boss, '#e9b949'], ['Coin', r.coin, '#c9a227'], ['Chests & crates', r.chest, '#7aa2f7'], ['Ground loot', r.ground, '#9ece6a'], ['Gathering', r.gather, '#bb9af7'], ['Undermine Reals', r.real, '#2ac3a2']];
   const shown = parts.filter(([, v]) => v > 0);
   const kindName = { c: 'Chest', g: 'Ground', h: 'Herb', o: 'Ore' } as const;
   const list = (title: string, kinds: string, empty: string): string => {
@@ -1886,7 +1892,7 @@ document.addEventListener('change', (e) => {
   const t = e.target as HTMLSelectElement;
   if (t.id === 'hspeed' || t.id === 'hfall' || t.id === 'hskill' || t.id === 'hglove' || t.id === 'hbounty') { void renderHerbs().then(() => { if (H.open) void openRoute(H.open); }); return; }
   if (t.id === 'ruleset') switchHouse({ ruleset: t.value });
-  if (t.id === 'dboxes' || t.id === 'dgather') { save(); void renderDungeons(); return; }
+  if (t.id === 'dboxes' || t.id === 'dgather' || t.id === 'dreals') { save(); void renderDungeons(); return; }
   if (t.id === 'travel' && TRAVELS.includes(+t.value)) {
     S.travel = +t.value;
     buildMobRows();
@@ -2048,6 +2054,7 @@ void (async function boot() {
   $<HTMLInputElement>('#health').value = String(S.health);
   $<HTMLInputElement>('#gdps').value = String(S.gdps);
   if (saved.db === '0' || saved.db === '1') $<HTMLSelectElement>('#dboxes').value = saved.db;
+  if (saved.dr === '0' || saved.dr === '1') $<HTMLSelectElement>('#dreals').value = saved.dr;
   if (saved.dg !== undefined && ['', 'h', 'o', 'ho'].includes(saved.dg)) $<HTMLSelectElement>('#dgather').value = saved.dg;
   $<HTMLSelectElement>('#travel').value = String(S.travel);
   $<HTMLInputElement>('#dps').value = $<HTMLInputElement>('#hdps').value = String(S.dps);

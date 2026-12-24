@@ -4,11 +4,11 @@
 // the 1.12 tables (every lootable object's spawns, with its map, and its loot table): Forever's new dungeons have none.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { DungeonsFile, MobRow } from '../shared/types.d.ts';
+import type { DungeonsFile, MobRow, RealsFile, WowheadFile } from '../shared/types.d.ts';
 import { attDungeon, type AttDungeon } from './lib/att.ts';
 import { loadClassic } from './lib/classic.ts';
 import { Sources } from './lib/sources.ts';
-import { OUT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
+import { ROOT, OUT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
 const log = logger('dungeons');
 const C = loadClassic();
@@ -33,31 +33,40 @@ const attOf = (place: string): AttDungeon => attDungeon(path.join(STATE, 'src'),
 // a mob's kills over a boss's are how many a run has (a boss recorded less often is one not every run has). Trash is
 // recorded far less fully than bosses, which all five players loot: missedTrash is how many times over, measured on
 // 1.12's dungeons, whose counts are known. Their mobs have no health either: the typical one of 1.12's dungeon elites within three levels of the dungeon's,
-// for trash (three or more in its dungeon) and for one-offs, the bosses.
+// for trash (three or more in its dungeon) and for one-offs, the bosses; for those Wowhead lists as normal mobs, a
+// normal one's. Where source/wowhead.json has a dungeon's bosses, its counts of looted corpses are used instead: thousands
+// of each, with missedWowhead measured the same way.
 const DT = (await new Sources(path.join(STATE, 'src')).dropTables()).mobs;
+const WH = readJson<WowheadFile>(path.join(ROOT, 'source', 'wowhead.json'), {});
+const lootedOf = (id: number): number => WH[`npc:${id}`]?.drops?.of ?? 0;
 const killsOf = (id: number): number => Object.values(DT[id]?.buckets ?? {}).reduce((s, b) => s + (b.kills ?? 0), 0);
 const middle = (a: number[]): number => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0;
-const eliteHp: { level: number; hp: number; boss: boolean }[] = [];
+const eliteHp: { level: number; hp: number; boss: boolean }[] = [], normalHp: { level: number; hp: number }[] = [];
 for (const m of mobs) {
   const c = C.creatures[m[0]], n = (C.inside[m[0]] ?? []).reduce((s, p) => s + p[4], 0);
+  if (m[6] === 'd' && c?.hp && c.level && c.rank === 0 && n >= 3) normalHp.push({ level: c.level, hp: c.hp });
   if (m[6] === 'd' && c?.hp && c.level && c.rank === 1 && (n >= 3 || n === 1)) eliteHp.push({ level: c.level, hp: c.hp, boss: n === 1 });
 }
 const typicalHp = (level: number, boss: boolean): number => middle(eliteHp.filter((e) => e.boss === boss && Math.abs(e.level - level) <= 3).map((e) => e.hp));
+const typicalNormalHp = (level: number): number => middle(normalHp.filter((e) => Math.abs(e.level - level) <= 3).map((e) => e.hp));
 const ESTIMATED = 64; // the mob row's flag: its level and health are the dungeon's typical ones
 /** Fills in a mob no source has a level for: its level, health and rank (all elites in there), and a boss up once. */
 function estimate(m: MobRow, level: number, hp: number, boss: boolean, rank = 1): void {
   if (!m[3] || m[10] & ESTIMATED) { m[2] = m[3] = level; m[10] |= ESTIMATED; }
-  m[4] ||= rank;
-  m[15] ||= hp;
+  const listed = WH[`npc:${m[0]}`]?.rank, normal = listed === 0 && !boss;
+  if (!normal) m[4] ||= rank;
+  m[15] ||= (normal && typicalNormalHp(level)) || hp;
   if (boss) m[14] ||= 1;
 }
-function newDungeon(place: string, list: MobRow[], missedTrash: number): DungeonsFile[string] | null {
+function newDungeon(place: string, list: MobRow[], missedTrash: number, missedWowhead: number): DungeonsFile[string] | null {
   const { level, bosses } = attOf(place);
-  const here = bosses.filter((id) => list.some((m) => m[0] === id)), once = middle(here.map(killsOf).filter((k) => k > 0));
+  const here = bosses.filter((id) => list.some((m) => m[0] === id));
+  const byWowhead = missedWowhead > 0 && here.filter((id) => lootedOf(id) >= 100).length >= Math.max(3, here.length * 0.7);
+  const count = byWowhead ? lootedOf : killsOf, missed = byWowhead ? missedWowhead : missedTrash, once = middle(here.map(count).filter((k) => k > 0));
   if (!level || here.length < 3 || !once) return null;
   const rows = list.map((m): [number, number] => {
-    const n = killsOf(m[0]) / once;
-    return [m[0], round(here.includes(m[0]) ? Math.min(1, n) : n * missedTrash, 2)];
+    const n = count(m[0]) / once;
+    return [m[0], round(here.includes(m[0]) ? (n >= SURE ? 1 : n) : n * missed, 2)];
   }).filter(([, n]) => n > 0);
   for (const m of list) estimate(m, level, typicalHp(level, here.includes(m[0])), here.includes(m[0]));
   return { lv: [level, level], mobs: rows, bosses: here, boxes: [], few: 1 };
@@ -197,14 +206,15 @@ function splitRuns(list: MobRow[], split: Split): Map<string, DungeonsFile[strin
   const spawns = list.flatMap((m) => (C.inside[m[0]] ?? []).filter((p) => p[0] === split.map).map((p) => ({ id: m[0], x: p[1], y: p[2], z: p[3], w: p[4], part: partOf(m[0]) })));
   if (!spawns.some((p) => p.part)) return null;
   // The runs are separate areas of the map: spawns within AREA_YARDS of each other chain into one area, and an area takes
-  // the run most of its filed spawns belong to (one with none, the nearest area's).
+  // the run most kinds of creature filed in it belong to (one with none, the nearest area's). Kinds, not spawns: the
+  // many Plague Ghouls filed under Stratholme's Undead side also roam the streets of the Live one.
   const gap = (p: { x: number; y: number; z: number }, x: number, y: number, z: number): number => Math.hypot(p.x - x, p.y - y, (p.z - z) * 2);
   const parent = spawns.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
   for (let i = 0; i < spawns.length; i++) for (let j = i + 1; j < spawns.length; j++) if (gap(spawns[i]!, spawns[j]!.x, spawns[j]!.y, spawns[j]!.z) <= AREA_YARDS) parent[find(i)] = find(j);
-  const tallies = new Map<number, Map<string, number>>();
-  spawns.forEach((p, i) => { if (!p.part) return; const t = tallies.get(find(i)) ?? new Map<string, number>(); t.set(p.part, (t.get(p.part) ?? 0) + 1); tallies.set(find(i), t); });
-  const areaRun = new Map([...tallies].map(([root, t]) => [root, [...t].sort((x, y) => y[1] - x[1])[0]![0]]));
+  const tallies = new Map<number, Map<string, Set<number>>>();
+  spawns.forEach((p, i) => { if (!p.part) return; const t = tallies.get(find(i)) ?? new Map<string, Set<number>>(); t.set(p.part, (t.get(p.part) ?? new Set<number>()).add(p.id)); tallies.set(find(i), t); });
+  const areaRun = new Map([...tallies].map(([root, t]) => [root, [...t].sort((x, y) => y[1].size - x[1].size)[0]![0]]));
   const labelled = spawns.map((p, i) => ({ ...p, run: areaRun.get(find(i)) })).filter((p) => p.run);
   const nearest = (x: number, y: number, z: number): string => labelled.reduce((best, p) => (gap(p, x, y, z) < best[0] ? [gap(p, x, y, z), p.run!] as [number, string] : best), [Infinity, labelled[0]!.run!] as [number, string])[1];
   spawns.forEach((p, i) => { p.part = areaRun.get(find(i)) ?? nearest(p.x, p.y, p.z); });
@@ -242,8 +252,27 @@ for (const [place, list] of byPlace) {
 }
 const missed = Object.entries(out).map(([name, d]) => settleBosses(name, d)).filter((x) => x > 0), missedTrash = middle(missed);
 log(`trash is recorded ${round(missedTrash, 1)} times less fully than bosses (${missed.length} dungeons, ${round(Math.min(...missed), 1)} to ${round(Math.max(...missed), 1)})`);
-for (const [place, list] of fresh) out[place] = newDungeon(place, list, missedTrash) ?? entry(list, (m) => Math.max(1, m[7]), []);
+// The same for Wowhead's counts, over the 1.12 dungeons it was read for (three bosses and most of the trash of each).
+const missedW = Object.values(out).map((d) => {
+  const read = d.mobs.filter(([id]) => lootedOf(id) >= 100), boss = new Set(d.bosses);
+  const usual = middle(read.filter(([id, n]) => boss.has(id) && n >= SURE).map(([id]) => lootedOf(id))), trash = read.filter(([id]) => !boss.has(id) && standing(id) > 0);
+  return usual && trash.length >= 5 ? trash.reduce((s, [, n]) => s + n, 0) / trash.reduce((s, [id]) => s + lootedOf(id) / usual, 0) : 0;
+}).filter((x) => x > 0), missedWowhead = middle(missedW);
+log(`Wowhead records trash ${round(missedWowhead, 1)} times less fully than bosses (${missedW.map((x) => round(x, 1)).join(', ')})`);
+// Tarnished Undermine Reals, Forever's daily currency: AllTheThings' Undermine Trader file lists the bosses that give each
+// player one, once a day, and the crate it sells for them, whose contents Wowhead has recorded.
+const trader = path.join(STATE, 'src', 'att', '.contrib', '.db', 'forever', 'expansion features', 'undermine trader.lua');
+const traderText = fs.existsSync(trader) ? fs.readFileSync(trader, 'utf8') : '';
+const realBosses = new Set([...traderText.matchAll(/\bhqt\(\d+, name\(HEADERS\.NPC, (\d+)\)\)/g)].map((m) => +m[1]!));
+const crates = [...traderText.matchAll(/\btur\((\d+), i\((\d+)/g)].flatMap((m): RealsFile[] => {
+  const held = WH[`item:${m[2]}`]?.drops;
+  return held ? [{ crate: +m[2]!, cost: +m[1]!, opened: held.of, items: Object.entries(held.items).map(([i, [n, stack = 1]]): [number, number] => [+i, round((n / held.of) * stack, 4)]) }] : [];
+});
+for (const [place, list] of fresh) out[place] = newDungeon(place, list, missedTrash, missedWowhead) ?? entry(list, (m) => Math.max(1, m[7]), []);
+for (const d of Object.values(out)) { const reals = d.mobs.map(([id]) => id).filter((id) => realBosses.has(id)); if (reals.length) d.reals = reals; }
 writeJson(path.join(OUT, 'dungeons.json'), out);
+if (crates[0]) writeJson(path.join(OUT, 'reals.json'), crates[0]);
+log(`Reals: ${Object.values(out).reduce((s, d) => s + (d.reals?.length ?? 0), 0)} daily bosses in ${Object.values(out).filter((d) => d.reals).length} dungeons${crates[0] ? `, ${crates[0].cost} buy a crate (${crates[0].items.length} items, ${crates[0].opened} opened)` : ''}`);
 // The mobs' own rows take what this step worked out, so a mob's details, Grinding and Dungeons agree: how many a run has
 // of each boss, and of every mob the loot step knows no spawn of. Forever's new raids: AllTheThings' bosses, once a lockout.
 const aRun = new Map<number, number>(), bossIds = new Set(Object.values(out).flatMap((d) => d.bosses ?? []));

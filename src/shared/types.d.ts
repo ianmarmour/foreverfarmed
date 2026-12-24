@@ -205,8 +205,14 @@ export interface FightsFile { mobs: Record<string, [number, number, number]>; pu
  *  needs, how many (pooled spawns count in part), [item, units one opening gives][]]; bosses: its boss
  *  mobs (one a run doesn't always have counts in part); few: Forever's new dungeon, with no 1.12 data: how many of each mob a run has comes from the
  *  recorded kills. */
-export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number, number][]; bosses?: number[]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][]][]; packs?: number; walk?: number; group?: number; few?: 1 }>;
-/** A one-off lookup from Wowhead's WoW Forever database (lookup.ts; source/lookups/<type>-<id>.<tab>.json): one table of
- *  one page, where it came from and when, how many times it was looted (total), and per entry how many of those had it,
- *  its stack sizes and the share of each. */
-export interface Lookup { url: string; tab: string; fetched: string; total: number; rows: { id: number; name: string; count: number; outof: number; stack?: [number, number]; stacks?: Record<string, number> }[] }
+export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number, number][]; bosses?: number[]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][]][]; packs?: number; walk?: number; group?: number; reals?: number[]; few?: 1 }>;
+/** reals.json (dungeons.ts): what a Tarnished Undermine Real buys. crate: the crate Booty Bay's Undermine Trader sells
+ *  for cost Reals; items: what one holds on average, [item, units]; opened: how many openings that comes from. A
+ *  dungeon's reals (above) are its bosses that give each player one, once a day. */
+export interface RealsFile { crate: number; cost: number; opened: number; items: [number, number][] }
+/** source/wowhead.json (wowhead.ts): what Wowhead's WoW Forever database has recorded, read by hand for the mobs, crates
+ *  and chests our own sources know too little of ("npc:<id>", "item:<id>", "object:<id>"). of: corpses looted (or crates
+ *  opened, corpses skinned); items: how many of those had it, and how many at a time when that isn't one; coin: copper
+ *  a corpse; rank: 0 normal, 1 elite, 2 rare elite, 3 boss, 4 rare. */
+export interface WowheadTable { of: number; items: Record<string, [number, number?]> }
+export type WowheadFile = Record<string, { name: string; day: string; rank?: number; lv?: [number, number]; coin?: number; drops?: WowheadTable; skin?: WowheadTable }>;

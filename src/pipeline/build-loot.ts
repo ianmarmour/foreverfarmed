@@ -25,7 +25,7 @@
 // When no input changed since the last build it exits early. Usage: node src/pipeline/build-loot.ts [--force]
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Category, Items, Kind, MobRow, PoolChunk, PoolEntry, Quality, Source, Sources as ItemSources, Version } from '../shared/types.d.ts';
+import type { WowheadFile, Category, Items, Kind, MobRow, PoolChunk, PoolEntry, Quality, Source, Sources as ItemSources, Version } from '../shared/types.d.ts';
 import { attDungeon, attDungeonNames, loadAtt } from './lib/att.ts';
 import { api, token, type LocalizedName } from './lib/blizzard.ts';
 import { CLASSIC_FILE, dpsByLevel, loadClassic, type LootTable } from './lib/classic.ts';
@@ -55,6 +55,10 @@ const W = await src.wago();
 const A = loadAtt(path.join(STATE, 'src'));
 src.hash.update(JSON.stringify({ att: A.commit }));
 src.hash.update(fs.readFileSync(CLASSIC_FILE));
+// Wowhead's counts for the mobs our recorders have too few kills of (wowhead.ts).
+const WOWHEAD_FILE = path.join(ROOT, 'source', 'wowhead.json');
+const WH = readJson<WowheadFile>(WOWHEAD_FILE, {});
+src.hash.update(JSON.stringify(WH));
 const C = loadClassic();
 const typicalDps = dpsByLevel(C);
 const DT = D.mobs;
@@ -371,12 +375,14 @@ interface Recorded {
   coinOpened: number;
   lootShare: number;
 }
-/** Sums a recorded mob's buckets (by group size): kills, lootable and opened corpses, per-item drops and quantity, coin. */
+const COIN_SHARE = 0.73; // of corpses that carry coin at all (over 41 mobs with 15 or more coin drops recorded)
+/** Sums a recorded mob's buckets (by group size): kills, lootable and opened corpses, per-item drops and quantity,
+ *  coin; and the corpses Wowhead has recorded, where source/wowhead.json has the mob. */
 function recorded(id: number): Recorded | null {
-  const m = DT[id];
-  if (!m) return null;
+  const m = DT[id], w = WH[`npc:${id}`];
+  if (!m && !w) return null;
   const r: Recorded = { kills: 0, lootable: 0, opened: 0, items: new Map(), copper: 0, moneyDrops: 0, coinOpened: 0, lootShare: 1 };
-  for (const [size, b] of Object.entries(m.buckets ?? {})) {
+  for (const [size, b] of Object.entries(m?.buckets ?? {})) {
     r.kills += b.kills ?? 0;
     r.lootable += b.lootable ?? 0;
     r.opened += b.opened ?? 0;
@@ -395,6 +401,18 @@ function recorded(id: number): Recorded | null {
     }
   }
   r.lootShare = r.kills > 0 ? Math.min(1, r.lootable / r.kills) : 1;
+  if (w?.drops) {
+    r.opened += w.drops.of;
+    for (const [i, [n, stack = 1]] of Object.entries(w.drops.items)) {
+      if (isQuestItem(+i, C.creatures[id]?.loot?.[i])) continue; // only counted for players on the quest
+      const a = r.items.get(+i) ?? { drops: 0, qty: 0 };
+      a.drops += n;
+      a.qty += n * stack;
+      r.items.set(+i, a);
+    }
+  }
+  // Its coin is the average of the corpses that had any (it agrees with ours within 3%).
+  if (w?.coin && r.coinOpened < 10) { r.copper = w.coin * COIN_SHARE * 100; r.moneyDrops = r.coinOpened = 100; }
   return r;
 }
 
@@ -408,6 +426,7 @@ const listDrop = (npc: number, item: number): void => {
 };
 for (const [item, row] of Q.item) if (exists(item)) for (const npc of row.npcDrops) listDrop(npc, item);
 for (const [item, npcs] of Object.entries(A.drop)) if (exists(+item)) for (const npc of npcs) listDrop(npc, +item);
+for (const [k, w] of Object.entries(WH)) if (k.startsWith('npc:')) for (const item of Object.keys(w.drops?.items ?? {})) if (exists(+item)) listDrop(+k.slice(4), +item);
 const npcIds = new Set([...Object.keys(C.creatures).map(Number), ...Object.keys(DT).map(Number), ...listedDrops.keys()]);
 
 // An item's usual drop rate per looted corpse over every recorded mob that dropped it, pulled toward 1% until it
@@ -415,7 +434,7 @@ const npcIds = new Set([...Object.keys(C.creatures).map(Number), ...Object.keys(
 const typicalRate = new Map<number, number>();
 {
   const acc = new Map<number, [number, number]>();
-  for (const id of Object.keys(DT)) {
+  for (const id of new Set([...Object.keys(DT), ...Object.keys(WH).filter((k) => k.startsWith('npc:')).map((k) => k.slice(4))])) {
     const r = recorded(+id);
     if (!r?.opened) continue;
     for (const [item, x] of r.items) {
@@ -471,7 +490,11 @@ for (const npc of npcIds) {
   if (list.length) pools.set(npc, list);
 
   // Skinning: Forever recordings once 10+ corpses were skinned, else the 1.12 skinning table.
-  const sk = DT[npc]?.skins;
+  const own = DT[npc]?.skins, more = WH[`npc:${npc}`]?.skin;
+  const sk = more ? { skinned: more.of + (own?.skinned ?? 0), items: Object.fromEntries([...new Set([...Object.keys(more.items), ...Object.keys(own?.items ?? {})])].map((i) => {
+    const [n, stack = 1] = more.items[i] ?? [0], o = own?.items?.[i];
+    return [i, { drops: n + (o?.drops ?? 0), qty: n * stack + (o?.qty ?? o?.drops ?? 0) }];
+  })) } : own;
   const skinned = sk?.skinned ?? 0;
   if (sk && (skinned >= 10 || (skinned && !cl?.skin))) {
     skins.set(npc, Object.entries(sk.items ?? {}).filter(([i]) => exists(+i))
@@ -507,14 +530,15 @@ for (const [npc, list] of pools) {
     coin = (rec.copper / rec.coinOpened) * rec.lootShare;
     flags |= 16; // coin measured in Forever
   }
-  const minL = dt?.minLevel || q?.minLevel || 0;
-  const maxL = dt?.maxLevel || q?.maxLevel || minL;
+  const wh = WH[`npc:${npc}`];
+  const minL = dt?.minLevel || q?.minLevel || wh?.lv?.[0] || 0;
+  const maxL = dt?.maxLevel || q?.maxLevel || wh?.lv?.[1] || minL;
   if (maxL >= 63 || (q?.maxLevel ?? 0) >= 63) flags |= 32; // skull level
   const reported = REPORTED[npc];
   const spawns = reported?.spawns ?? Math.max(cl?.spawns ?? 0, countPoints(q?.spawns));
   // Respawn timers and pools come from 1.12 (else NorgannonDB's timer). When Forever has more spawn points than 1.12, the extra ones count too.
   const respawn = reported?.respawn ?? cl?.respawn ?? norgRespawn.get(npc) ?? 0;
-  const rank = q?.rank ?? cl?.rank ?? 0;
+  const rank = q?.rank || cl?.rank || (wh?.rank ?? 0);
   // Without 1.12 data every spawn point counts as up, except for a rare or boss: one at a time, wherever it appears.
   const live = reported ? reported.spawns : cl?.live ? round(cl.live * (cl.spawns > 0 ? Math.max(1, spawns / cl.spawns) : 1), 2) : rank >= 2 ? 1 : spawns;
   const notable = list.filter((d) => d[1] >= 0.1 || d[3] & 1).slice(0, 60);
