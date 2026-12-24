@@ -82,12 +82,14 @@ export function readWorldModel(wdt: Buffer): Placement | null {
   return { uid: 0, file: wdt.readUInt32LE(o), x: 0, y: 0, z: 0, yaw: ((wdt.readFloatLE(o + 24) + 180) * Math.PI) / 180, scale: 1, tilted: false, box: [0, 0, 0, 0, 0, 0] };
 }
 
-/** A WMO root's id (WMOID in the client's tables) and each group's box in model yards [minX, minY, minZ, maxX, maxY, maxZ]. */
-export function readRoot(root: Buffer): { id: number; groups: [number, number, number, number, number, number][] } {
+/** A WMO root's id (WMOID in the client's tables), each group's box in model yards [minX, minY, minZ, maxX, maxY, maxZ], and
+ *  which groups are out in the open. */
+export function readRoot(root: Buffer): { id: number; groups: [number, number, number, number, number, number][]; open: boolean[] } {
   const c = chunks(root), mohd = c.get('MOHD')?.[0], mogi = c.get('MOGI')?.[0];
-  if (!mohd || !mogi) return { id: 0, groups: [] };
+  if (!mohd || !mogi) return { id: 0, groups: [], open: [] };
+  const count = Math.floor(mogi[1] / 32);
   const f = (k: number, j: number): number => root.readFloatLE(mogi[0] + k * 32 + j * 4);
-  return { id: root.readUInt32LE(mohd[0] + 32), groups: Array.from({ length: Math.floor(mogi[1] / 32) }, (_, k) => [f(k, 1), f(k, 2), f(k, 3), f(k, 4), f(k, 5), f(k, 6)]) };
+  return { id: root.readUInt32LE(mohd[0] + 32), groups: Array.from({ length: count }, (_, k) => [f(k, 1), f(k, 2), f(k, 3), f(k, 4), f(k, 5), f(k, 6)]), open: Array.from({ length: count }, (_, k) => !!(root.readUInt32LE(mogi[0] + k * 32) & 8)) };
 }
 
 /** A WMO root's group files. */

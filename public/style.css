@@ -392,3 +392,50 @@ html.locked { overflow: hidden; }
 .mmap-tabs { flex-wrap: wrap; margin-top: 4px; }
 @media (min-width: 576px) and (max-width: 799px) { .controls:empty { min-height: 34px; flex-basis: 100%; } } /* one row of house buttons under the logo */
 @media (max-width: 364px) { .controls:empty { min-height: 115px; } }
+
+/* A dungeon's panel with its route: wider, the map beside its pulls */
+.drawer.wide { width: min(1160px, 100vw); }
+.seg.drun { margin-top: 16px; }
+.seg.drun button { min-width: 104px; padding: 7px 14px; }
+.droute { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; height: 600px; }
+.dm { display: flex; flex-direction: column; min-height: 0; }
+.dm.all .rplay { display: none; }
+.dm-view { position: relative; flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #0b0e10; }
+.dm-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.dm-view canvas[hidden] { display: none; }
+.dm-over { touch-action: none; cursor: grab; }
+.dm-view.hit .dm-over { cursor: pointer; }
+.dm-view.dragging .dm-over { cursor: grabbing; }
+.dm-over:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.dm-views { position: absolute; left: 8px; top: 8px; background: #151a1edd; }
+.dm-views button { padding: 5px 12px; min-width: 46px; }
+.dm-tip { position: absolute; pointer-events: none; max-width: 260px; padding: 7px 10px; background: #101417f5; border: 1px solid var(--line2); border-radius: 6px; font-size: 12.5px; line-height: 1.45; box-shadow: 0 6px 20px #0008; }
+.dm-tip b { display: block; }
+.dm-tip span { color: var(--ink2); }
+.dm-now { min-width: 116px; text-align: right; font-variant-numeric: tabular-nums; }
+.dm-now b { color: var(--gold2, #f2cd7a); font-weight: 600; }
+.dm-list { position: relative; list-style: none; margin: 0; padding: 5px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 8px; background: var(--bg2); }
+.dm-list button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 2px 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; align-items: start; cursor: pointer; }
+.dm-list button:disabled { cursor: default; }
+.dm-list.all button { grid-template-columns: minmax(0, 1fr) auto; }
+.dm-list li.on button, .dm-list button:not(:disabled):hover { background: var(--panel2); }
+.dm-list li.done { opacity: .45; }
+.dm-list .n { width: 25px; height: 25px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px; color: #0e1113; }
+.dm-list .b .n { box-shadow: 0 0 0 2px var(--bg2), 0 0 0 3.5px var(--gold); }
+.dm-list .n.q { background: #0e1113; color: #ffd100; box-shadow: inset 0 0 0 1.5px #ffd100; font-weight: 800; }
+.dm-list .w b { display: block; font-weight: 600; font-size: 14px; }
+.dm-list .w span { display: block; color: var(--ink2); font-size: 12.5px; }
+.dm-list .w i { display: block; color: #e3c04a; font-style: normal; }
+.dm-list .v { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dm-list .v small { display: block; color: var(--mute); font-size: 12px; }
+@media (max-width: 900px) {
+  .droute { display: block; height: auto; }
+  .dm { height: 62vh; min-height: 380px; }
+  .dm-list { max-height: 420px; margin-top: 10px; }
+}
+.dm .rplay input { flex: 1; min-width: 0; accent-color: var(--gold); }
+.dm-tip small { display: block; margin-top: 2px; font-size: 12.5px; }
+@media (min-width: 901px) {
+  .drawer.wide .d-prices { display: flex; gap: 34px; margin-top: 14px; }
+  .drawer.wide .d-prices .d-price { display: flex; gap: 9px; margin: 0; }
+}

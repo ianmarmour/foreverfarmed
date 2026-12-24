@@ -20,7 +20,7 @@ import { boxOf, findRoute, floorsNear, pullsOf, type Pack, type Run, type Spawn 
 import { floorAt, placeOf, spread } from './lib/inside.ts';
 import { OUT, ROOT, STATE, logger, readJson, round, writeJson } from './lib/util.ts';
 
-const VERSION = 5; // bump when the rules change, to work every dungeon out again
+const VERSION = 8; // bump when the rules change, to work every dungeon out again
 const log = logger('dungeon-routes');
 const dir = path.join(STATE, 'dungeons'), outDir = path.join(OUT, 'dungeon-maps');
 const D = readJson<DungeonsFile | null>(path.join(OUT, 'dungeons.json'), null), S = readJson<DungeonSpawns | null>(path.join(dir, 'spawns.json'), null);
@@ -156,7 +156,10 @@ for (const name of Object.keys(S.runs)) {
   if (Date.now() - started > BUDGET) { later++; continue; }
   try {
     const t0 = Date.now(), from = noting(client), { map, things } = S.runs[name]!;
-    const enc = await from.client.rows('DungeonEncounter', 'MapID', map), order = new Map(enc.map((r) => [(r.Name_lang ?? '').toLowerCase(), Number(r.OrderIndex)]));
+    // A few dungeons have their fights listed for several difficulties, some only in part: the fullest list, the last of equals.
+    const lists = new Map<string, Record<string, string>[]>();
+    for (const r of await from.client.rows('DungeonEncounter', 'MapID', map)) { const k = r.DifficultyID ?? ''; lists.set(k, [...(lists.get(k) ?? []), r]); }
+    const enc = [...lists.values()].reduce((a, b) => (b.length >= a.length ? b : a), []), order = new Map(enc.map((r) => [(r.Name_lang ?? '').toLowerCase(), Number(r.OrderIndex)]));
     run.order = (id) => (!ordered(id) ? -1 : ORDER[id] ?? order.get((mobs.get(id)?.[1] ?? '').toLowerCase()) ?? -1);
     const [least, most] = boxOf(run), r = findRoute(run, await solidsOf(from.client, map, [least[0], least[1], most[0], most[1]]));
     // The picture's corner (north-west) and size: the way and the packs, with some of what's around.

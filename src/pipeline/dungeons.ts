@@ -28,7 +28,9 @@ const CHEST = /chest|crate|box|coffer|cache|trunk|footlocker|lockbox|strongbox|b
 
 const out: DungeonsFile = {};
 const byPlace = new Map<string, MobRow[]>();
-for (const m of mobs) if (m[6] === 'd' && !(m[10] & 2)) byPlace.set(m[5], [...(byPlace.get(m[5]) ?? []), m]); // not event-only
+// (Some are listed in a dungeon but all stand outside its portal, such as the trolls in the building over Sunken Temple.)
+const outside = (id: number): boolean => (C.creatures[id]?.spawns ?? 0) > 0 && !C.inside[id];
+for (const m of mobs) if (m[6] === 'd' && !(m[10] & 2) && !outside(m[0])) byPlace.set(m[5], [...(byPlace.get(m[5]) ?? []), m]); // not event-only
 const attOf = (place: string): AttDungeon => attDungeon(path.join(STATE, 'src'), place);
 // Forever's new dungeons have no 1.12 spawns to count. Drop Tables has their kills: every run kills each boss once, so
 // a mob's kills over a boss's are how many a run has (a boss recorded less often is one not every run has). Trash is

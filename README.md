@@ -34,7 +34,7 @@ plus:
   looted: its time always comes off the mob's kills an hour, and its loot (at this house) is counted but never lifts a
   mob's gold per hour above what it would earn with nothing else there. They respawn in about 5 minutes, so circling
   back to a spawn point sooner meets only some of them. Melee only: casters' spells aren't counted.
-- **Dungeons** (beta, its own tab; Forever's new raids Hyjal Summit and Barrow Deeps aren't in it: `?beta=1`): each dungeon as a farm for a group of five clearing all of it: every mob and boss
+- **Dungeons** (beta, its own tab; Forever's new raids Hyjal Summit and Barrow Deeps aren't in it: `?beta=1`): each dungeon as a farm for a group of five, as a **Boss Run** (to start: the quickest way through the bosses) or a **Full Clear**: every mob and boss killed
   (their loot priced at your house, as in Grinding), every chest and crate and the loot lying on the ground (plans,
   books, parcels), and optionally the herb and ore nodes inside (`public/data/dungeons.json`, from `dungeons.ts`:
   the 1.12 tables' lootable objects on each dungeon's map, pooled spawns counted in part). Every drop is rolled with
@@ -42,7 +42,7 @@ plus:
   count at the vendor. A run's time: fighting (each mob's health ÷ the Group DPS setting, 1,200 to start: about three
   damage dealers at 350 and a tank), walking from pack to pack (1.12's spawn positions inside: mobs within 15 yards of
   each other are one pack, and the group walks to the nearest pack left, on foot, the straight lines stretched by 30% for
-  corridors and stairs; Forever's new dungeons, with no positions, 25 yards a pack of three), looting (1 s a corpse:
+  corridors and stairs, or a boss run's real way; Forever's new dungeons, with no positions, 25 yards a pack of three), looting (1 s a corpse:
   five loot at once), rolling (2 s a greed roll on each uncommon or better drop, mostly while the next pull goes on), drinking (15 s for each minute of fighting) and 3 s a
   chest, ground loot or node; at most 5 instances an hour. Each dungeon's panel shows where the gold comes from, its boss value (your share a kill, and the best
   drop with your chance of it a run: its drop chance ÷ 5), its boss pool and trash pool (every drop of its bosses, and of its trash, combined: how many a run, how many sell a day, and your gold an hour from it, like a mob's loot table) and its chests. Bosses are
@@ -59,7 +59,19 @@ plus:
   players, who deal twice the Group DPS and split the loot ten ways). AllTheThings files each run's creatures; 1.12's
   spawns inside chain into areas (within 40 yards), each area takes the run most of its filed mobs belong to (one with
   none, the nearest area's), and chests and nodes go with the nearest spawns. A spawn point that can be one of several
-  mobs counts as that share of each. A run's gold is shown by where it comes from:
+  mobs counts as that share of each.
+
+  A boss run's route is worked out over the dungeon's real floors (`dungeon-routes.ts`), the way groups clear one, not
+  for gold: from the entrance to each boss there every run that groups kill (recorded at least half as often as the
+  dungeon's most killed ones), in the client's own order of fights unless another saves over a minute, and to the last
+  one. It counts walking (7 yards a second) and the whole fight with every pack that would notice the group (18 yards
+  from a mob of its level, a yard more or less for each level, 5 at least): a pack that can be walked around is left. Other
+  bosses and quest stops (AllTheThings' quests inside, for a mob or object with up to three spots) are taken along when
+  they add up to a minute. What opens a boss's door is killed first, such as Sunken Temple's balcony trolls (`GATES`).
+  The panel shows it on the game's own map of the inside, from above or in 3D, like Mythic Dungeon Tools: numbered
+  pulls, each with its mobs, gold and time, skipped packs in gray, and the run played back. Chests and nodes count when
+  within 25 yards of the way. Forever's new dungeons have no positions, so they get no map: their boss run is what
+  players record killing there. A run's gold is shown by where it comes from:
   trash and boss items, coin (each mob's, split evenly), chests and crates, ground loot and gathering. The table's
   Bosses, Trash, Coin and Chests & Ground columns add up to its Gold / Run. The Grinding
   tab's overwhelm check is for the open world only: dungeon and raid mobs are fought in a group.
@@ -183,6 +195,8 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 | `src/web/app.ts` | the page (compiled to `public/app.js`) |
 | `src/pipeline/wowhead.ts` | files what the wowhead tool in ianmarmour/loot-ledger read on Wowhead's WoW Forever database (`npm run wowhead -- report.json`) in `source/wowhead.json`: drops of the mobs our own sources have few kills of, and what crates hold. Run by hand, never by the hourly job |
 | `src/pipeline/dungeons.ts` | the Dungeons tab's data: `public/data/dungeons.json` (each dungeon's mobs, and its lootable objects from the 1.12 tables), `dungeon-pools.json` (everything a run drops, from every mob's full loot table) and `reals.json` (what an Undermine Real buys) |
+| `src/pipeline/dungeon-routes.ts`, `lib/dungeon-route.ts`, `lib/inside.ts`, `lib/dungeon-map.ts` | each dungeon's boss run: `public/data/dungeon-runs.json` (what it kills, opens and walks) and, for the 26 dungeons with 1.12 spawns, `public/data/dungeon-maps/` (the way and its pulls, the map picture, and the floors for the 3D view), all from the client's own files. A dungeon is worked out again only when its mobs, quests or client files change, for up to 8 minutes a job (`DUNGEON_MINUTES`); `DUNGEONS=a,b` does only those |
+| `src/web/dungeon-map.ts` | the map in a dungeon's panel, loaded when one is opened |
 | `src/pipeline/build-loot.ts` | the Forever loot database: `public/data/loot/`. A short list of player-reported facts (`REPORTED`: how many of a mob there are and its respawn) corrects mobs no source covers, such as one that walks about and so shows up at several NorgannonDB positions |
 | `src/pipeline/fetch-ah.ts` | every auction house: `public/data/h/`, `public/data/meta.json` |
 | `src/pipeline/icons.ts` | item icons as sprite sheets: `public/data/icons/` (one request per sheet instead of one per icon) |

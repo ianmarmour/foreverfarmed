@@ -2,6 +2,7 @@
 state/
 public/data/
 public/app.js
+public/dungeon-map.js
 .branches/
 node_modules/
 .env

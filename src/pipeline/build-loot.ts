@@ -554,7 +554,7 @@ for (const [npc, list] of pools) {
   const respawn = reported?.respawn ?? cl?.respawn ?? norgRespawn.get(npc) ?? 0;
   const rank = q?.rank || cl?.rank || (wh?.rank ?? 0);
   // Without 1.12 data every spawn point counts as up, except for a rare or boss: one at a time, wherever it appears.
-  const live = reported ? reported.spawns : cl?.live ? round(cl.live * (cl.spawns > 0 ? Math.max(1, spawns / cl.spawns) : 1), 2) : rank >= 2 ? 1 : spawns;
+  const live = reported ? reported.spawns : cl?.live ? round(cl.live * (cl.spawns > 0 && rank < 2 ? Math.max(1, spawns / cl.spawns) : 1), 2) : rank >= 2 ? 1 : spawns;
   const notable = list.filter((d) => d[1] >= 0.1 || d[3] & 1).slice(0, 60);
   mobs.push([npc, name, minL, maxL, rank, place, kind, spawns, Math.round(coin), rec?.opened ?? 0, flags, notable, list.length, respawn, live, cl?.hp ?? 0, cl?.gap ?? 0, cl?.dps ?? (maxL > 0 ? typicalDps(maxL, rank === 1 || rank === 2 || rank === 3) : 0)]);
 }

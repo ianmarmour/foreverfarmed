@@ -51,50 +51,66 @@ export async function solidsOf(client: ClientFiles, map: number, area: Area): Pr
   return out;
 }
 
-/** The map picture of an area, north up. For a model only the rooms `used` says yes to are drawn (world box: [minX, minY,
- *  minZ, maxX, maxY, maxZ]), the lowest first. Returns the picture and the pixels a yard. */
+/** The map picture of an area, north up: the terrain's, with the rooms `used` says yes to (world box: [minX, minY, minZ,
+ *  maxX, maxY, maxZ]) laid over it: first what's out in the open or over
+ *  everything (the thorns above Razorfen Kraul), then the lowest first. Returns the picture and the pixels a yard. */
 export async function pictureOf(client: ClientFiles, map: number, area: Area, used: (box: [number, number, number, number, number, number]) => boolean): Promise<{ image: Sharp; scale: number; pieces: number }> {
-  const wdt = await client.file(await client.wdtOf(map)), whole = readWorldModel(wdt);
-  const parts: { file: number; x: number; y: number; turn: number; scale: number }[] = []; // north-west corner in the world, clockwise quarter turns
-  let scale = 512 / TILE;
-  if (!whole) for (const [col, row, file] of readMinimaps(wdt)) { if (overlaps(col, row, area)) parts.push({ file, x: (32 - row) * TILE, y: (32 - col) * TILE, turn: 0, scale }); }
-  else {
-    scale = 2;
-    const { id, groups } = readRoot(await client.file(whole.file));
-    // A room's pictures have the model's x to the right and its y up; in the world north is up and west left. The model
-    // itself may stand turned about, by quarter turns.
+  const wdt = await client.file(await client.wdtOf(map)), whole = readWorldModel(wdt), [minX, minY, maxX, maxY] = area;
+  // A piece: its picture's file, the four corners of its square in the world, and where in the picture (0 to 1 across and
+  // down, or in pixels at two a yard for a room) a place in the world is.
+  interface Piece { file: number; box: Area; at: (x: number, y: number, w: number, h: number) => [number, number] }
+  const ground: Piece[] = [], rooms: (Piece & { low: number })[] = [];
+  if (!whole) for (const [col, row, file] of readMinimaps(wdt)) if (overlaps(col, row, area)) {
+    const north = (32 - row) * TILE, west = (32 - col) * TILE;
+    ground.push({ file, box: [north - TILE, west - TILE, north, west], at: (x, y, w, h) => [((west - y) / TILE) * w, ((north - x) / TILE) * h] });
+  }
+  const placed = new Map<number, Placement>();
+  if (whole) placed.set(whole.uid, whole);
+  else for (const list of await inParallel(readObjFiles(wdt).filter(([col, row]) => overlaps(col, row, area)), 6, async ([, , id]) => readPlacements(await client.file(id)))) for (const p of list) placed.set(p.uid, p);
+  for (const p of placed.values()) {
+    const root = await client.file(p.file), { id, groups, open } = readRoot(root), rows = (await client.rows('WMOMinimapTexture', 'WMOID', id)).filter((r) => groups[Number(r.GroupNum)]);
+    if (!rows.length) continue;
+    // A room's pictures have the model's x to the right and its y up, two pixels a yard; the model stands turned about.
     // And Dire Maul's rooms are saved half turned from the model's own list of them, which the pictures go by.
-    const rooms = await inParallel(readGroups(await client.file(whole.file)), 6, async (g) => readGroupBox(await client.file(g)));
-    const least = (list: number[][]): number => list.reduce((m, b) => Math.min(m, b[0]!), Infinity), yaw = whole.yaw + (Math.abs(least(rooms) - least(groups)) > 5 ? Math.PI : 0);
-    const quarter = Math.round(yaw / (Math.PI / 2)), c = Math.round(Math.cos(yaw)), s = Math.round(Math.sin(yaw));
-    const at = (x: number, y: number): [number, number] => [whole.x + c * x - s * y, whole.y + s * x + c * y];
-    const rows = await client.rows('WMOMinimapTexture', 'WMOID', id);
-    const boxes = groups.map((b) => { const p = at(b[0], b[1]), q = at(b[3], b[4]); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), b[2], Math.max(p[0], q[0]), Math.max(p[1], q[1]), b[5]] as [number, number, number, number, number, number]; });
-    for (const r of rows.filter((r) => boxes[Number(r.GroupNum)] && used(boxes[Number(r.GroupNum)]!)).sort((a, b) => groups[Number(a.GroupNum)]![2] - groups[Number(b.GroupNum)]![2])) {
-      const b = groups[Number(r.GroupNum)]!, [x, y] = at(b[0] + Number(r.BlockX) * 128, b[1] + Number(r.BlockY) * 128);
-      parts.push({ file: Number(r.FileDataID), x, y, turn: (((3 - quarter) % 4) + 4) % 4, scale });
+    const saved = whole ? await inParallel(readGroups(root), 6, async (g) => readGroupBox(await client.file(g))) : groups;
+    const least = (list: number[][]): number => list.reduce((m, b) => Math.min(m, b[0]!), Infinity), yaw = p.yaw + (Math.abs(least(saved) - least(groups)) > 5 ? Math.PI : 0);
+    const c = Math.cos(yaw), s = Math.sin(yaw), at = (x: number, y: number): [number, number] => [p.x + c * x - s * y, p.y + s * x + c * y];
+    const boxOf = (x0: number, y0: number, x1: number, y1: number): Area => { const q = [at(x0, y0), at(x1, y0), at(x0, y1), at(x1, y1)], xs = q.map((v) => v[0]), ys = q.map((v) => v[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+    const cover = groups.map((b, i) => open[i]! || groups.filter((o) => { const x = (o[0] + o[3]) / 2, y = (o[1] + o[4]) / 2; return x > b[0] && x < b[3] && y > b[1] && y < b[4]; }).length > groups.length / 2);
+    for (const r of rows) {
+      const b = groups[Number(r.GroupNum)]!, [x0, y0, x1, y1] = boxOf(b[0], b[1], b[3], b[4]);
+      if (!used([x0, y0, p.z + b[2], x1, y1, p.z + b[5]])) continue;
+      const left = b[0] + Number(r.BlockX) * 128, bottom = b[1] + Number(r.BlockY) * 128;
+      rooms.push({ file: Number(r.FileDataID), low: cover[Number(r.GroupNum)] ? -Infinity : p.z + b[2], box: boxOf(left, bottom, left + 128, bottom + 128),
+        at: (x, y, _, h) => { const dx = x - p.x, dy = y - p.y; return [(c * dx + s * dy - left) * 2, h - (c * dy - s * dx - bottom) * 2]; } });
     }
   }
-  const [minX, minY, maxX, maxY] = area, W = Math.round((maxY - minY) * scale), H = Math.round((maxX - minX) * scale);
-  const pieces = await inParallel(parts, 6, async (p) => {
-    const img = readBlp(await client.file(p.file)), raw = { width: img.width, height: img.height, channels: 4 as const };
-    if (!whole) return { data: await sharp(img.rgba, { raw }).resize(512, 512).raw().toBuffer(), width: 512, height: 512, left: Math.round((maxY - p.y) * scale), top: Math.round((maxX - p.x) * scale) };
-    // Its corner (the model's least x and y) is the picture's bottom left before turning.
-    const { data, info } = await sharp(img.rgba, { raw }).rotate(p.turn * 90).raw().toBuffer({ resolveWithObject: true });
-    const east = Math.round((maxY - p.y) * scale), south = Math.round((maxX - p.x) * scale);
-    return { data, width: info.width, height: info.height, left: p.turn >= 2 ? east - info.width : east, top: p.turn === 0 || p.turn === 3 ? south - info.height : south };
-  });
-  // Pasted pixel by pixel: pieces hang over the edges, and an empty (see-through) pixel leaves what's below it.
-  const out = Buffer.alloc(W * H * 4);
-  for (const p of pieces) {
-    if (!p.data.some((v, i) => (i & 3) !== 3 && v)) continue; // a room saved without a picture is black
-    for (let y = Math.max(0, -p.top); y < p.height && p.top + y < H; y++)
-      for (let x = Math.max(0, -p.left); x < p.width && p.left + x < W; x++) {
-        const i = (y * p.width + x) * 4, o = ((p.top + y) * W + p.left + x) * 4, a = p.data[i + 3]!;
-        if (!a) continue;
-        for (let k = 0; k < 3; k++) out[o + k] = Math.round((p.data[i + k]! * a + out[o + k]! * (255 - a)) / 255);
-        out[o + 3] = Math.max(a, out[o + 3]!);
+  rooms.sort((a, b) => (a.low === b.low ? 0 : a.low - b.low));
+  const scale = rooms.length ? 2 : 512 / TILE, W = Math.round((maxY - minY) * scale), H = Math.round((maxX - minX) * scale), out = Buffer.alloc(W * H * 4), all = [...ground, ...rooms];
+  const pictures = await inParallel(all, 6, async (p) => readBlp(await client.file(p.file)));
+  // Where a tile has no ground its picture is one flat gray.
+  for (const { rgba } of pictures.slice(0, ground.length)) for (let i = 0; i < rgba.length; i += 4) if (rgba[i] === 112 && rgba[i + 1] === 113 && rgba[i + 2] === 112) rgba[i + 3] = 0;
+  // Pixel by pixel: where it is in the world, and so in the piece's picture (between its four nearest pixels). An empty
+  // (see-through) one leaves what's below it.
+  all.forEach((p, k) => {
+    const { rgba, width: w, height: h } = pictures[k]!;
+    if (!rgba.some((v, i) => (i & 3) !== 3 && v)) return; // a room saved without a picture is black
+    const x0 = Math.max(0, Math.floor((maxY - p.box[3]) * scale)), x1 = Math.min(W, Math.ceil((maxY - p.box[1]) * scale)), y0 = Math.max(0, Math.floor((maxX - p.box[2]) * scale)), y1 = Math.min(H, Math.ceil((maxX - p.box[0]) * scale));
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) {
+        const [u, v] = p.at(maxX - (y + 0.5) / scale, maxY - (x + 0.5) / scale, w, h);
+        if (u < 0 || v < 0 || u >= w || v >= h) continue;
+        const fu = Math.max(0, u - 0.5), fv = Math.max(0, v - 0.5), iu = Math.floor(fu), iv = Math.floor(fv), ru = fu - iu, rv = fv - iv, ju = Math.min(w - 1, iu + 1), jv = Math.min(h - 1, iv + 1);
+        let r = 0, g = 0, b = 0, a = 0;
+        for (const [px, py, share] of [[iu, iv, (1 - ru) * (1 - rv)], [ju, iv, ru * (1 - rv)], [iu, jv, (1 - ru) * rv], [ju, jv, ru * rv]] as const) {
+          const i = (py * w + px) * 4, t = share * rgba[i + 3]!;
+          r += rgba[i]! * t; g += rgba[i + 1]! * t; b += rgba[i + 2]! * t; a += t;
+        }
+        if (a < 1) continue;
+        const o = (y * W + x) * 4, under = 1 - a / 255;
+        out[o] = Math.round(r / 255 + out[o]! * under); out[o + 1] = Math.round(g / 255 + out[o + 1]! * under); out[o + 2] = Math.round(b / 255 + out[o + 2]! * under);
+        out[o + 3] = Math.max(Math.round(a), out[o + 3]!);
       }
-  }
-  return { image: sharp(out, { raw: { width: W, height: H, channels: 4 } }), scale, pieces: pieces.length };
+  });
+  return { image: sharp(out, { raw: { width: W, height: H, channels: 4 } }), scale, pieces: all.length };
 }
