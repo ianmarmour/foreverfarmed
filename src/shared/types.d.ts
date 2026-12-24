@@ -197,9 +197,10 @@ export type HostileFile = Record<string, [number, number, number, number, number
 export interface FightsFile { mobs: Record<string, [number, number, number]>; pulls: Record<string, [number, [number, [number, number][]][]]> }
 /** dungeons.json (dungeons.ts): dungeon -> its levels (the middle of its kills), mobs ([npc, how many]), and the
  *  objects inside that can be looted: [name, kind (c chest or crate, g loot on the ground, h herb, o ore), skill a node
- *  needs, how many (pooled spawns count in part), [item, units one opening gives][]]; few: Forever's new dungeon, with
- *  only a few sightings of each mob and no 1.12 data. */
-export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number, number][]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][]][]; packs?: number; walk?: number; group?: number; few?: 1 }>;
+ *  needs, how many (pooled spawns count in part), [item, units one opening gives][]]; bosses: its boss
+ *  mobs (one a run doesn't always have counts in part); few: Forever's new dungeon, with no 1.12 data: how many of each mob a run has comes from the
+ *  recorded kills, and a mob's third number is its health, typical for the dungeon's level. */
+export type DungeonsFile = Record<string, { lv: [number, number]; mobs: ([number, number] | [number, number, number])[]; bosses?: number[]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][]][]; packs?: number; walk?: number; group?: number; few?: 1 }>;
 /** A one-off lookup from Wowhead's WoW Forever database (lookup.ts; source/lookups/<type>-<id>.<tab>.json): one table of
  *  one page, where it came from and when, how many times it was looted (total), and per entry how many of those had it,
  *  its stack sizes and the share of each. */

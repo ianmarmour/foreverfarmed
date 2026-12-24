@@ -45,15 +45,21 @@ plus:
   corridors and stairs; Forever's new dungeons, with no positions, 25 yards a pack of three), looting (1 s a corpse:
   five loot at once), rolling (2 s a greed roll on each uncommon or better drop, mostly while the next pull goes on), drinking (15 s for each minute of fighting) and 3 s a
   chest, ground loot or node; at most 5 instances an hour. Each dungeon's panel shows where the gold comes from, its boss value (your share a kill, and the best
-  drop with your chance of it a run: its drop chance ÷ 5), its boss pool and trash pool (every drop of its bosses, and of its trash, combined: how many a run, how many sell a day, and your gold an hour from it, like a mob's loot table) and its chests. Forever's new dungeons have
-  only NorgannonDB's sightings (about one of each mob, no chests), so their figures are rough. Several dungeons are
+  drop with your chance of it a run: its drop chance ÷ 5), its boss pool and trash pool (every drop of its bosses, and of its trash, combined: how many a run, how many sell a day, and your gold an hour from it, like a mob's loot table) and its chests. Bosses are
+  AllTheThings' encounters, rares and one-off elites. A rare or summoned boss counts for as many runs as have it: how
+  often players record it next to the dungeon's regular bosses (Dathrohan turns into Balnazzar, so only one of them
+  leaves a corpse). Forever's new dungeons have no 1.12 spawns, health or chests: their level is AllTheThings', a mob's
+  health is typical for that level, and how many a run has comes from its recorded kills next to the bosses', times how
+  much less fully trash is recorded than bosses (about 6 times, measured on 1.12's dungeons, where it ranges from 2.5 to
+  19), so their figures are rough. Mobs with no known place go in the instance the same players recorded. Several dungeons are
   more than one run, each its own row: Dire Maul East, North and West; Stratholme Live (Main Gate) and Undead (Service
   Entrance); Scarlet Monastery's Graveyard, Library, Armory and Cathedral; Lower and Upper Blackrock Spire (Upper for ten
   players, who deal twice the Group DPS and split the loot ten ways). AllTheThings files each run's creatures; 1.12's
   spawns inside chain into areas (within 40 yards), each area takes the run most of its filed mobs belong to (one with
   none, the nearest area's), and chests and nodes go with the nearest spawns. A spawn point that can be one of several
   mobs counts as that share of each. A run's gold is shown by where it comes from:
-  trash and boss items, coin (each mob's, split evenly), chests and crates, ground loot and gathering. The Grinding
+  trash and boss items, coin (each mob's, split evenly), chests and crates, ground loot and gathering. The table's
+  Bosses, Trash, Coin and Chests & Ground columns add up to its Gold / Run. The Grinding
   tab's overwhelm check is for the open world only: dungeon and raid mobs are fought in a group.
 - **Rares and bosses** count once at a time, whichever spawn point they use. One 1.12 has no timer for is counted at
   12.5 hours, the median of the open-world rares it does have (other mobs: 5 minutes).

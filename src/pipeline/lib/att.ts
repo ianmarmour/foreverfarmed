@@ -402,3 +402,15 @@ function luaFiles(base: string): string[] {
   visit(base);
   return out;
 }
+
+/** What AllTheThings' file for a dungeon says of it: its level, and its boss encounters (the creatures each names). */
+export interface AttDungeon { level: number; bosses: number[] }
+const DUNGEON_FILES: Record<string, string> = { 'Sunken Temple': "the temple of atal'hakkar" };
+export function attDungeon(stateDir: string, place: string): AttDungeon {
+  const file = path.join(stateDir, 'att/.contrib/.db/forever/dungeons & raids', `${DUNGEON_FILES[place] ?? place.toLowerCase().replace(': ', ' - ')}.lua`);
+  if (!fs.existsSync(file)) return { level: 0, bosses: [] };
+  const text = fs.readFileSync(file, 'utf8');
+  const bosses = [...text.matchAll(/\be\(\d+, \{[^\n]*\n\s*(?:creatureID|crs?)\s*=\s*(?:\{([^}]*)\}|(\d+))/g)]
+    .flatMap((m) => (m[2] ? [+m[2]] : [...m[1]!.matchAll(/(\d+)\s*,/g)].map((x) => +x[1]!)));
+  return { level: Number(/^\t(?:--\s*)?lvl = (\d+)/m.exec(text)?.[1] ?? 0), bosses: [...new Set(bosses)] };
+}

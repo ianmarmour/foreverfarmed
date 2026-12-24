@@ -26,7 +26,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Category, Items, Kind, MobRow, PoolChunk, PoolEntry, Quality, Source, Sources as ItemSources, Version } from '../shared/types.d.ts';
-import { loadAtt } from './lib/att.ts';
+import { attDungeon, loadAtt } from './lib/att.ts';
 import { api, token, type LocalizedName } from './lib/blizzard.ts';
 import { CLASSIC_FILE, dpsByLevel, loadClassic, type LootTable } from './lib/classic.ts';
 import { LANGS, type Lang, Sources } from './lib/sources.ts';
@@ -34,6 +34,7 @@ import { OUT as DATA, ROOT, STATE, logger, readJson, round, surprise, writeJson 
 
 const OUT = path.join(DATA, 'loot');
 const POOL_CHUNKS = 64;
+const MIN_RECORDERS = 4; // players who recorded a mob, to place it by who they are
 const PRIOR = 10; // the 1.12 rate weighs at least as much as this many looted Forever corpses
 // What players report where no source has it: the 1.12 tables don't know Forever's new mobs, and NorgannonDB's
 // recorded positions of one mob that walks about read as several spawns. How many there are, and the respawn.
@@ -234,11 +235,27 @@ const SCRIPTED: Record<string, number[]> = {
 const scriptedPlace = new Map(Object.entries(SCRIPTED).flatMap(([place, ids]) => ids.map((id): [number, string] => [id, place])));
 const AV_UNIT = /^(Frostwolf|Stormpike|Winterax|Dun Baldar|Iceblood|Tower Point|Icewing|Stonehearth|East Frostwolf|West Frostwolf|Seasoned|Veteran|Champion) |Commando$|Reaver$|Korrak|Warmaster Garrick|Master Engineer Zinfizzlex/;
 
+// Forever's own instances, by AllTheThings' names. The client gives each a zone of its own on a map of its own (any but
+// the two continents), sometimes under a slightly different name ("The Hall of Thanes").
+const bareName = (s: string): string => s.replace(/^The /, '').toLowerCase();
+const attInstances = new Map(Object.values(A.npc).flatMap((n) => (n?.[2] ? [[bareName(n[2]), n[2]] as const] : [])));
+// Their bosses, by AllTheThings' encounters: always inside, even where the client reports the instance's positions on the
+// outdoor map around it (City of Dalaran's on Alterac Mountains). Those outdoor zones, per dungeon, for its trash.
+const bossPlace = new Map<number, string>(), outdoorMaps = new Map<string, Set<string>>();
+for (const place of attInstances.values()) {
+  if (INSTANCE_NAMES.has(place) || Object.values(INSTANCE_AREAS).includes(place) || /^(Deadmines|The Temple of Atal'hakkar)$/.test(place)) continue; // 1.12's
+  for (const id of attDungeon(path.join(STATE, 'src'), place).bosses) {
+    bossPlace.set(id, place);
+    for (const z of Object.keys(Q.npc.get(id)?.spawns ?? {})) { const a = zoneOf(+z); if (a && a.map <= 1) (outdoorMaps.get(place) ?? outdoorMaps.set(place, new Set()).get(place)!).add(a.name); }
+  }
+}
 /** Where a creature lives: [place name, kind]. */
 function placeOf(id: number): [string, Kind] {
   // The fixed list first: a summoned boss's spawn data can point elsewhere (Gahz'ranka, fished up in Zul'Gurub, under Zul'Farrak).
   const fixed = scriptedPlace.get(id);
   if (fixed) return [fixed, INSTANCE_NAMES.has(fixed) ? kindOf(fixed, true) : 'w'];
+  const boss = bossPlace.get(id);
+  if (boss) return [boss, kindOf(boss, true)];
   const q = Q.npc.get(id);
   const zones = Object.entries(q?.spawns ?? {}).sort((a, b) => b[1].length - a[1].length).map(([z]) => +z);
   if (q?.zone) zones.push(q.zone);
@@ -249,6 +266,8 @@ function placeOf(id: number): [string, Kind] {
     if (inst) return [inst, kindOf(inst, true)];
     const alias = INSTANCE_AREAS[a.name] ?? (INSTANCE_NAMES.has(a.name) ? a.name : null);
     if (alias) return [alias, kindOf(alias, true)];
+    const own = a.map > 1 ? attInstances.get(bareName(a.name)) : undefined;
+    if (own) return [own, kindOf(own, true)];
     return [a.name, kindOf(a.name, false)];
   }
   const cm = C.creatures[id]?.map;
@@ -362,9 +381,10 @@ function recorded(id: number): Recorded | null {
       a.qty += x.qty ?? x.drops ?? 0;
       r.items.set(+item, a);
     }
-    // Coin is split between the party, so a party's share is scaled back up; raids are left out.
+    // The coin recorded is the whole corpse's, in a party too: the same mob gives about the same solo and in a group of
+    // five (0.9 times, over 107 mobs with 15 or more corpses of each). Raids are left out: too few recorded to tell.
     if (b.money && +size <= 5) {
-      r.copper += (b.money.copper ?? 0) * +size;
+      r.copper += b.money.copper ?? 0;
       r.moneyDrops += b.money.drops ?? 0;
       r.coinOpened += b.opened ?? 0;
     }
@@ -457,12 +477,13 @@ for (const npc of npcIds) {
 }
 
 /* ---------- mobs ---------- */
-const npcName = (id: number): string | null => Q.npc.get(id)?.name || creatureName(id)?.en || DT[id]?.name || A.npc[id]?.[0] || null;
+const npcName = (id: number): string | null => Q.npc.get(id)?.name || creatureName(id)?.en || DT[id]?.name || A.npc[id]?.[0] || N.get(id)?.name || null;
 const mobs: MobRow[] = [];
 for (const [npc, list] of pools) {
-  const name = npcName(npc);
+  // No name anywhere (Drop Tables recorded it by number only): kept for now if enough players recorded it to place it.
+  const name = npcName(npc) ?? (Object.keys(DT[npc]?.from ?? {}).length >= MIN_RECORDERS ? '' : null);
   const q = Q.npc.get(npc);
-  if (!name || JUNK_NPC.test(name) || JUNK_NPC.test(q?.subName ?? '')) continue;
+  if (name === null || JUNK_NPC.test(name) || JUNK_NPC.test(q?.subName ?? '')) continue;
   list.sort((a, b) => b[2] - a[2] || b[1] - a[1]);
   const [place, kind] = placeOf(npc);
   const cl = C.creatures[npc];
@@ -526,6 +547,45 @@ for (const [npc, list] of pools) {
     }
   }
   log(`placed ${placed} script-spawned mobs by their shared loot`);
+}
+// Mobs no source has a place for (much of the trash in Forever's new dungeons), some not even a name: Drop Tables says
+// who recorded each. One recorded by nearly the same players as an instance's mobs is from that instance. Tried on the
+// mobs whose dungeon is known, these limits placed 438 right and none wrong, and left the rest undecided. A mob with an
+// outdoor place keeps it (many stand just outside an entrance), unless it's new in Forever and in a zone whose map the
+// dungeon's own bosses are reported on.
+{
+  const who = (id: number): string[] => Object.keys(DT[id]?.from ?? {});
+  const crews = new Map<string, { kind: Kind; mobs: number; seen: Map<string, number> }>();
+  for (const m of mobs) {
+    if ((m[6] !== 'd' && m[6] !== 'r') || !DT[m[0]]) continue;
+    const c = crews.get(m[5]) ?? { kind: m[6], mobs: 0, seen: new Map<string, number>() };
+    c.mobs++;
+    for (const w of who(m[0])) c.seen.set(w, (c.seen.get(w) ?? 0) + 1);
+    crews.set(m[5], c);
+  }
+  // An instance's players: those who recorded at least a quarter of its mobs.
+  const regulars = [...crews].map(([place, c]) => ({ place, kind: c.kind, players: new Set([...c.seen].filter(([, n]) => n >= Math.max(1, c.mobs * 0.25)).map(([w]) => w)) }));
+  let placed = 0;
+  for (const m of mobs) {
+    const outdoors = m[6] === 'w' && (m[10] & 4) !== 0;
+    const by = m[6] === 'u' || outdoors ? who(m[0]) : [];
+    if (by.length < MIN_RECORDERS) continue;
+    const ranked = regulars.map((r) => { const both = by.filter((w) => r.players.has(w)).length; return { ...r, score: both / Math.max(1, by.length + r.players.size - both) }; }).sort((x, y) => y.score - x.score);
+    const best = ranked[0];
+    if (!best || best.score < 0.4 || best.score < 1.5 * (ranked[1]?.score ?? 0)) continue;
+    if (outdoors && !outdoorMaps.get(best.place)?.has(m[5])) continue;
+    m[5] = best.place;
+    m[6] = best.kind;
+    placed++;
+  }
+  // No name anywhere: shown as such in an instance (it's part of every run there), left out elsewhere.
+  for (let i = mobs.length - 1; i >= 0; i--) {
+    const m = mobs[i]!;
+    if (m[1]) continue;
+    if (m[6] === 'd' || m[6] === 'r') m[1] = 'Unnamed mob';
+    else mobs.splice(i, 1);
+  }
+  log(`placed ${placed} mobs in the instance the same players recorded`);
 }
 // A dungeon with a level-63 boss is a raid (catches Forever's new raids).
 const raidPlaces = new Set(mobs.filter((m) => m[6] === 'd' && m[4] === 3 && m[3] >= 63 && !DUNGEONS.has(m[5])).map((m) => m[5]));
