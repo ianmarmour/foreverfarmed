@@ -51,7 +51,9 @@ plus:
   leaves a corpse). Forever's new dungeons have no 1.12 spawns, health or chests: their level is AllTheThings', a mob's
   health is typical for that level, and how many a run has comes from its recorded kills next to the bosses', times how
   much less fully trash is recorded than bosses (about 6 times, measured on 1.12's dungeons, where it ranges from 2.5 to
-  19), so their figures are rough. Mobs with no known place go in the instance the same players recorded. Several dungeons are
+  19), so their figures are rough. Mobs with no known place go in the instance the same players recorded.
+  These levels, health and counts are written into the mobs' own rows too (`mobs.json`), so a mob's details and Grinding
+  use the same ones; an estimated level shows as "~48". Several dungeons are
   more than one run, each its own row: Dire Maul East, North and West; Stratholme Live (Main Gate) and Undead (Service
   Entrance); Scarlet Monastery's Graveyard, Library, Armory and Cathedral; Lower and Upper Blackrock Spire (Upper for ten
   players, who deal twice the Group DPS and split the loot ten ways). AllTheThings files each run's creatures; 1.12's

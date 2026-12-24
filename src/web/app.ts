@@ -325,7 +325,7 @@ function icon(id: number, size = 28): string {
 const qualityOf = (it: ItemRow | undefined): Q => (it ? (QUALITY[it[1]] ?? 'common') : 'common');
 const itemName = (id: number): string => (S.lang !== 'en' && S.names.i[id]) || S.items[id]?.[0] || `Item #${id}`;
 const mobName = (m: MobRow): string => (S.lang !== 'en' && S.names.n[m[0]]) || m[1];
-const lvlText = (min: number, max: number, flags = 0): string => (flags & 32 ? '??' : !max ? '?' : min === max ? `${min}` : `${min}–${max}`);
+const lvlText = (min: number, max: number, flags = 0): string => (flags & 32 ? '??' : !max ? '?' : `${flags & 64 ? '~' : ''}${min === max ? min : `${min}–${max}`}`);
 const rankBadge = (rank: number): string => {
   const r = RANKS[rank];
   return r ? `<span class="badge ${r[1]}">${r[0]}</span>` : '';
@@ -909,6 +909,8 @@ function joinText(m: MobView): string {
   }
   return out.join(' ');
 }
+/** How many of a dungeon's mob a run has, for one with no spawns known: a boss not every run has as a share of runs. */
+const aRunText = (n: number): string => (n < 0.95 ? `in ${pct(n * 100)} of runs` : `${n >= 1.5 ? 'about ' : ''}${fmtInt(Math.round(n))} a run`);
 async function openMob(id: number, push = true): Promise<void> {
   const m = S.mobRows.find((x) => x.id === id);
   if (!m) return closeItem();
@@ -921,7 +923,7 @@ async function openMob(id: number, push = true): Promise<void> {
   $('#drawer').innerHTML = `
     <button class="close" id="close" aria-label="Close">✕</button>
     ${from ? `<button class="back" id="back" aria-label="Back to ${esc(from)}" title="Back to ${esc(from)}">←</button>` : ''}
-    <div class="d-head"><div><div class="d-name">${esc(local)}${rankBadge(m.rank)}</div><div class="d-sub">${esc(m.place)} (${esc(KINDS[m.kind])}) · level ${lvlText(m.min, m.max, m.flags)} · ${m.spawns ? `${fmtInt(m.spawns)} spawn${m.spawns === 1 ? "" : "s"}` : 'spawns unknown'}${m.flags & 1 ? ' · other faction only' : ''}${m.flags & 2 ? ' · world event only' : ''}${local !== m.name ? ` · ${esc(m.name)}` : ''}</div></div></div>
+    <div class="d-head"><div><div class="d-name">${esc(local)}${rankBadge(m.rank)}</div><div class="d-sub">${esc(m.place)} (${esc(KINDS[m.kind])}) · level ${lvlText(m.min, m.max, m.flags)} · ${m.kind === 'd' && (m.flags & 64 || !m.spawns) && m.live ? aRunText(m.live) : m.spawns ? `${fmtInt(m.spawns)} spawn${m.spawns === 1 ? '' : 's'}` : 'spawns unknown'}${m.flags & 1 ? ' · other faction only' : ''}${m.flags & 2 ? ' · world event only' : ''}${local !== m.name ? ` · ${esc(m.name)}` : ''}</div></div></div>
     <div class="d-prices">
     <div class="d-price"><span>${m.cap ? money(m.perHour) : '<span class="flat">—</span>'}</span><span class="d-chg flat">gold per hour</span><span></span></div>
     <div class="d-price"><span>${m.cap ? kphText(m.kph) : '<span class="flat">—</span>'}</span><span class="d-chg flat">kills per hour</span><span></span></div>
@@ -1630,11 +1632,11 @@ function computeDungeons(): void {
     let secs = 0, trash = 0, boss = 0, coin = 0, chest = 0, ground = 0, gather = 0, kills = 0, fight = 0, rolls = 0;
     const bosses: DungeonBoss[] = [], drops = new Map<number, number>(), units = { boss: new Map<number, number>(), trash: new Map<number, number>() };
     const listed = new Set(d.bosses);
-    for (const [id, n, hp] of d.mobs) {
+    for (const [id, n] of d.mobs) {
       const r = rowOf.get(id);
       if (!r) continue;
       kills += n;
-      fight += n * ((r.m[15] || hp || r.hp) / gdps);
+      fight += n * (r.hp / gdps);
       const perKill = r.per100 / 100;
       const isBoss = listed.has(id);
       // Its coin (split evenly) apart from its items (rolled for).

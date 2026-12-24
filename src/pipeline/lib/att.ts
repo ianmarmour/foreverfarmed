@@ -403,14 +403,25 @@ function luaFiles(base: string): string[] {
   return out;
 }
 
-/** What AllTheThings' file for a dungeon says of it: its level, and its boss encounters (the creatures each names). */
+/** What AllTheThings' file for a dungeon says of it: its level, and its boss encounters (the creatures each names; a file
+ *  with no encounters yet, as Barrow Deeps', has a section for each boss instead). */
 export interface AttDungeon { level: number; bosses: number[] }
-const DUNGEON_FILES: Record<string, string> = { 'Sunken Temple': "the temple of atal'hakkar" };
+const DUNGEON_FILES: Record<string, string> = { 'Sunken Temple': "the temple of atal'hakkar", 'Hyjal Summit': '1.0 - hyjal summit', 'Barrow Deeps': '1.0 - barrow deeps' };
 export function attDungeon(stateDir: string, place: string): AttDungeon {
   const file = path.join(stateDir, 'att/.contrib/.db/forever/dungeons & raids', `${DUNGEON_FILES[place] ?? place.toLowerCase().replace(': ', ' - ')}.lua`);
   if (!fs.existsSync(file)) return { level: 0, bosses: [] };
   const text = fs.readFileSync(file, 'utf8');
   const bosses = [...text.matchAll(/\be\(\d+, \{[^\n]*\n\s*(?:creatureID|crs?)\s*=\s*(?:\{([^}]*)\}|(\d+))/g)]
     .flatMap((m) => (m[2] ? [+m[2]] : [...m[1]!.matchAll(/(\d+)\s*,/g)].map((x) => +x[1]!)));
+  if (!bosses.length) bosses.push(...[...text.matchAll(/^\t\tn\((\d+), \{/gm)].map((m) => +m[1]!));
   return { level: Number(/^\t(?:--\s*)?lvl = (\d+)/m.exec(text)?.[1] ?? 0), bosses: [...new Set(bosses)] };
+}
+
+/** Names AllTheThings' dungeon files give creatures in their comments ("260152,	-- Frost Elemental"), for the few no source
+ *  names. The numbers aren't told apart from item or quest ids: only look up a creature's. */
+export function attDungeonNames(stateDir: string): Map<number, string> {
+  const dir = path.join(stateDir, 'att/.contrib/.db/forever/dungeons & raids'), names = new Map<number, string>();
+  if (!fs.existsSync(dir)) return names;
+  for (const f of fs.readdirSync(dir)) for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/(?:\bn\(|creatureID = |\bcrs? = \{?\s*|^\s*)(\d{5,})(?:, \{| \},|,)\s*--\s*([^\n<]+)/gm)) if (!names.has(+m[1]!)) names.set(+m[1]!, m[2]!.trim());
+  return names;
 }

@@ -39,7 +39,8 @@ export type PoolEntry = [number, number, number, number];
  *             health (0 unknown), typical yards between neighbouring spawn points (0 unknown or a single spawn)]
  * Respawn, up-at-once, health and spawn spacing come from the 1.12 tables (a rare that picks one of five spots is up
  * 1 at a time).
- * flags: 1 faction NPC, 2 event only, 4 new in Forever, 8 skinnable, 16 coin measured in Forever, 32 skull level
+ * flags: 1 faction NPC, 2 event only, 4 new in Forever, 8 skinnable, 16 coin measured in Forever, 32 skull level,
+ *        64 level and health estimated (Forever's new dungeons and raids: dungeons.ts)
  */
 export type MobRow = [number, string, number, number, number, string, Kind, number, number, number, number, PoolEntry[], number, number, number, number, number, number];
 
@@ -199,8 +200,8 @@ export interface FightsFile { mobs: Record<string, [number, number, number]>; pu
  *  objects inside that can be looted: [name, kind (c chest or crate, g loot on the ground, h herb, o ore), skill a node
  *  needs, how many (pooled spawns count in part), [item, units one opening gives][]]; bosses: its boss
  *  mobs (one a run doesn't always have counts in part); few: Forever's new dungeon, with no 1.12 data: how many of each mob a run has comes from the
- *  recorded kills, and a mob's third number is its health, typical for the dungeon's level. */
-export type DungeonsFile = Record<string, { lv: [number, number]; mobs: ([number, number] | [number, number, number])[]; bosses?: number[]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][]][]; packs?: number; walk?: number; group?: number; few?: 1 }>;
+ *  recorded kills. */
+export type DungeonsFile = Record<string, { lv: [number, number]; mobs: [number, number][]; bosses?: number[]; boxes: [string, 'c' | 'g' | 'h' | 'o', number, number, [number, number][]][]; packs?: number; walk?: number; group?: number; few?: 1 }>;
 /** A one-off lookup from Wowhead's WoW Forever database (lookup.ts; source/lookups/<type>-<id>.<tab>.json): one table of
  *  one page, where it came from and when, how many times it was looted (total), and per entry how many of those had it,
  *  its stack sizes and the share of each. */
