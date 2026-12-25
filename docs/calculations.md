@@ -49,6 +49,11 @@ looted: its time always comes off the mob's kills an hour, and its loot (at this
 mob's gold per hour above what it would earn with nothing else there. They respawn in about 5 minutes, so circling
 back to a spawn point sooner meets only some of them. Melee only: casters' spells aren't counted.
 
+Only mobs that stand there by themselves come. The add-ons also have places for mobs that a player or a quest summons,
+such as Silithus' templars and Prince Skaldrenox, or that come with an event. A mob is taken to be summoned when the 1.12
+game knows it without a spawn, and NorgannonDB has no respawn for it either. The paths of herb and ore loops leave these
+mobs out too.
+
 ## Dungeons
 
 Dungeons (beta, its own tab; Forever's new raids Hyjal Summit and Barrow Deeps aren't in it: `?beta=1`): each dungeon as a farm for a group of five, as a **Boss Run** (to start: the quickest way through the bosses) or a **Full Clear**: every mob and boss killed

@@ -37,6 +37,8 @@ const LEAST_LEVEL = 48;
 const MOST_LEVEL = 63;
 const ELITE_HEALTH = 3;
 const HEALTH_A_LEVEL = 50;
+/** Thirty days. NorgannonDB has a far longer respawn for mobs that never come back by themselves. */
+const LONGEST_RESPAWN = 30 * 24 * 60 * 60;
 /** The bits of the client's faction table for who is an enemy: every player, the Alliance, and the Horde. */
 const ENEMY = { players: 1, alliance: 2, horde: 4 };
 const CITY_FLAG = 0x100;
@@ -54,7 +56,18 @@ const listMobSpawns = ({ questie, norgannon }: MobSources): ReadonlyMap<number, 
 const createHealthLookup = (questie: ReadonlyMap<number, QuestieNpc>): LevelLookup =>
   createLevelLookup([...questie.values()].filter(({ health, maxLevel }) => health > 0 && maxLevel > 0).map(({ health, maxLevel, rank }) => ({ level: maxLevel, isElite: isEliteRank(rank), value: health })));
 
-/** The mobs near level 60 that help neither the Alliance nor the Horde. */
+/**
+ * Whether a mob only comes for an event, or when a player or a quest summons it. The add-ons say where that happens, but
+ * nobody stands there the rest of the time. The 1.12 game knows such a mob without a spawn of its own. It lacks the spawns of
+ * some others too, but for those NorgannonDB has how soon they come back.
+ */
+const isSummoned = (creature: ClassicCreature | undefined, recorded: NorgannonNpc | undefined): boolean => {
+  if (!creature) return false;
+  const respawnSeconds = recorded?.respawnSeconds ?? 0;
+  return creature.isEventOnly || (creature.spawnCount === 0 && (respawnSeconds === 0 || respawnSeconds > LONGEST_RESPAWN));
+};
+
+/** The mobs near level 60 that stand in the open world and help neither the Alliance nor the Horde. */
 const listOpenWorldMobs = (sources: MobSources): readonly OpenWorldMob[] => {
   const { questie, norgannon, creatures } = sources;
   const findHealth = createHealthLookup(questie);
@@ -64,6 +77,7 @@ const listOpenWorldMobs = (sources: MobSources): readonly OpenWorldMob[] => {
   return [...listMobIds(sources)].flatMap((mobId): OpenWorldMob[] => {
     const [first, second] = [questie.get(mobId), norgannon.get(mobId)];
     if (first?.friendlyTo ?? second?.friendlyTo) return [];
+    if (isSummoned(creatures.get(mobId), second)) return [];
     const minLevel = first?.minLevel || second?.minLevel || 0;
     const maxLevel = first?.maxLevel || second?.maxLevel || minLevel;
     const level = Math.round((minLevel + maxLevel) / 2);

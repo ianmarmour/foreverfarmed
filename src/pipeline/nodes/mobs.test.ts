@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { ClassicCreature } from '../sources/classic.ts';
 import type { QuestieNpc } from '../sources/questie.ts';
+import { createCreature } from '../testing/sources.ts';
 import { listAttackers } from './attackers.ts';
 import { type OpenWorldMob, createAttackCheck, listMobSpawns, listOpenWorldMobs } from './mobs.ts';
 import { createPullTable } from './pulls.ts';
@@ -22,7 +24,8 @@ const createNpc = (changes: Partial<QuestieNpc> = {}): QuestieNpc => ({
 });
 const createRecorded = (changes: Partial<QuestieNpc> = {}) => ({ ...createNpc(changes), respawnSeconds: 0 });
 const createMob = (mobId: number, changes: Partial<OpenWorldMob> = {}): OpenWorldMob => ({ mobId, level: 55, health: 3000, damagePerSecond: 80, isElite: false, factionId: 1, spawns: new Map([[ZONE, [{ x: 10, y: 10 }]]]), ...changes });
-const list = (questie: ReadonlyMap<number, QuestieNpc>, norgannon = new Map<number, ReturnType<typeof createRecorded>>()) => listOpenWorldMobs({ questie, norgannon, creatures: new Map() });
+const list = (questie: ReadonlyMap<number, QuestieNpc>, norgannon = new Map<number, ReturnType<typeof createRecorded>>(), creatures: ReadonlyMap<number, ClassicCreature> = new Map()) =>
+  listOpenWorldMobs({ questie, norgannon, creatures });
 
 describe('listOpenWorldMobs', () => {
   it('describes a mob', () => {
@@ -33,6 +36,16 @@ describe('listOpenWorldMobs', () => {
 
   it.each([{ friendlyTo: 'H' }, { minLevel: 40, maxLevel: 41 }, { minLevel: 63, maxLevel: 64 }])('leaves out %o', (changes) => {
     expect(list(new Map([[1, createNpc(changes)]]))).toEqual([]);
+  });
+
+  it.each([
+    { description: 'a mob that players summon', changes: { spawnCount: 0 }, respawnSeconds: 0, count: 0 },
+    { description: 'a mob that never comes back by itself', changes: { spawnCount: 0 }, respawnSeconds: 999_999_999, count: 0 },
+    { description: 'a mob of an event', changes: { isEventOnly: true }, respawnSeconds: 360, count: 0 },
+    { description: 'a mob without a spawn in 1.12 that players saw come back', changes: { spawnCount: 0 }, respawnSeconds: 360, count: 1 },
+    { description: 'a mob that always stands there', changes: {}, respawnSeconds: 0, count: 1 },
+  ])('counts $description $count times', ({ changes, respawnSeconds, count }) => {
+    expect(list(new Map([[1, createNpc()]]), new Map([[1, { ...createNpc(), respawnSeconds }]]), new Map([[1, createCreature(changes)]]))).toHaveLength(count);
   });
 
   it('fills in what QuestieDB does not know', () => {
