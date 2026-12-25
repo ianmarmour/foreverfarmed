@@ -1,0 +1,23 @@
+.segments {
+  display: inline-flex;
+  border: 1px solid var(--line2);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+
+.segments button {
+  background: transparent;
+  border: 0;
+  padding: 6px 11px;
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+.segments button + button {
+  border-left: 1px solid var(--line2);
+}
+
+.segments button[aria-pressed='true'] {
+  background: var(--panel2);
+  color: var(--ink);
+}

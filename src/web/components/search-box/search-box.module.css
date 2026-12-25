@@ -1,0 +1,49 @@
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* Only screen readers need the word: the placeholder says it to everyone else. */
+.label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.search input {
+  width: 280px;
+  max-width: 80vw;
+  height: var(--field);
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--r);
+  padding: 0 34px 0 12px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.search input:focus {
+  outline: 2px solid #d9a44166;
+  outline-offset: 1px;
+}
+
+.search kbd {
+  position: absolute;
+  right: 10px;
+  font: 11px var(--mono);
+  color: var(--mute);
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+
+@media (max-width: 640px) {
+  .search,
+  .search input {
+    width: 100%;
+  }
+}
