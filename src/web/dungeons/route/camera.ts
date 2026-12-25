@@ -1,5 +1,6 @@
 // The camera over a dungeon's map: it looks at a place from some yards away, turned and tilted.
 import type { DungeonPoint } from '../../../schema/dungeon-map.ts';
+import type { ScreenPoint } from '../../maps/gestures.ts';
 import { findMean } from './timeline.ts';
 
 /** Where the camera looks. */
@@ -17,12 +18,6 @@ interface Camera {
 interface Viewport {
   readonly width: number;
   readonly height: number;
-}
-
-/** A place on the screen, in pixels. */
-interface ScreenPoint {
-  readonly x: number;
-  readonly y: number;
 }
 
 /** Where a point of the dungeon is on the screen. */
@@ -129,4 +124,4 @@ const fitCamera = (camera: Camera, viewport: Viewport, isFlat: boolean, points: 
 };
 
 export { ABOVE, createLens, fitCamera, limitDistance, panCamera, turnCamera, zoomCamera };
-export type { Camera, Insets, Lens, ProjectedPoint, ScreenPoint, Viewport };
+export type { Camera, Insets, Lens, ProjectedPoint, Viewport };

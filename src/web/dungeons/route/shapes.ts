@@ -1,5 +1,5 @@
 // The area around the mobs of a pull.
-import type { ScreenPoint } from './camera.ts';
+import type { ScreenPoint } from '../../maps/gestures.ts';
 
 /** Points closer than this count as one, in pixels. */
 const SAME_PLACE = 0.5;

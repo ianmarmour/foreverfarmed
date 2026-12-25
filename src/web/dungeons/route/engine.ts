@@ -1,8 +1,9 @@
 // What moves behind the map of a route: the time, the camera, and the pictures.
 import type { DungeonFloors, DungeonPoint } from '../../../schema/dungeon-map.ts';
 import { findMedian } from '../../../domain/statistics.ts';
+import type { ScreenPoint } from '../../maps/gestures.ts';
 import { type Store, createStore } from '../../providers/store.ts';
-import { ABOVE, type Camera, type ScreenPoint, type Viewport, createLens, fitCamera } from './camera.ts';
+import { ABOVE, type Camera, type Viewport, createLens, fitCamera } from './camera.ts';
 import type { DrawFloors } from './floors/floor-view.ts';
 import { type Painted, paintScene } from './paint/paint.ts';
 import type { Route } from './route.ts';
