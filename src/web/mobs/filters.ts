@@ -1,4 +1,5 @@
 // The filters of the Grinding tab. A mob is shown when it matches any chosen filter of every group.
+import { isUsuallyAway } from '../../domain/farm.ts';
 import type { Mob, MobRank, PlaceKind } from '../../schema/mob.ts';
 import type { MobFarm } from './farms.ts';
 
@@ -59,9 +60,9 @@ const DEFAULT_MOB_FILTERS: ReadonlySet<MobFilterId> = new Set(['world', 'normal'
 
 const findFilter = (id: MobFilterId): MobFilter => MOB_FILTERS[id];
 
-/** Faction NPCs, which only the other faction can attack, and event mobs are left out unless a filter includes them. */
+/** Faction NPCs, which only the other faction can attack, and mobs of an event or that are summoned need a filter to show. */
 const isIncluded = (mob: Mob, filters: ReadonlySet<MobFilterId>): boolean =>
-  (!mob.isFactionNpc || filters.has('withFaction')) && (!mob.isEventOnly || filters.has('withEvent'));
+  (!mob.isFactionNpc || filters.has('withFaction')) && (!isUsuallyAway(mob) || filters.has('withEvent'));
 
 const filterMobs = (farms: readonly MobFarm[], filters: ReadonlySet<MobFilterId>): readonly MobFarm[] => {
   const groups = [...Map.groupBy([...filters].map(findFilter), ({ group }) => group).values()];

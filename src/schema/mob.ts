@@ -59,6 +59,8 @@ interface Mob {
   readonly dropCount: number;
   readonly isFactionNpc: boolean;
   readonly isEventOnly: boolean;
+  /** Whether it only comes when a player, a quest, or another mob summons it. */
+  readonly isSummoned: boolean;
   /** Whether WoW Forever added it. */
   readonly isNew: boolean;
   readonly isSkinnable: boolean;
@@ -137,6 +139,7 @@ const packMobFlags = (mob: Mob): number =>
     [mob.isCoinMeasured, 16],
     [mob.isSkullLevel, 32],
     [mob.isEstimated, 64],
+    [mob.isSummoned, 128],
   ]);
 
 const mobSchema = z.codec(storedMob, z.custom<Mob>(), {
@@ -164,6 +167,7 @@ const mobSchema = z.codec(storedMob, z.custom<Mob>(), {
     isCoinMeasured: hasBit(flags, 16),
     isSkullLevel: hasBit(flags, 32),
     isEstimated: hasBit(flags, 64),
+    isSummoned: hasBit(flags, 128),
   }),
   encode: (mob): z.output<typeof storedMob> => [
     mob.id,

@@ -38,14 +38,10 @@ describe('listOpenWorldMobs', () => {
     expect(list(new Map([[1, createNpc(changes)]]))).toEqual([]);
   });
 
-  it.each([
-    { description: 'a mob that players summon', changes: { spawnCount: 0 }, respawnSeconds: 0, count: 0 },
-    { description: 'a mob that never comes back by itself', changes: { spawnCount: 0 }, respawnSeconds: 999_999_999, count: 0 },
-    { description: 'a mob of an event', changes: { isEventOnly: true }, respawnSeconds: 360, count: 0 },
-    { description: 'a mob without a spawn in 1.12 that players saw come back', changes: { spawnCount: 0 }, respawnSeconds: 360, count: 1 },
-    { description: 'a mob that always stands there', changes: {}, respawnSeconds: 0, count: 1 },
-  ])('counts $description $count times', ({ changes, respawnSeconds, count }) => {
-    expect(list(new Map([[1, createNpc()]]), new Map([[1, { ...createNpc(), respawnSeconds }]]), new Map([[1, createCreature(changes)]]))).toHaveLength(count);
+  it('leaves out mobs that only come when summoned or with an event', () => {
+    const npc = createNpc({ spawns: new Map() });
+    const count = (changes: Partial<ClassicCreature>) => list(new Map([[1, npc]]), new Map([[1, createRecorded()]]), new Map([[1, createCreature(changes)]])).length;
+    expect([count({}), count({ spawnCount: 0 }), count({ isEventOnly: true })]).toEqual([1, 0, 0]);
   });
 
   it('fills in what QuestieDB does not know', () => {

@@ -21,7 +21,7 @@ describe('listMobSources', () => {
     ]);
   });
 
-  it.each([{ rank: 'rare' }, { rank: 'boss' }, { isFactionNpc: true }, { isEventOnly: true }, { isSkullLevel: true }, { placeKind: 'raid' }, { placeKind: 'town' }] as const)('takes %o for a poor farm', (changes) => {
+  it.each([{ rank: 'rare' }, { rank: 'boss' }, { isFactionNpc: true }, { isEventOnly: true }, { isSummoned: true }, { isSkullLevel: true }, { placeKind: 'raid' }, { placeKind: 'town' }] as const)('takes %o for a poor farm', (changes) => {
     const [found] = listMobSources([createMob({ id: 1, ...changes })], new Map([[1, { drops: [createDrop()], skins: [], recording: null }]]));
     expect(found?.source).toMatchObject({ isPoorFarm: true });
   });
