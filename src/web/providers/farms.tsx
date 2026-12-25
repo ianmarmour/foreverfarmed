@@ -8,6 +8,8 @@ import { useSettings } from './settings.tsx';
 /** Every mob's farm, and whether better ones are on their way. */
 interface FarmLoad {
   readonly farms: Promise<readonly MobFarm[]>;
+  /** The settings behind `farms`. */
+  readonly choice: FarmChoice;
   /** Whether the loot tables that a minimum chance needs are still loading. */
   readonly isLoadingPools: boolean;
 }
@@ -38,7 +40,7 @@ const FarmsProvider = ({ children }: FarmsProviderProps) => {
   const choice = useDeferredValue(useFarmChoice(settings, minimumChance));
   const farms = useMemo(() => calculateFarms(market, choice), [market, choice]);
   const isLoadingPools = settings.minimumChance > 0 && settings.minimumChance !== choice.minimumChance;
-  const load = useMemo(() => ({ farms, isLoadingPools }), [farms, isLoadingPools]);
+  const load = useMemo(() => ({ farms, choice, isLoadingPools }), [farms, choice, isLoadingPools]);
   return <FarmsContext value={load}>{children}</FarmsContext>;
 };
 
@@ -47,4 +49,4 @@ const useFarmLoad = (): FarmLoad => useFilledContext(FarmsContext, 'FarmsProvide
 const useFarms = (): readonly MobFarm[] => use(useFarmLoad().farms);
 const useIsLoadingPools = (): boolean => useFarmLoad().isLoadingPools;
 
-export { FarmsProvider, useFarms, useIsLoadingPools };
+export { FarmsProvider, useFarmLoad, useFarms, useIsLoadingPools };

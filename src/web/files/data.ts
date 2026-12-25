@@ -1,5 +1,8 @@
 // The files of the site's data, each downloaded once.
+import type { DungeonCatalog } from '../../domain/dungeon.ts';
 import { iconSheetsSchema, lootVersionSchema, tooltipsSchema, translatedNamesSchema, zoneMapsSchema } from '../../schema/catalog.ts';
+import { dungeonFloorsSchema, dungeonMapSchema } from '../../schema/dungeon-map.ts';
+import { dungeonLootSchema, dungeonRunsSchema, dungeonsSchema, realExchangeSchema, recordedTimesSchema } from '../../schema/dungeon.ts';
 import { itemsSchema } from '../../schema/item.ts';
 import { houseMarketSchema, metaSchema } from '../../schema/market.ts';
 import { type LootPool, lootPoolsSchema, mobsSchema } from '../../schema/mob.ts';
@@ -34,4 +37,34 @@ const loadAllPools = loadOnce(async (): Promise<ReadonlyMap<number, LootPool>> =
   return new Map(files.flatMap((file) => [...file]));
 });
 
-export { loadAllPools, loadHousePrices, loadIcons, loadItems, loadLootVersion, loadMeta, loadMobs, loadPoolFile, loadPulls, loadTooltips, loadTranslatedNames, loadZoneMaps };
+const loadDungeonCatalog = loadOnce(async (): Promise<DungeonCatalog> => {
+  const [dungeons, bossRuns, loot, recordedTimes, reals] = await Promise.all([
+    loadFile('dungeons.json', dungeonsSchema),
+    loadFile('dungeon-runs.json', dungeonRunsSchema),
+    loadFile('dungeon-pools.json', dungeonLootSchema),
+    loadFile('dungeon-times.json', recordedTimesSchema),
+    loadFile('reals.json', realExchangeSchema),
+  ]);
+  return { dungeons, bossRuns, loot, recordedTimes, reals };
+});
+/** The route through a dungeon, by the name of its map. */
+const loadDungeonMap = loadOnce((map: string) => loadFile(`dungeon-maps/${map}.json`, dungeonMapSchema));
+const loadDungeonFloors = loadOnce((map: string) => loadFile(`dungeon-maps/${map}.floors.json`, dungeonFloorsSchema));
+
+export {
+  loadAllPools,
+  loadDungeonCatalog,
+  loadDungeonFloors,
+  loadDungeonMap,
+  loadHousePrices,
+  loadIcons,
+  loadItems,
+  loadLootVersion,
+  loadMeta,
+  loadMobs,
+  loadPoolFile,
+  loadPulls,
+  loadTooltips,
+  loadTranslatedNames,
+  loadZoneMaps,
+};

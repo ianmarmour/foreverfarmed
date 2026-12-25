@@ -1,12 +1,13 @@
 import { useParams } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { type Tab, isTab } from '../tabs.ts';
+import { DungeonsPage } from './dungeons/dungeons-page.tsx';
 import { GrindingPage } from './grinding/grinding-page.tsx';
 
-/** What each tab shows. Only Grinding has moved to this page yet. */
+/** What each tab shows. Herbing and Mining haven't moved to this page yet. */
 const PAGES: Readonly<Record<Tab, ReactNode>> = {
   grinding: <GrindingPage />,
-  dungeons: null,
+  dungeons: <DungeonsPage />,
   herbing: null,
   mining: null,
 };

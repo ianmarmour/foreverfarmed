@@ -2,9 +2,10 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { Badge } from '../../components/badge/badge.tsx';
 import { RankBadge } from '../../components/badge/rank-badge.tsx';
+import cells from '../../components/board/cells.module.css';
 import { ALPHABETICAL, type BoardFeatures, LARGEST_FIRST, RANK_COLUMN, SMALLEST_FIRST } from '../../components/board/columns.ts';
+import { TopItems } from '../../components/board/top-items.tsx';
 import { Dash } from '../../components/dash/dash.tsx';
-import { FramedIcon } from '../../components/item-icon/framed-icon.tsx';
 import { Money } from '../../components/money/money.tsx';
 import type { MobFarm } from '../../mobs/farms.ts';
 import { describePace, describeRisks, describeUnknownRespawn, formatLevels, formatRespawn } from '../../mobs/texts.ts';
@@ -60,13 +61,7 @@ const GoldCell = ({ entry: { farm } }: MobCellProps) => {
 
 const TopDropsCell = ({ entry: { farm } }: MobCellProps) => {
   const { findItemName } = useNames();
-  const { topDrops } = farm.value;
-  if (topDrops.length === 0) return <Dash />;
-  return (
-    <div className={classes.icons}>
-      {topDrops.map(({ itemId, chance }) => <FramedIcon key={itemId} itemId={itemId} size={28} title={`${findItemName(itemId)}: ${formatChance(chance)} drop`} />)}
-    </div>
-  );
+  return <TopItems items={farm.value.topDrops.map(({ itemId, chance }) => ({ itemId, title: `${findItemName(itemId)}: ${formatChance(chance)} drop` }))} />;
 };
 
 const RespawnCell = ({ entry: { farm: { mob } } }: MobCellProps) =>
@@ -81,14 +76,14 @@ const MOB_COLUMNS = helper.columns([
     id: 'name',
     header: 'Mob',
     cell: ({ row }) => <MobCell entry={row.original} />,
-    meta: { cellClassName: classes.mob, isLeft: true, placeholder: [150, 80] },
+    meta: { cellClassName: cells.name, isLeft: true, placeholder: [150, 80] },
   }),
   helper.accessor(({ farm }) => farm.copperPerHour, {
     ...LARGEST_FIRST,
     id: 'gold',
     header: 'Gold / hour',
     cell: ({ row }) => <GoldCell entry={row.original} />,
-    meta: { className: classes.gold, placeholder: [48] },
+    meta: { className: `${cells.gold} ${classes.gold}`, placeholder: [48] },
   }),
   helper.accessor(({ farm }) => findAuctionShare(farm), {
     ...LARGEST_FIRST,

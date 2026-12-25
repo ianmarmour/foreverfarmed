@@ -1,4 +1,5 @@
 // Plain examples of the data, for unit tests to change one thing at a time.
+import type { DungeonFarm } from '../src/domain/dungeon.ts';
 import type { Dungeon, LootableObject } from '../src/schema/dungeon.ts';
 import type { Item } from '../src/schema/item.ts';
 import type { Listing } from '../src/schema/market.ts';
@@ -106,4 +107,34 @@ const createDungeon = (changes: Partial<Dungeon> = {}): Dungeon => ({
   ...changes,
 });
 
-export { createDrop, createDungeon, createItem, createListing, createLootPool, createLootableObject, createMob, createMobFarm };
+const createDungeonFarm = ({ dungeon = createDungeon(), ...changes }: Partial<DungeonFarm> = {}): DungeonFarm => ({
+  name: 'The Stockade',
+  dungeon,
+  mobs: dungeon.mobs,
+  killCount: 61,
+  groupSize: 5,
+  time: { fighting: 400, walking: 300, looting: 200, drinking: 100, opening: 0 },
+  pace: { factor: 1, recordedRuns: 0 },
+  secondsPerRun: 1000,
+  runsPerHour: 3.6,
+  gold: { bosses: 0, trash: 0, coin: 0, chests: 0, groundLoot: 0, gathering: 0, reals: 0 },
+  copperPerRun: 50_000,
+  copperPerHour: 36_000,
+  bosses: [],
+  objects: [],
+  drops: { boss: new Map(), trash: new Map() },
+  topItems: [],
+  ...changes,
+});
+
+export {
+  createDrop,
+  createDungeon,
+  createDungeonFarm,
+  createItem,
+  createListing,
+  createLootPool,
+  createLootableObject,
+  createMob,
+  createMobFarm,
+};
