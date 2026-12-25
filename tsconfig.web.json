@@ -1,6 +1,6 @@
 {
-  // Browser app: src/web/app.ts -> public/app.js (no bundler, no framework). Shared data types are a .d.ts, so
-  // nothing else is emitted.
+  // The page that is live now: src/web/app.ts -> public/app.js, without a bundler. Vite builds the React page that replaces
+  // it (see vite.config.ts).
   "compilerOptions": {
     "target": "es2022",
     "lib": ["es2023", "dom", "dom.iterable"],
@@ -15,6 +15,5 @@
     "erasableSyntaxOnly": true,
     "skipLibCheck": false
   },
-  "include": ["src/web"],
-  "exclude": ["src/web/**/*.test.ts"]
+  "include": ["src/web/app.ts", "src/web/dungeon-map.ts", "src/web/picks.ts"]
 }
