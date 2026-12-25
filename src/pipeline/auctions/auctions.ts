@@ -6,10 +6,11 @@ import { lootVersionSchema } from '../../schema/catalog.ts';
 import { addUpKills } from '../../domain/loot.ts';
 import { itemsSchema } from '../../schema/item.ts';
 import { type Faction, type House, type HouseMarket, categoriesSchema, houseMarketSchema, metaSchema } from '../../schema/market.ts';
-import { lootPoolsSchema, mobsSchema } from '../../schema/mob.ts';
+import { mobsSchema } from '../../schema/mob.ts';
 import { type BlizzardAnswer, fetchBlizzard, fetchToken } from '../blizzard.ts';
 import { attempt } from '../fallback.ts';
 import { readData, readOptionalData, writeData } from '../files.ts';
+import { readLootPools } from '../loot/pool-files.ts';
 import type { PipelineContext, PipelineStep } from '../step.ts';
 import { type HouseAuctions, type LootTables, createHouseMarket } from './house.ts';
 import { auctionListSchema, createSnapshot } from './snapshot.ts';
@@ -70,12 +71,11 @@ const describeHouse = (entry: HouseEntry, { time, listings }: HouseMarket): Hous
 
 const readLootTables = (dataFolder: string): LootTables => {
   const folder = path.join(dataFolder, 'loot');
-  const { hash, pools } = readData(path.join(folder, 'version.json'), lootVersionSchema);
-  const chunks = Array.from({ length: pools }, (_, chunk) => readData(path.join(folder, `pool/${chunk}.json`), lootPoolsSchema));
-  const poolOf = new Map(chunks.flatMap((chunk) => [...chunk]));
+  const { hash } = readData(path.join(folder, 'version.json'), lootVersionSchema);
+  const pools = readLootPools(dataFolder);
   return {
     items: readData(path.join(folder, 'items.json'), itemsSchema),
-    mobs: readData(path.join(folder, 'mobs.json'), mobsSchema).map((mob) => ({ mob, kills: addUpKills(poolOf.get(mob.id) ?? NO_LOOT, 0) })),
+    mobs: readData(path.join(folder, 'mobs.json'), mobsSchema).map((mob) => ({ mob, kills: addUpKills(pools.get(mob.id) ?? NO_LOOT, 0) })),
     hash,
   };
 };

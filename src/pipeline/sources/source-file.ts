@@ -31,11 +31,16 @@ const updateCopy = async ({ url, name }: SourceFile, { stateFolder, log }: Pipel
   log(`${name} is new (${(newer.contents.length / 1e6).toFixed(1)} MB)`);
 };
 
+/** The text of the last copy, without asking the server for a newer one, or null when there is none. */
+const readCopy = ({ name }: SourceFile, { stateFolder }: Pick<PipelineContext, 'stateFolder'>): string | null => {
+  const file = path.join(stateFolder, 'src', name);
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+};
+
 /** The text of a file, from the last copy when its server doesn't answer, or null when there is no copy either. */
 const readOptionalSource = async (source: SourceFile, context: PipelineContext): Promise<string | null> => {
   await attempt(context, { task: () => updateCopy(source, context), consequence: `${source.name} stays as it was`, fallback: undefined });
-  const file = path.join(context.stateFolder, 'src', source.name);
-  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+  return readCopy(source, context);
 };
 
 const readSource = async (source: SourceFile, context: PipelineContext): Promise<string> => {
@@ -44,5 +49,5 @@ const readSource = async (source: SourceFile, context: PipelineContext): Promise
   return text;
 };
 
-export { readOptionalSource, readSource };
+export { readCopy, readOptionalSource, readSource };
 export type { SourceFile };
