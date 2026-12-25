@@ -1,5 +1,6 @@
 // What Wowhead's database for WoW Forever has recorded, for the mobs and objects that the other sources know too little of.
 // `npm run wowhead` adds pages to the file by hand.
+import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { createTable } from '../../schema/codec.ts';
@@ -48,27 +49,37 @@ interface WowheadRecords {
   readonly items: ReadonlyMap<number, WowheadRecord>;
 }
 
-const storedDrop = z.tuple([z.number()]).rest(z.number());
-const lootSchema = z
-  .strictObject({
-    of: z.number(),
-    items: createTable(storedDrop.transform(([seen, average, most]): RecordedDrop => ({ seen, average: average ?? null, most: most ?? average ?? 1 }))),
-  })
-  .transform(({ of, items }): RecordedLoot => ({ total: of, drops: items }));
 const range = z.tuple([z.number(), z.number()]);
-const pinSchema = range.transform(([x, y]): MapPoint => ({ x, y }));
-const recordSchema = z
-  .strictObject({
-    name: z.string(),
-    day: z.string(),
-    rank: z.number().optional(),
-    lv: range.optional(),
-    coin: z.number().optional(),
-    drops: lootSchema.optional(),
-    skin: lootSchema.optional(),
-    pins: z.record(z.string(), z.array(pinSchema)).optional(),
-  })
-  .transform(({ name, day, rank, lv, coin, drops, skin, pins }): WowheadRecord => ({
+
+const storedDrop = z.tuple([z.number(), z.number().optional(), z.number().optional()]);
+/** The file has only the count of an item that comes one at a time, and leaves out a most that is the same as the average. */
+const dropSchema = z.codec(storedDrop, z.custom<RecordedDrop>(), {
+  decode: ([seen, average, most]): RecordedDrop => ({ seen, average: average ?? null, most: most ?? average ?? 1 }),
+  encode: ({ seen, average, most }): z.output<typeof storedDrop> => {
+    if (average === null) return [seen];
+    return most === average ? [seen, average] : [seen, average, most];
+  },
+});
+
+const lootSchema = z.codec(z.strictObject({ of: z.number(), items: createTable(dropSchema) }), z.custom<RecordedLoot>(), {
+  decode: ({ of, items }): RecordedLoot => ({ total: of, drops: items }),
+  encode: ({ total, drops }) => ({ of: total, items: drops }),
+});
+
+const pinSchema = z.codec(range, z.custom<MapPoint>(), { decode: ([x, y]): MapPoint => ({ x, y }), encode: ({ x, y }): [number, number] => [x, y] });
+
+const storedRecord = z.strictObject({
+  name: z.string(),
+  day: z.string(),
+  rank: z.number().optional(),
+  lv: range.optional(),
+  coin: z.number().optional(),
+  drops: lootSchema.optional(),
+  skin: lootSchema.optional(),
+  pins: z.record(z.string(), z.array(pinSchema)).optional(),
+});
+const recordSchema = z.codec(storedRecord, z.custom<WowheadRecord>(), {
+  decode: ({ name, day, rank, lv, coin, drops, skin, pins }): WowheadRecord => ({
     name,
     day,
     rank: rank ?? null,
@@ -77,14 +88,39 @@ const recordSchema = z
     loot: drops ?? null,
     skins: skin ?? null,
     pins: new Map(Object.entries(pins ?? {})),
-  }));
+  }),
+  encode: ({ name, day, rank, levels, coin, loot, skins, pins }): z.output<typeof storedRecord> => ({
+    name,
+    day,
+    rank: rank ?? undefined,
+    lv: levels ? [levels[0], levels[1]] : undefined,
+    coin: coin ?? undefined,
+    drops: loot ?? undefined,
+    skin: skins ?? undefined,
+    pins: pins.size > 0 ? Object.fromEntries([...pins].map(([map, points]) => [map, [...points]])) : undefined,
+  }),
+});
+
 /** `source/wowhead.json`, where a page's key is its kind and its ID, such as `npc:1234`. */
-const recordsSchema = z.record(z.templateLiteral([z.enum(['npc', 'object', 'item']), ':', z.number()]), recordSchema);
+const pagesSchema = z.record(z.templateLiteral([z.enum(['npc', 'object', 'item']), ':', z.number()]), recordSchema);
+
+/** Every page that was read, by its key. */
+type WowheadPages = z.output<typeof pagesSchema>;
 
 const FILE = path.resolve(import.meta.dirname, '../../../source/wowhead.json');
 
+const readWowheadPages = (file = FILE): WowheadPages => readData(file, pagesSchema);
+
+/** Writes one line for each page, in the order of their IDs, so that a change is easy to read in a pull request. */
+const writeWowheadPages = (pages: WowheadPages, file = FILE): void => {
+  const lines = Object.entries(pagesSchema.encode(pages))
+    .toSorted(([first], [second]) => first.localeCompare(second, 'en', { numeric: true }))
+    .map(([key, page]) => `${JSON.stringify(key)}:${JSON.stringify(page)}`);
+  fs.writeFileSync(file, `{\n${lines.join(',\n')}\n}\n`);
+};
+
 const readWowheadRecords = (): WowheadRecords => {
-  const records = Object.entries(readData(FILE, recordsSchema));
+  const records = Object.entries(readWowheadPages());
   const pickKind = (kind: string): ReadonlyMap<number, WowheadRecord> =>
     new Map(records.filter(([key]) => key.startsWith(`${kind}:`)).map(([key, record]) => [Number(key.slice(kind.length + 1)), record]));
   return { npcs: pickKind('npc'), objects: pickKind('object'), items: pickKind('item') };
@@ -101,5 +137,5 @@ const findRecordedLoot = (objects: RecordedObjects, objectId: number, name: stri
   return [...objects.values()].find((record) => record.loot && record.name === plainName)?.loot ?? null;
 };
 
-export { findRecordedLoot, readWowheadRecords };
-export type { RecordedDrop, RecordedLoot, RecordedObjects, WowheadRecord, WowheadRecords };
+export { findRecordedLoot, readWowheadPages, readWowheadRecords, writeWowheadPages };
+export type { RecordedDrop, RecordedLoot, RecordedObjects, WowheadPages, WowheadRecord, WowheadRecords };

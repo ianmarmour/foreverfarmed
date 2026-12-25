@@ -96,8 +96,6 @@
         "src/pipeline/extract-classic.ts",
         "src/pipeline/lib/classic.ts",
         "src/pipeline/lib/util.ts",
-        "src/pipeline/state.ts",
-        "src/pipeline/wowhead.ts",
         "src/shared/types.d.ts",
         "src/web/app.ts",
         "src/web/dungeon-map.ts",
