@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { z } from 'zod';
 import { createTable } from '../../schema/codec.ts';
-import { readData } from '../files.ts';
+import { readData, writeData } from '../files.ts';
 
 /** How often a loot table gives an item. */
 interface ClassicDrop {
@@ -82,7 +82,8 @@ interface ClassicItem {
   readonly name: string;
   /** Copper that a vendor pays for one. */
   readonly vendorPrice: number;
-  readonly bindsOnPickup: boolean;
+  /** The game's number for when it binds, such as 1 for on pickup. */
+  readonly binding: number;
   /** The game's number for what kind of item it is, such as 2 for a weapon. */
   readonly classId: number;
   /** The game's number for what kind it is within its class, such as 4 for a mace. */
@@ -112,72 +113,93 @@ const range = z.tuple([z.number(), z.number()]);
 const storedCreature = z.strictObject({
   gold: range,
   spawns: z.number(),
-  respawn: z.number().optional(),
-  live: z.number().optional(),
-  hp: z.number().optional(),
-  gap: z.number().optional(),
-  dps: z.number().optional(),
-  level: z.number(),
   type: z.number(),
   rank: z.number(),
   event: z.literal(1).optional(),
+  respawn: z.number().optional(),
+  live: z.number().optional(),
+  hp: z.number().optional(),
+  dps: z.number().optional(),
+  level: z.number(),
+  gap: z.number().optional(),
   loot: lootSchema.optional(),
   skin: lootSchema.optional(),
   map: z.number().optional(),
 });
-const creatureSchema = storedCreature.transform((stored): ClassicCreature => ({
-  coin: stored.gold,
-  spawnCount: stored.spawns,
-  respawnSeconds: stored.respawn ?? null,
-  spawnsUp: stored.live ?? null,
-  health: stored.hp ?? null,
-  gap: stored.gap ?? null,
-  damagePerSecond: stored.dps ?? null,
-  level: stored.level,
-  typeId: stored.type,
-  rank: stored.rank,
-  isEventOnly: stored.event === 1,
-  loot: stored.loot ?? null,
-  skins: stored.skin ?? null,
-  mapId: stored.map ?? null,
-}));
+const creatureSchema = z.codec(storedCreature, z.custom<ClassicCreature>(), {
+  decode: (stored): ClassicCreature => ({
+    coin: stored.gold,
+    spawnCount: stored.spawns,
+    respawnSeconds: stored.respawn ?? null,
+    spawnsUp: stored.live ?? null,
+    health: stored.hp ?? null,
+    gap: stored.gap ?? null,
+    damagePerSecond: stored.dps ?? null,
+    level: stored.level,
+    typeId: stored.type,
+    rank: stored.rank,
+    isEventOnly: stored.event === 1,
+    loot: stored.loot ?? null,
+    skins: stored.skin ?? null,
+    mapId: stored.map ?? null,
+  }),
+  encode: (creature): z.output<typeof storedCreature> => ({
+    gold: [creature.coin[0], creature.coin[1]],
+    spawns: creature.spawnCount,
+    type: creature.typeId,
+    rank: creature.rank,
+    event: creature.isEventOnly ? 1 : undefined,
+    respawn: creature.respawnSeconds ?? undefined,
+    live: creature.spawnsUp ?? undefined,
+    hp: creature.health ?? undefined,
+    dps: creature.damagePerSecond ?? undefined,
+    level: creature.level,
+    gap: creature.gap ?? undefined,
+    loot: creature.loot ?? undefined,
+    skin: creature.skins ?? undefined,
+    map: creature.mapId ?? undefined,
+  }),
+});
 
-const objectSchema = z
-  .strictObject({ name: z.string(), loot: lootSchema, lock: z.number(), spawns: z.number(), uses: range.optional() })
-  .transform(({ name, loot, lock, spawns, uses }): ClassicObject => ({ name, loot, lockId: lock, spawnCount: spawns, uses: uses ?? [1, 1] }));
+const storedObject = z.strictObject({ name: z.string(), loot: lootSchema, lock: z.number(), spawns: z.number(), uses: range.optional() });
+const objectSchema = z.codec(storedObject, z.custom<ClassicObject>(), {
+  decode: ({ name, loot, lock, spawns, uses }): ClassicObject => ({ name, loot, lockId: lock, spawnCount: spawns, uses: uses ?? [1, 1] }),
+  encode: ({ name, loot, lockId, spawnCount, uses }): z.output<typeof storedObject> => ({ name, loot, lock: lockId, spawns: spawnCount, uses: uses[1] > 1 ? [uses[0], uses[1]] : undefined }),
+});
 
-const spawnSchema = z
-  .tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()])
-  .transform(([mapId, x, y, height, respawnSeconds, poolId]): ClassicSpawn => ({ mapId, x, y, z: height, respawnSeconds, poolId }));
+const storedSpawn = z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()]);
+const spawnSchema = z.codec(storedSpawn, z.custom<ClassicSpawn>(), {
+  decode: ([mapId, x, y, height, respawnSeconds, poolId]): ClassicSpawn => ({ mapId, x, y, z: height, respawnSeconds, poolId }),
+  encode: (spawn): z.output<typeof storedSpawn> => [spawn.mapId, spawn.x, spawn.y, spawn.z, spawn.respawnSeconds, spawn.poolId],
+});
 
-const instanceSpawnSchema = z
-  .tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.union([z.number(), z.array(z.number())]).optional()])
-  .transform(([mapId, x, y, height, count, roams]): InstanceSpawn => ({ mapId, x, y, z: height, count, roams: roams ?? null }));
+const storedInstanceSpawn = z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.union([z.number(), z.array(z.number())]).optional()]);
+const instanceSpawnSchema = z.codec(storedInstanceSpawn, z.custom<InstanceSpawn>(), {
+  decode: ([mapId, x, y, height, count, roams]): InstanceSpawn => ({ mapId, x, y, z: height, count, roams: roams ?? null }),
+  encode: ({ mapId, x, y, z: height, count, roams }): z.output<typeof storedInstanceSpawn> => {
+    if (roams === null) return [mapId, x, y, height, count];
+    return [mapId, x, y, height, count, typeof roams === 'number' ? roams : [...roams]];
+  },
+});
 
-const itemSchema = z
-  .tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number(), z.string()])
-  .transform(([vendorPrice, bonding, classId, subclassId, quality, stackSize, name]): ClassicItem => ({ name, vendorPrice, bindsOnPickup: bonding === 1, classId, subclassId, quality, stackSize }));
+const storedItem = z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number(), z.string()]);
+const itemSchema = z.codec(storedItem, z.custom<ClassicItem>(), {
+  decode: ([vendorPrice, binding, classId, subclassId, quality, stackSize, name]): ClassicItem => ({ name, vendorPrice, binding, classId, subclassId, quality, stackSize }),
+  encode: (item): z.output<typeof storedItem> => [item.vendorPrice, item.binding, item.classId, item.subclassId, item.quality, item.stackSize, item.name],
+});
 
-const fixtureSchema = z.tuple([z.string(), z.array(z.tuple([z.number(), z.number(), z.number(), z.number()]))]).transform(
-  ([name, places]): ClassicFixture => ({ name, places: places.map(([mapId, x, y, height]) => ({ mapId, x, y, z: height })) }),
-);
+const storedFixture = z.tuple([z.string(), z.array(z.tuple([z.number(), z.number(), z.number(), z.number()]))]);
+const fixtureSchema = z.codec(storedFixture, z.custom<ClassicFixture>(), {
+  decode: ([name, places]): ClassicFixture => ({ name, places: places.map(([mapId, x, y, height]) => ({ mapId, x, y, z: height })) }),
+  encode: ({ name, places }): z.output<typeof storedFixture> => [name, places.map((place) => [place.mapId, place.x, place.y, place.z])],
+});
 
-const poolSchema = range.transform(([limit, parentId]): ClassicPool => ({ limit, parentId }));
+const poolSchema = z.codec(range, z.custom<ClassicPool>(), {
+  decode: ([limit, parentId]): ClassicPool => ({ limit, parentId }),
+  encode: ({ limit, parentId }): z.output<typeof range> => [limit, parentId],
+});
 
 const FILE = path.resolve(import.meta.dirname, '../../../source/classic.json.gz');
-
-const classicSchema = z.object({
-  items: createTable(itemSchema),
-  creatures: createTable(creatureSchema),
-  objects: createTable(objectSchema),
-  nodes: createTable(z.array(spawnSchema)),
-  inside: createTable(z.array(instanceSpawnSchema)),
-  fixtures: createTable(fixtureSchema),
-  pools: createTable(poolSchema),
-  fishing: createTable(lootSchema),
-  crafted: z.array(z.number()),
-  vendor: z.array(z.number()),
-});
 
 /** Everything that the 1.12 game's database says, by ID. */
 interface ClassicWorld {
@@ -199,10 +221,35 @@ interface ClassicWorld {
   readonly vendorItemIds: ReadonlySet<number>;
 }
 
-const readClassicWorld = (): ClassicWorld => {
-  const { items, creatures, objects, nodes, inside, fixtures, pools, fishing, crafted, vendor } = readData(FILE, classicSchema);
-  return { items, creatures, objects, objectSpawns: nodes, instanceSpawns: inside, fixtures, pools, fishing, craftedItemIds: new Set(crafted), vendorItemIds: new Set(vendor) };
-};
+const copyLists = <Entry>(lists: ReadonlyMap<number, readonly Entry[]>): ReadonlyMap<number, Entry[]> => new Map([...lists].map(([id, entries]) => [id, [...entries]]));
 
-export { readClassicWorld };
+const storedWorld = z.strictObject({
+  items: createTable(itemSchema),
+  creatures: createTable(creatureSchema),
+  objects: createTable(objectSchema),
+  nodes: createTable(z.array(spawnSchema)),
+  inside: createTable(z.array(instanceSpawnSchema)),
+  fixtures: createTable(fixtureSchema),
+  pools: createTable(poolSchema),
+  fishing: createTable(lootSchema),
+  crafted: z.array(z.number()),
+  vendor: z.array(z.number()),
+});
+/** `source/classic.json.gz`. */
+const worldSchema = z.codec(storedWorld, z.custom<ClassicWorld>(), {
+  decode: ({ nodes, inside, crafted, vendor, ...same }): ClassicWorld => ({ ...same, objectSpawns: nodes, instanceSpawns: inside, craftedItemIds: new Set(crafted), vendorItemIds: new Set(vendor) }),
+  encode: ({ objectSpawns, instanceSpawns, craftedItemIds, vendorItemIds, ...same }): z.output<typeof storedWorld> => ({
+    ...same,
+    nodes: copyLists(objectSpawns),
+    inside: copyLists(instanceSpawns),
+    crafted: [...craftedItemIds],
+    vendor: [...vendorItemIds],
+  }),
+});
+
+const readClassicWorld = (file = FILE): ClassicWorld => readData(file, worldSchema);
+
+const writeClassicWorld = (world: ClassicWorld, file = FILE): void => writeData(file, worldSchema, world);
+
+export { readClassicWorld, writeClassicWorld };
 export type { ClassicCreature, ClassicDrop, ClassicFixture, ClassicItem, ClassicLoot, ClassicObject, ClassicPool, ClassicSpawn, ClassicWorld, InstanceSpawn };

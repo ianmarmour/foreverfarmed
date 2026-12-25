@@ -73,7 +73,7 @@ describe('createItems', () => {
     const book: ItemBook = { isInGame: () => true, findFacts: () => facts, findClass: () => ({ classId: 7, subclassId: 5 }), findIcon: () => null, findStackSize: () => 1, listIds: () => [CLOTH] };
     return createItems({ book, world, questieItems: new Map([[CLOTH, { mobIds: [], objectIds: [], vendorIds, requiredLevel: 0 }]]), found }).get(CLOTH);
   };
-  const old = createWorld({ items: new Map([[CLOTH, { name: '', vendorPrice: 1, bindsOnPickup: false, classId: 7, subclassId: 5, quality: 1, stackSize: 20 }]]) });
+  const old = createWorld({ items: new Map([[CLOTH, { name: '', vendorPrice: 1, binding: 0, classId: 7, subclassId: 5, quality: 1, stackSize: 20 }]]) });
 
   it('puts good farms first, and halves the units of rough rates', () => {
     const origin = createRow([createSource(1, 9, {}, true), createSource(2, 1), createSource(3, 3, { isRough: true }), createSource(4, 2)])?.origin;

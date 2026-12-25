@@ -5,15 +5,14 @@
 // This takes minutes, so a dungeon is worked out again only when something changes that its route depends on.
 import fs from 'node:fs';
 import path from 'node:path';
-import { lootVersionSchema } from '../../schema/catalog.ts';
 import { dungeonMapSchema } from '../../schema/dungeon-map.ts';
 import { dungeonLootSchema, dungeonRunsSchema, dungeonsSchema } from '../../schema/dungeon.ts';
-import { lootPoolsSchema, mobsSchema } from '../../schema/mob.ts';
-import { countTo } from '../batch.ts';
+import { mobsSchema } from '../../schema/mob.ts';
 import { type ClientFiles, isUnchanged, openClientFiles, trackClientFiles } from '../client/client-files.ts';
 import { dungeonSpawnsSchema } from '../dungeons/spawn-file.ts';
 import { attempt } from '../fallback.ts';
 import { readData, readOptionalData, writeData } from '../files.ts';
+import { readLootPools } from '../loot/pool-files.ts';
 import { readClassicWorld } from '../sources/classic.ts';
 import { parseDungeonGuide, parseDungeonQuests, readDungeonNames, readDungeonText } from '../sources/dungeon-guide.ts';
 import { readWowheadRecords } from '../sources/wowhead.ts';
@@ -109,8 +108,7 @@ const updateRoutes = async (sources: RouteSources, context: PipelineContext): Pr
 /** Writes the usual run of every dungeon, and everything that it gives. */
 const writeRunFiles = (sources: RouteSources, context: PipelineContext): void => {
   const { dataFolder } = context;
-  const poolFiles = readData(path.join(dataFolder, 'loot/version.json'), lootVersionSchema).pools;
-  const pools = new Map(countTo(poolFiles).flatMap((file) => [...readData(path.join(dataFolder, `loot/pool/${file}.json`), lootPoolsSchema)]));
+  const pools = readLootPools(dataFolder);
   const runs = Object.entries(sources.dungeons).map(([name, dungeon]) => {
     const map = readOptionalData(path.join(findMapFolder(context), `${createMapName(name)}.json`), dungeonMapSchema);
     return { name, dungeon, run: map?.run ?? estimateRun(dungeon, sources) };

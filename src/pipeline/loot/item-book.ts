@@ -85,8 +85,8 @@ const createFactFinder = ({ classicItems, questieItems, newItems }: ItemBookSour
   }
   const classic = classicItems.get(itemId);
   if (classic) {
-    const { name, quality, vendorPrice, bindsOnPickup } = classic;
-    return { name, quality: readQuality(quality), vendorPrice, bindsOnPickup, requiredLevel: questieItems.get(itemId)?.requiredLevel ?? 0 };
+    const { name, quality, vendorPrice, binding } = classic;
+    return { name, quality: readQuality(quality), vendorPrice, bindsOnPickup: binding === BINDS_ON_PICKUP, requiredLevel: questieItems.get(itemId)?.requiredLevel ?? 0 };
   }
   const item = newItems.get(itemId);
   if (!item?.names.en) return null;

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { sumBy } from '../../domain/statistics.ts';
 import { createTable } from '../../schema/codec.ts';
 import type { PipelineContext } from '../step.ts';
-import { type SourceFile, readOptionalSource, readSource } from './source-file.ts';
+import { type SourceFile, readCopy, readOptionalSource, readSource } from './source-file.ts';
 
 /** How often an item came up. */
 interface DropCount {
@@ -57,6 +57,8 @@ interface DropTables {
 }
 
 const createFile = (name: string): SourceFile => ({ url: `https://raw.githubusercontent.com/valcheffnet/DropTables/main/data/${name}`, name: `droptables/${name}` });
+const MOBS_FILE = createFile('shared.json');
+const QUEST_ITEMS_FILE = createFile('quest-items.json');
 
 const itemsSchema = createTable(z.object({ drops: z.number(), qty: z.number().optional() }).transform(({ drops, qty }): DropCount => ({ drops, units: qty ?? drops })));
 const bucketSchema = z.object({
@@ -87,14 +89,25 @@ const mobSchema = z
 const sharedSchema = z.object({ built: z.number(), submissions: z.number(), mobs: createTable(mobSchema) });
 const questItemsSchema = z.object({ items: z.array(z.number()) });
 
-const readDropTables = async (context: PipelineContext): Promise<DropTables> => {
-  const { built, submissions, mobs } = sharedSchema.parse(JSON.parse(await readSource(createFile('shared.json'), context)));
-  const questItems = await readOptionalSource(createFile('quest-items.json'), context);
+const parseDropTables = (shared: string, questItems: string | null): DropTables => {
+  const { built, submissions, mobs } = sharedSchema.parse(JSON.parse(shared));
   return { builtAt: built, submissions, mobs, questItemIds: new Set(questItems ? questItemsSchema.parse(JSON.parse(questItems)).items : []) };
+};
+
+const readDropTables = async (context: PipelineContext): Promise<DropTables> => {
+  const shared = await readSource(MOBS_FILE, context);
+  return parseDropTables(shared, await readOptionalSource(QUEST_ITEMS_FILE, context));
+};
+
+/** Reads the copy that the last refresh made its loot tables from. */
+const readSavedDropTables = (context: Pick<PipelineContext, 'stateFolder'>): DropTables => {
+  const shared = readCopy(MOBS_FILE, context);
+  if (shared === null) throw new Error('There is no copy of Forever Drop Tables yet. Run the loot step first.');
+  return parseDropTables(shared, readCopy(QUEST_ITEMS_FILE, context));
 };
 
 /** How many kills of each mob players recorded, by mob ID. */
 const countRecordedKills = ({ mobs }: DropTables): ReadonlyMap<number, number> => new Map([...mobs].map(([mobId, { groups }]) => [mobId, sumBy(groups, ({ kills }) => kills)]));
 
-export { countRecordedKills, readDropTables };
+export { countRecordedKills, readDropTables, readSavedDropTables };
 export type { DropCount, DropTables, RecordedKills, RecordedMob, RecordedSkins };

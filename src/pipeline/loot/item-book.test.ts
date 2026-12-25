@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CATEGORIES, type CategoryFacts, findCategory } from './categories.ts';
 import { createItemBook } from './item-book.ts';
 
-const classic = { name: 'Old Sword', vendorPrice: 5, bindsOnPickup: true, classId: 2, subclassId: 7, quality: 3, stackSize: 1 };
+const classic = { name: 'Old Sword', vendorPrice: 5, binding: 1, classId: 2, subclassId: 7, quality: 3, stackSize: 1 };
 const book = createItemBook({
   tables: {
     items: [{ ID: '1', ClassID: '7', SubclassID: '5', IconFileDataID: '99' }, { ID: '2', ClassID: '4', SubclassID: '1', IconFileDataID: '0' }, { ID: '5', IconFileDataID: '0' }],

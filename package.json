@@ -15,7 +15,7 @@
     "integ": "npm run web && vitest run --config tst/vitest.config.ts",
     "release": "node tools/release.ts",
     "web": "tsc -p tsconfig.web.json",
-    "classic": "node src/pipeline/extract-classic.ts",
+    "classic": "node src/pipeline/classic.ts",
     "pipeline": "node --use-env-proxy src/pipeline/run.ts",
     "update": "npm run web && npm run pipeline",
     "state:pull": "node src/pipeline/state.ts pull",
