@@ -15,10 +15,12 @@ const TABLE_ROW = 'table:not([aria-busy]):visible tbody tr:not(.sk)';
 const waitForRows = (page: Page) => page.locator(TABLE_ROW).first().waitFor();
 const waitForPanel = (page: Page) => page.getByRole('button', { name: 'Close' }).waitFor();
 const openSettings = (page: Page) => page.getByRole('button', { name: 'Settings' }).click();
-const openFirstRow = async (page: Page) => {
+/** Opens the first mob, and waits for its loot table and the map that comes with it. */
+const openFirstMob = async (page: Page) => {
   await waitForRows(page);
   await page.locator(TABLE_ROW).first().click();
-  await waitForPanel(page);
+  await page.getByText('Raw Gold').waitFor();
+  await page.waitForLoadState('networkidle');
 };
 
 const VIEWS: readonly View[] = [
@@ -31,8 +33,8 @@ const VIEWS: readonly View[] = [
   { name: 'grinding-by-name', address: '/grinding', reach: (page) => page.locator('th:visible', { hasText: 'Mob' }).first().click() },
   { name: 'grinding-saved', address: '/', saved: { 'loot-ledger': '{"h":"us-110","d":700,"hl":9000,"tr":7,"ly":0,"mf":["world","elite","rare","confHigh","confMed","confLow"]}' } },
   { name: 'grinding-german', address: '/', saved: { 'loot-ledger': '{"lang":"de"}' } },
-  { name: 'mob', address: '/grinding', reach: openFirstRow },
-  { name: 'mob-by-chance', address: '/grinding', reach: async (page) => { await openFirstRow(page); await page.getByRole('button', { name: 'By Chance' }).click(); } },
+  { name: 'mob', address: '/grinding', reach: openFirstMob },
+  { name: 'mob-by-chance', address: '/grinding', reach: async (page) => { await openFirstMob(page); await page.getByRole('button', { name: 'By Chance' }).click(); } },
   { name: 'mob-old-link', address: '/#us-110-mob-7441', reach: waitForPanel },
   { name: 'item', address: '/item/12803' },
   { name: 'dungeons', address: '/dungeons', saved: BETA },

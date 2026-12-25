@@ -4,6 +4,9 @@ import classes from './problem.module.css';
 /** What makes an error boundary try again. Nothing loads twice, so trying again takes a reload. */
 const getResetKey = (): string => 'reload';
 
+/** Stands in for a part of the page that is better left out than explained. */
+const Nothing = () => null;
+
 /** Stands in for a part of the page whose data couldn't be loaded. */
 const Problem = ({ error }: ErrorComponentProps) => (
   <div className={classes.problem} role="alert">
@@ -12,4 +15,4 @@ const Problem = ({ error }: ErrorComponentProps) => (
   </div>
 );
 
-export { Problem, getResetKey };
+export { Nothing, Problem, getResetKey };

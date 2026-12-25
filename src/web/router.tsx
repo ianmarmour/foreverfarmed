@@ -21,12 +21,18 @@ const routeTree = rootRoute.addChildren([
   itemRoute,
   unknownRoute,
 ]);
-const router = createRouter({ routeTree });
+/** The board stays where it is when a panel opens or closes over it. Without this, the router scrolls to the top each time. */
+const router = createRouter({ routeTree, scrollRestoration: () => false });
 
 declare module '@tanstack/react-router' {
   /** Tells the library's links and hooks which addresses there are. */
   interface Register {
     router: typeof router;
+  }
+  /** What the page notes about an entry in the browser's history. */
+  interface HistoryState {
+    /** The name of the view that a panel was opened from, when the entry before this one shows it. */
+    readonly backTo?: string;
   }
 }
 
