@@ -6,19 +6,19 @@ import { VIEWS, reachView } from './views.ts';
 
 const createSite = (pages: string): Site => ({ pages: path.resolve(import.meta.dirname, '..', pages), data: path.join(import.meta.dirname, 'fixture') });
 
-/** The page that is live, and the one that replaces it, with the views that it has so far. Both must show the same. */
+/** The page that is live, and the one that replaces it. Both must show the same. */
 const SITES = [
-  { name: 'live page', site: createSite('public'), views: VIEWS },
-  { name: 'React page', site: createSite('dist/site'), views: VIEWS.filter(({ name }) => /^(grinding|mob|item|dungeon)/.test(name)) },
+  { name: 'live page', site: createSite('public') },
+  { name: 'React page', site: createSite('dist/site') },
 ];
 
-describe.concurrent.each(SITES)('every view of the $name keeps its text', ({ site, views }) => {
+describe.concurrent.each(SITES)('every view of the $name keeps its text', ({ site }) => {
   let browser: Browser;
   beforeAll(async () => { browser = await launchBrowser(); });
   afterAll(() => browser.close());
 
   for (const screen of SCREENS) {
-    it.for(views)(`$name on a ${screen.name}`, async (view, { expect }) => {
+    it.for(VIEWS)(`$name on a ${screen.name}`, async (view, { expect }) => {
       const { page, errors, close } = await openSite(browser, site, screen, view.address, view.saved ?? {});
       await reachView(page, view);
       const text = await page.evaluate(() => document.body.innerText);
