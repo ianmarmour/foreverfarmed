@@ -69,7 +69,7 @@ jobs:
 
       - name: Deploy to Cloudflare
         if: steps.have.outputs.cloudflare == 'true'
-        run: npx cf deploy ./public || { sleep 20; npx cf deploy ./public; } # once more if the connection drops
+        run: npm run deploy -- ./public # goes back to the version before if the new one doesn't work
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
