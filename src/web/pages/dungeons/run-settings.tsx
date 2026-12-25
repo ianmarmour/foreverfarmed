@@ -20,6 +20,7 @@ const StopSettings = () => {
   return (
     <>
       <ChoiceSetting
+        isWide
         label="Chests & Ground Loot"
         title="Chests, crates and loot lying on the ground: opened, a few seconds each, or left."
         choices={CHEST_CHOICES}
@@ -27,6 +28,7 @@ const StopSettings = () => {
         onChange={(choice) => changeSettings({ opensChests: choice === 'open' })}
       />
       <ChoiceSetting
+        isWide
         label="Gathering"
         title="Herb and ore nodes inside: gathered (by someone in the group with the skill), or left."
         choices={GATHERING_CHOICES}
@@ -34,6 +36,7 @@ const StopSettings = () => {
         onChange={(dungeonGathering) => changeSettings({ dungeonGathering })}
       />
       <ChoiceSetting
+        isWide
         label="Undermine Reals"
         title="Many bosses give each player a Tarnished Undermine Real, once a day each. Five buy a Damaged Undermine Supply Crate in Booty Bay: a Real counts for a fifth of what a crate holds at today's prices."
         choices={REAL_CHOICES}
@@ -48,8 +51,9 @@ const StopSettings = () => {
 const RunSettings = () => {
   const { settings, changeSettings } = useSettings();
   return (
-    <SettingsMenu>
+    <SettingsMenu isWide>
       <ChoiceSetting
+        isWide
         label="Run"
         title="A boss run: the quickest way through the bosses, killing only the packs in the way. A full clear: every mob."
         choices={RUN_CHOICES}
