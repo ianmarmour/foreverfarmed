@@ -3,7 +3,9 @@ import type { DungeonCatalog } from '../../domain/dungeon.ts';
 import { iconSheetsSchema, lootVersionSchema, tooltipsSchema, translatedNamesSchema, zoneMapsSchema } from '../../schema/catalog.ts';
 import { dungeonFloorsSchema, dungeonMapSchema } from '../../schema/dungeon-map.ts';
 import { dungeonLootSchema, dungeonRunsSchema, dungeonsSchema, realExchangeSchema, recordedTimesSchema } from '../../schema/dungeon.ts';
+import { type Profession, nodeCatalogSchema } from '../../schema/gathering.ts';
 import { itemsSchema } from '../../schema/item.ts';
+import { loopIndexSchema, loopPathsSchema } from '../../schema/loop.ts';
 import { houseMarketSchema, metaSchema } from '../../schema/market.ts';
 import { type LootPool, lootPoolsSchema, mobsSchema } from '../../schema/mob.ts';
 import { pullTableSchema } from '../../schema/pull.ts';
@@ -51,6 +53,14 @@ const loadDungeonCatalog = loadOnce(async (): Promise<DungeonCatalog> => {
 const loadDungeonMap = loadOnce((map: string) => loadFile(`dungeon-maps/${map}.json`, dungeonMapSchema));
 const loadDungeonFloors = loadOnce((map: string) => loadFile(`dungeon-maps/${map}.floors.json`, dungeonFloorsSchema));
 
+const LOOP_FOLDERS: Readonly<Record<Profession, string>> = { herbalism: 'routes', mining: 'routes/ore' };
+
+const loadLoopIndex = loadOnce((profession: Profession) => loadFile(`${LOOP_FOLDERS[profession]}/index.json`, loopIndexSchema));
+const loadLoopFile = loadOnce((path: string) => loadFile(path, loopPathsSchema));
+/** The lines of a zone's loops, in the order of its `loops`. */
+const loadLoopPaths = (profession: Profession, zoneId: number) => loadLoopFile(`${LOOP_FOLDERS[profession]}/${zoneId}.json`);
+const loadNodes = loadOnce(() => loadFile('nodes.json', nodeCatalogSchema));
+
 export {
   loadAllPools,
   loadDungeonCatalog,
@@ -59,9 +69,12 @@ export {
   loadHousePrices,
   loadIcons,
   loadItems,
+  loadLoopIndex,
+  loadLoopPaths,
   loadLootVersion,
   loadMeta,
   loadMobs,
+  loadNodes,
   loadPoolFile,
   loadPulls,
   loadTooltips,

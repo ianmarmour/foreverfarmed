@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { DEFAULT_LAYER_SWAPS, LAYER_SWAP_CHOICES } from '../../domain/farm.ts';
 import { DEFAULT_MOB_FILTERS, type MobFilterId, isMobFilter } from '../mobs/filters.ts';
 import { type Language, guessLanguage, isLanguage } from '../text/languages.ts';
+import { allowMissing, allowOneOf, storedJson } from './saved-json.ts';
 
 /** What to gather in a dungeon: nothing, herbs, ore, or both. */
 type DungeonGathering = '' | 'h' | 'o' | 'ho';
@@ -37,22 +38,6 @@ const SETTINGS_KEY = 'loot-ledger';
 /** The travel speeds to choose from, in yards a second. */
 const TRAVEL_SPEEDS: readonly number[] = [7, 9.8, 11.2, 14];
 
-/** Reads a value that is missing or makes no sense as undefined, so that the default takes its place. */
-const allowMissing = <Schema extends z.ZodType>(schema: Schema) => schema.optional().catch(undefined);
-const allowOneOf = (choices: readonly number[]) => allowMissing(z.number().refine((value) => choices.includes(value)));
-
-const storedText = z.codec(z.string(), z.unknown(), {
-  decode: (text, context): unknown => {
-    try {
-      return JSON.parse(text);
-    } catch (error) {
-      context.issues.push({ code: 'invalid_format', format: 'json', input: text, message: String(error) });
-      return z.NEVER;
-    }
-  },
-  encode: (value) => JSON.stringify(value),
-});
-
 const savedSchema = z.object({
   h: allowMissing(z.string()),
   lang: allowMissing(z.string().refine(isLanguage)),
@@ -78,7 +63,7 @@ const readFilters = (saved: readonly string[] | undefined): ReadonlySet<MobFilte
 
 /** The settings in a saved text, with a default for everything that is missing or makes no sense. */
 const readSettings = (saved: string | null, browserLanguage: string): Settings => {
-  const { data = {} } = storedText.pipe(savedSchema).safeParse(saved ?? '{}');
+  const { data = {} } = storedJson.pipe(savedSchema).safeParse(saved ?? '{}');
   return {
     houseKey: data.h ?? null,
     language: data.lang ?? guessLanguage(browserLanguage),
