@@ -1,0 +1,42 @@
+.dropdown {
+  position: relative;
+  height: 100%;
+}
+
+/* The text keeps clear of the arrow, which has a square of its own at the end. */
+.field {
+  appearance: none;
+  height: 100%;
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.field:hover {
+  border-color: var(--mute);
+}
+
+.arrow {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 34px;
+  display: grid;
+  place-items: center;
+  color: var(--ink2);
+  pointer-events: none;
+}
+
+.arrow svg {
+  width: 10px;
+  height: 6px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

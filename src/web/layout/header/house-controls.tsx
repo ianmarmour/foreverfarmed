@@ -1,6 +1,7 @@
 import { CatchBoundary } from '@tanstack/react-router';
 import { Suspense, use } from 'react';
 import type { Faction } from '../../../schema/market.ts';
+import { Dropdown } from '../../components/dropdown/dropdown.tsx';
 import { type Segment, Segments } from '../../components/segments/segments.tsx';
 import { loadMeta } from '../../files/data.ts';
 import { EXPECTED_HOUSES, FACTION_NAMES, type HouseChoice, type HouseOption, findHouse, switchHouse } from '../../houses/houses.ts';
@@ -30,13 +31,12 @@ const HouseSwitches = ({ houses }: HouseSwitchesProps) => {
     if (next) changeSettings({ houseKey: next.key });
   };
   const regions = listUnique(houses.map(({ region }) => region)).map((region) => ({ value: region, label: region.toUpperCase() }));
+  const rulesets = listUnique(nearby.map(({ ruleset }) => ruleset)).map((ruleset) => ({ value: ruleset, label: ruleset }));
   const factions = FACTIONS.filter(({ value }) => nearby.some(({ faction }) => faction === value));
   return (
     <>
       <Segments label="Region" segments={regions} value={house.region} onChange={(region) => change({ region })} />
-      <select aria-label="Ruleset" value={house.ruleset} onChange={(event) => change({ ruleset: event.currentTarget.value })}>
-        {listUnique(nearby.map(({ ruleset }) => ruleset)).map((ruleset) => <option key={ruleset}>{ruleset}</option>)}
-      </select>
+      <Dropdown name="Ruleset" choices={rulesets} value={house.ruleset} onChange={(ruleset) => change({ ruleset })} />
       <Segments label="Faction" segments={factions} value={house.faction} onChange={(faction) => change({ faction })} />
     </>
   );

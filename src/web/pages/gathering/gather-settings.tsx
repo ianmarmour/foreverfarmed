@@ -1,6 +1,7 @@
 import type { GatheringGloves } from '../../../domain/loop.ts';
 import type { Profession } from '../../../schema/gathering.ts';
-import { type Choice, ChoiceSetting } from '../../components/settings-menu/choice-setting.tsx';
+import type { Choice } from '../../components/dropdown/dropdown.tsx';
+import { ChoiceSetting } from '../../components/settings-menu/choice-setting.tsx';
 import { NumberSetting } from '../../components/settings-menu/number-setting.tsx';
 import { SettingsMenu } from '../../components/settings-menu/settings-menu.tsx';
 import { WORDS } from '../../gathering/words.ts';

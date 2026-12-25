@@ -14,6 +14,17 @@ const findRows = (page: Page) => page.locator('table:not([aria-busy]) tbody tr')
 const readFirstRow = (page: Page): Promise<string> => findRows(page).first().innerText();
 const readAddress = (page: Page): string => new URL(page.url()).pathname;
 
+/** The choices of the menus on the page that are wider than the menu's own room for them. */
+const listCutChoices = (page: Page): Promise<string[]> =>
+  page.locator('select').evaluateAll((menus: HTMLSelectElement[]) => menus.flatMap((menu) => {
+    const { font, paddingLeft, paddingRight } = getComputedStyle(menu);
+    const room = menu.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    const pen = document.createElement('canvas').getContext('2d');
+    if (!pen) throw new Error('This browser has no canvas.');
+    pen.font = font;
+    return [...menu.options].map(({ text }) => text).filter((text) => pen.measureText(text).width > room);
+  }));
+
 let browser: Browser;
 beforeAll(async () => { browser = await launchBrowser(); });
 afterAll(() => browser.close());
@@ -63,6 +74,17 @@ describe('the page', () => {
     await page.getByText("Couldn't load loot/mobs.json (error 503).").waitFor();
     expect(await page.getByText('Auction Data').isVisible()).toBe(true);
     expect(await page.getByRole('button', { name: 'Horde' }).or(page.getByRole('button', { name: 'Alliance' })).first().isVisible()).toBe(true);
+    await close();
+  });
+});
+
+describe('the menus', () => {
+  it.each(['/grinding', '/dungeons?beta=1', '/herbing?beta=1', '/mining?beta=1'])('have room for every choice on %s', async (address) => {
+    const { page, close } = await open(address);
+    await findRows(page).first().waitFor();
+    await page.getByRole('button', { name: 'Settings' }).click();
+
+    expect(await listCutChoices(page)).toEqual([]);
     await close();
   });
 });
