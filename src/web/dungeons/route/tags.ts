@@ -1,5 +1,6 @@
 // Where the numbers of the pulls and the names of the bosses go, so that they cover as little as possible.
-import type { ScreenPoint, Viewport } from './camera.ts';
+import type { ScreenPoint } from '../../maps/gestures.ts';
+import type { Viewport } from './camera.ts';
 import { measureDistance } from './shapes.ts';
 import { findMean } from './timeline.ts';
 

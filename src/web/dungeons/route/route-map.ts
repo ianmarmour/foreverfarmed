@@ -1,8 +1,8 @@
 // The map of a route on the page.
+import { CLICK_DISTANCE, type ScreenPoint, listenToGestures } from '../../maps/gestures.ts';
 import type { Store } from '../../providers/store.ts';
-import type { ScreenPoint } from './camera.ts';
+import type { Viewport } from './camera.ts';
 import { type Engine, type MapFiles, type MapScreen, type MapStatus, createEngine, fitEngine, isFlat } from './engine.ts';
-import { CLICK_DISTANCE, listenToGestures } from './gestures.ts';
 import { pan, pause, play, pointAt, requestPaint, restart, seek, showPart, showPull, showView, turn, zoom } from './moves.ts';
 import type { Hit } from './paint/scene.ts';
 import { describePull } from './paint/scene.ts';
@@ -125,9 +125,7 @@ const listenToPlayer = (engine: Engine, canvas: HTMLCanvasElement, signal: Abort
 };
 
 /** Gives the canvases the size of their element. The first time, the whole map is brought into view. */
-const resize = (engine: Engine, frame: HTMLElement): void => {
-  // Its size on the page itself, which stays the same while the panel around it slides in.
-  const { clientWidth: width, clientHeight: height } = frame;
+const resize = (engine: Engine, { width, height }: Viewport): void => {
   if (width < 2 || !engine.screen) return;
   const isFirst = engine.viewport.width === 0;
   const density = Math.min(MOST_DENSITY, window.devicePixelRatio || 1);
@@ -146,7 +144,8 @@ const mount = (engine: Engine, frame: HTMLElement): (() => void) => {
   const screen = createScreen(frame);
   engine.screen = screen;
   listenToPlayer(engine, screen.overlay.canvas, listening.signal);
-  const observer = new ResizeObserver(() => resize(engine, frame));
+  // It sees the exact size on the page itself, which stays the same while the panel around the map slides in.
+  const observer = new ResizeObserver((entries) => { for (const { contentRect } of entries) resize(engine, contentRect); });
   observer.observe(frame);
   return () => {
     observer.disconnect();

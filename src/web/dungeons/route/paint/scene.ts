@@ -1,6 +1,7 @@
 // Everything that one picture of the map is painted from.
 import type { DungeonPoint } from '../../../../schema/dungeon-map.ts';
-import type { Lens, ProjectedPoint, ScreenPoint } from '../camera.ts';
+import type { ScreenPoint } from '../../../maps/gestures.ts';
+import type { Lens, ProjectedPoint } from '../camera.ts';
 import type { Route, RoutePull } from '../route.ts';
 import { type Timeline, findPart, listPullPoints } from '../timeline.ts';
 
