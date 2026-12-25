@@ -20,6 +20,7 @@
     "update": "npm run web && npm run pipeline",
     "state:pull": "node src/pipeline/state.ts pull",
     "state:push": "node src/pipeline/state.ts push",
+    "deploy": "node src/deploy/run.ts",
     "serve": "node src/pipeline/serve.ts",
     "audit": "node src/pipeline/audit.ts",
     "wowhead": "node src/pipeline/wowhead.ts"

@@ -124,7 +124,8 @@ Everything is TypeScript: a static page (no framework, no server code) and a few
 3. with the Blizzard secrets set, `npm run update` compiles the page, rebuilds the loot tables when an upstream
    source changed, reads every auction house, refreshes the icons, item tooltips and zone maps, the herb and ore nodes, the paths between herbs, the minimap tiles and the herb loops, then `npm run state:push`
    saves it. Without them the page is built from the saved data alone;
-4. with the Cloudflare secrets set, `npx cf deploy ./public` deploys the site.
+4. with the Cloudflare secrets set, `npm run deploy -- ./public` deploys the site and checks that visitors get it: the page, its
+   script, and prices. If they don't within a minute, the version before is put back and the run fails.
 
 `.github/workflows/ci.yml` checks every pull request and every push to `main`: lint, unit tests, the build, a trial
 packaging of the site (`cf deploy --dry-run`), and the text of 40 views against `tst/golden`. It needs no secrets.
@@ -233,6 +234,7 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 | `src/web/dungeon-map.ts` | the map in a dungeon's panel, loaded when one is opened |
 | `src/web/picks.ts` | what an hour of riding a herb or ore loop finds |
 | `src/pipeline/loot/` | the `loot` step, our own Forever loot database: `public/data/loot/`. `rates.ts` estimates how often a mob gives an item, `recordings.ts` adds up what players recorded, `places.ts` and `instances.ts` find where each mob lives, and `items.ts` lists where each item comes from. A short list of facts that players report (`REPORTED_SPAWNS` in `mobs.ts`: how many of a mob there are and its respawn) corrects mobs no source covers, such as one that walks about and so shows up at several NorgannonDB positions |
+| `src/deploy/` | deploys the site, checks it, and goes back to the version before if it doesn't work |
 | `src/pipeline/run.ts`, `step.ts` | runs the steps of the data refresh in order |
 | `src/pipeline/auctions/` | every auction house: `public/data/h/`, `public/data/meta.json`. `snapshot.ts` finds prices and what sold between two snapshots, `history.ts` keeps two days of both, and `warnings.ts` finds mobs whose gold rests on one unusual drop |
 | `src/pipeline/pictures/icons.ts` | item pictures as sheets: `public/data/icons/` (one request for a sheet in place of one for each picture) |
