@@ -2,10 +2,25 @@
 import { use } from 'react';
 import type { IconSheets, TooltipLine, ZoneMap } from '../../schema/catalog.ts';
 import type { DungeonMap } from '../../schema/dungeon-map.ts';
+import type { NodeCatalog, Profession } from '../../schema/gathering.ts';
 import type { Item } from '../../schema/item.ts';
+import type { LoopPath } from '../../schema/loop.ts';
 import type { LootPool, Mob } from '../../schema/mob.ts';
 import type { PullTable } from '../../schema/pull.ts';
-import { loadDungeonMap, loadIcons, loadItems, loadLootVersion, loadMeta, loadMobs, loadPoolFile, loadPulls, loadTooltips, loadZoneMaps } from '../files/data.ts';
+import {
+  loadDungeonMap,
+  loadIcons,
+  loadItems,
+  loadLoopPaths,
+  loadLootVersion,
+  loadMeta,
+  loadMobs,
+  loadNodes,
+  loadPoolFile,
+  loadPulls,
+  loadTooltips,
+  loadZoneMaps,
+} from '../files/data.ts';
 import { loadOnce } from '../files/load.ts';
 import type { Language } from '../text/languages.ts';
 
@@ -25,6 +40,11 @@ const useZoneMaps = (): ReadonlyMap<number, ZoneMap> => use(loadZoneMaps());
 /** The route through a dungeon, by the name of its map. */
 const useDungeonMap = (map: string): DungeonMap => use(loadDungeonMap(map));
 
+/** The lines of a zone's loops. */
+const useLoopPaths = (profession: Profession, zoneId: number): readonly LoopPath[] => use(loadLoopPaths(profession, zoneId));
+/** Every plant and vein, and where they grow. */
+const useNodes = (): NodeCatalog => use(loadNodes());
+
 /** Everything a mob gives, which is nothing when nobody has recorded any of it. */
 const usePool = (mobId: number): LootPool => {
   const { pools } = use(loadLootVersion());
@@ -37,4 +57,4 @@ const useTooltip = (language: Language, itemId: number): readonly TooltipLine[] 
 /** The names of the item categories by key. */
 const useCategoryNames = (): ReadonlyMap<string, string> => new Map(use(loadMeta()).categories.map(({ key, label }) => [key, label]));
 
-export { useCategoryNames, useDungeonMap, useIcons, useItems, useMobs, usePool, usePulls, useTooltip, useZoneMaps };
+export { useCategoryNames, useDungeonMap, useIcons, useItems, useLoopPaths, useMobs, useNodes, usePool, usePulls, useTooltip, useZoneMaps };
