@@ -3,6 +3,7 @@ import type { Dungeon, LootableObject } from '../src/schema/dungeon.ts';
 import type { Item } from '../src/schema/item.ts';
 import type { Listing } from '../src/schema/market.ts';
 import type { Drop, LootPool, Mob } from '../src/schema/mob.ts';
+import type { MobFarm } from '../src/web/mobs/farms.ts';
 
 const createItem = (changes: Partial<Item> = {}): Item => ({
   name: 'Runecloth',
@@ -74,6 +75,20 @@ const createMob = (changes: Partial<Mob> = {}): Mob => ({
   ...changes,
 });
 
+const createMobFarm = ({ mob = createMob(), ...changes }: Partial<MobFarm> = {}): MobFarm => ({
+  mob,
+  value: { total: 20_000, fromAuctions: 15_000, topDrops: [] },
+  health: 3500,
+  secondsPerKill: 20,
+  killLimit: 500,
+  killsPerHour: 180,
+  copperPerHour: 36_000,
+  company: { seconds: 0, copper: 0, spawnCount: 10, skippedCount: 0, worstDamage: 0 },
+  spike: null,
+  slowSeller: null,
+  ...changes,
+});
+
 const createLootPool = (changes: Partial<LootPool> = {}): LootPool => ({ drops: [], skins: [], spawnPoints: new Map(), ...changes });
 
 const createLootableObject = (changes: Partial<LootableObject> = {}): LootableObject => ({ objectId: 1, name: 'Battered Chest', kind: 'chest', skill: 0, count: 1, loot: [], ...changes });
@@ -91,4 +106,4 @@ const createDungeon = (changes: Partial<Dungeon> = {}): Dungeon => ({
   ...changes,
 });
 
-export { createDrop, createDungeon, createItem, createListing, createLootPool, createLootableObject, createMob };
+export { createDrop, createDungeon, createItem, createListing, createLootPool, createLootableObject, createMob, createMobFarm };
