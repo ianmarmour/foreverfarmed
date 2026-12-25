@@ -1,0 +1,75 @@
+.panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  width: min(680px, 100vw);
+  background: var(--panel);
+  border-left: 1px solid var(--line2);
+  box-shadow: -24px 0 60px #0009;
+}
+
+.scroller {
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px 24px 40px;
+}
+
+.scroller:focus {
+  outline: none;
+}
+
+.shade {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #0007;
+}
+
+/* Back at the top left mirrors Close at the top right. */
+.back,
+.close {
+  position: absolute;
+  top: 14px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line2);
+  border-radius: 50%;
+  background: var(--panel2);
+}
+
+.back {
+  left: 16px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.close {
+  right: 16px;
+}
+
+.back:hover,
+.close:hover {
+  border-color: var(--mute);
+  background: var(--line);
+}
+
+.back:active,
+.close:active {
+  transform: scale(0.94);
+}
+
+/* The head moves down to clear the buttons. */
+.back + * {
+  margin-top: 40px;
+}
+
+@media (max-width: 640px) {
+  .scroller {
+    padding: 18px 14px 32px;
+  }
+}

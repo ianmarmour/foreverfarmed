@@ -1,0 +1,81 @@
+.head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding-right: 40px;
+}
+
+.title {
+  margin: 0;
+  font: 700 22px/1.2 var(--serif);
+}
+
+.details {
+  color: var(--mute);
+  font-size: 13px;
+  margin-top: 3px;
+}
+
+/* One figure under the other, each with its amount, its label, and more about it, in three columns. */
+.figures {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  column-gap: 12px;
+  row-gap: 4px;
+  margin: 18px 0 2px;
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.figure {
+  display: contents;
+}
+
+/* Two prices end together, so that their coins line up. */
+.coins .figure > span:first-child {
+  justify-self: end;
+}
+
+.label,
+.more {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.label {
+  color: var(--mute);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 24px 0 10px;
+  color: var(--ink2);
+  font-size: 12px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.note {
+  margin: 6px 0;
+  color: var(--mute);
+  font-size: 12.5px;
+}
+
+.loading {
+  margin: 0;
+  padding: 18px;
+  color: var(--mute);
+  text-align: center;
+}
+
+.links {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+  font-size: 13px;
+}

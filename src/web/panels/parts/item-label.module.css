@@ -1,0 +1,27 @@
+.label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.label b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Long names wrap beside the icon. */
+@media (max-width: 640px) {
+  .label {
+    flex-wrap: wrap;
+  }
+
+  .label b {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: visible;
+    white-space: normal;
+  }
+}
