@@ -47,5 +47,8 @@ const switchHouse = (houses: readonly HouseOption[], current: HouseChoice, chang
   );
 };
 
-export { EXPECTED_HOUSES, FACTION_NAMES, findHouse, switchHouse };
+/** An auction house in words, such as `EU PvP Alliance`. */
+const describeHouse = ({ region, ruleset, faction }: HouseChoice): string => `${region.toUpperCase()} ${ruleset} ${FACTION_NAMES[faction]}`;
+
+export { EXPECTED_HOUSES, FACTION_NAMES, describeHouse, findHouse, switchHouse };
 export type { HouseChoice, HouseOption };

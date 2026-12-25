@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { PriceBook } from '../../domain/price.ts';
+import type { Mob } from '../../schema/mob.ts';
 import { createDrop, createItem, createListing, createMob, createMobFarm } from '../../../tst/samples.ts';
 import { createNames } from '../text/names.ts';
 import { searchMobs } from './search.ts';
-import { describePace, describeRisks, describeUnknownRespawn, formatLevels, formatRespawn } from './texts.ts';
+import { describeMob, describePace, describeRisks, describeRiskyDrops, describeUnknownRespawn, formatLevels, formatRespawn } from './texts.ts';
 
 const ITEMS = new Map([[14_047, createItem()]]);
 const NAMES = createNames('de', ITEMS, { items: new Map([[14_047, 'Runenstoff']]), mobs: new Map([[7441, 'Totemiker der Winterfelle']]) });
@@ -30,6 +31,17 @@ describe('a mob', () => {
   });
 });
 
+describe('describeMob', () => {
+  it.each([
+    [{}, 'Winterspring (Open world) · level 54–55 · 10 spawns · Winterfall Totemic'],
+    [{ spawnCount: 1, isFactionNpc: true, isEventOnly: true }, 'Winterspring (Open world) · level 54–55 · 1 spawn · other faction only · world event only · Winterfall Totemic'],
+    [{ id: 1, spawnCount: 0 }, 'Winterspring (Open world) · level 54–55 · spawns unknown'],
+    [{ id: 1, placeKind: 'dungeon', spawnCount: 0, spawnsUp: 0.32 }, 'Winterspring (Dungeon) · level 54–55 · in 32% of runs'],
+    [{ id: 1, placeKind: 'dungeon', isEstimated: true, spawnsUp: 1 }, 'Winterspring (Dungeon) · level ~54–55 · 1 a run'],
+    [{ id: 1, placeKind: 'dungeon', spawnCount: 0, spawnsUp: 7.6 }, 'Winterspring (Dungeon) · level 54–55 · about 8 a run'],
+  ] as const satisfies readonly (readonly [Partial<Mob>, string])[])('with %j says %j', (change, text) => expect(describeMob(createMob(change), NAMES)).toBe(text));
+});
+
 describe('describePace', () => {
   it('names the pace of the player', () => expect(describePace(createMobFarm(), 350)).toBe('180 kills an hour at 350 DPS, 20 s a kill'));
   it('says when the spawns are the limit', () => {
@@ -43,6 +55,7 @@ it('says why the gold of a mob is uncertain', () => {
 
   expect(describeRisks(farm, book, NAMES)).toBe('Slow seller: Runenstoff, ~4 sold a day (71% of the gold)\nPrice spike: Runenstoff, 5g 0s now, usually 1g 0s');
   expect(describeRisks(createMobFarm(), book, NAMES)).toBe('');
+  expect([...describeRiskyDrops(farm, book)]).toEqual([[14_047, "Slow seller: ~4 sold a day, 71% of this mob's gold\nPrice spike: 5g 0s now, usually 1g 0s"]]);
 });
 
 describe('searchMobs', () => {
