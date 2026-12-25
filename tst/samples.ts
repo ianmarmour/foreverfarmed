@@ -1,11 +1,14 @@
 // Plain examples of the data, for unit tests to change one thing at a time.
 import type { DungeonFarm } from '../src/domain/dungeon.ts';
+import type { GatherLoop, LoopHour } from '../src/domain/loop.ts';
 import type { DungeonMap, DungeonPoint } from '../src/schema/dungeon-map.ts';
 import type { Dungeon, LootableObject } from '../src/schema/dungeon.ts';
+import type { NodeType } from '../src/schema/gathering.ts';
 import type { Item } from '../src/schema/item.ts';
 import type { Listing } from '../src/schema/market.ts';
 import type { Drop, LootPool, Mob } from '../src/schema/mob.ts';
 import type { Route, RoutePull } from '../src/web/dungeons/route/route.ts';
+import type { LoopRouteOptions } from '../src/web/gathering/map/route.ts';
 import type { MobFarm } from '../src/web/mobs/farms.ts';
 
 const createItem = (changes: Partial<Item> = {}): Item => ({
@@ -162,17 +165,68 @@ const createStraightRoute = (changes: Partial<Route> = {}): Route => ({
   ...changes,
 });
 
+const createNodeType = (changes: Partial<NodeType> = {}): NodeType => ({
+  name: 'Peacebloom',
+  profession: 'herbalism',
+  skill: 1,
+  yields: [{ itemId: 7, chance: 100, units: 4, amounts: null }],
+  respawnSeconds: 300,
+  gathers: 1,
+  ...changes,
+});
+
+const createLoopHour = (changes: Partial<LoopHour> = {}): LoopHour => ({
+  loop: { rideSeconds: 240, sitesInSight: 54, skill: 250, mobHealth: 0, pools: [{ nodeId: 9, nodesUp: 5, shareInSight: 0.8, mobHealth: 0, detourSeconds: 5 }] },
+  layerSwaps: 0,
+  lapSeconds: 360,
+  rideSeconds: 240,
+  nodesPerLap: 9.6,
+  mobHealthPerLap: 0,
+  unitsPerHour: new Map(),
+  nodesPerHour: new Map(),
+  ...changes,
+});
+
+const createGatherLoop = (changes: Partial<GatherLoop> = {}): GatherLoop =>
+  ({ zoneId: 4, name: 'Blasted Lands', loopIndex: 0, hour: createLoopHour(), copperPerHour: 630_000, items: [], ...changes });
+
+/** A loop in a zone of 10,000 by 10,000 yards: 1,000 yards to the east and back, with a stop at each end. */
+const createLoopRouteOptions = (changes: Partial<LoopRouteOptions> = {}): LoopRouteOptions => ({
+  path: {
+    sitesInSight: [0],
+    stops: [
+      { site: 0, gatherSeconds: 10, rideSeconds: 20, line: [1000, 2000, 2000, 2000] },
+      { site: 1, gatherSeconds: 10, rideSeconds: 20, line: [2000, 2000, 1000, 2000] },
+    ],
+  },
+  zone: {
+    mapId: 1,
+    box: [0, 0, 10_000, 10_000],
+    sites: [{ x: 10, y: 20, nodeIds: [1], height: null }, { x: 30, y: 20, nodeIds: [1, 2], height: null }],
+    shareUp: new Map(),
+    pools: null,
+  },
+  types: new Map([[1, createNodeType()]]),
+  profession: 'herbalism',
+  findItemName: (itemId) => `Item ${itemId}`,
+  ...changes,
+});
+
 export {
   createDrop,
   createDungeon,
   createDungeonFarm,
   createDungeonMap,
+  createGatherLoop,
   createItem,
   createListing,
   createLootPool,
   createLootableObject,
+  createLoopHour,
+  createLoopRouteOptions,
   createMob,
   createMobFarm,
+  createNodeType,
   createPoint,
   createRoutePull,
   createStraightRoute,
