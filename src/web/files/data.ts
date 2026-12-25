@@ -1,11 +1,14 @@
 // The files of the site's data, each downloaded once.
-import { iconSheetsSchema, lootVersionSchema, translatedNamesSchema } from '../../schema/catalog.ts';
+import { iconSheetsSchema, lootVersionSchema, tooltipsSchema, translatedNamesSchema, zoneMapsSchema } from '../../schema/catalog.ts';
 import { itemsSchema } from '../../schema/item.ts';
 import { houseMarketSchema, metaSchema } from '../../schema/market.ts';
 import { type LootPool, lootPoolsSchema, mobsSchema } from '../../schema/mob.ts';
 import { pullTableSchema } from '../../schema/pull.ts';
-import type { ForeignLanguage } from '../text/languages.ts';
+import type { ForeignLanguage, Language } from '../text/languages.ts';
 import { loadFile, loadOnce } from './load.ts';
+
+/** How many files the tooltips of a language are split into. */
+const TOOLTIP_FILES = 64;
 
 const loadMeta = loadOnce(() => loadFile('meta.json', metaSchema));
 const loadLootVersion = loadOnce(() => loadFile('loot/version.json', lootVersionSchema));
@@ -13,12 +16,16 @@ const loadItems = loadOnce(() => loadFile('loot/items.json', itemsSchema));
 const loadMobs = loadOnce(() => loadFile('loot/mobs.json', mobsSchema));
 const loadIcons = loadOnce(() => loadFile('icons.json', iconSheetsSchema));
 const loadPulls = loadOnce(() => loadFile('fights.json', pullTableSchema));
+const loadZoneMaps = loadOnce(() => loadFile('maps.json', zoneMapsSchema));
 const loadTranslatedNames = loadOnce((language: ForeignLanguage) => loadFile(`loot/names/${language}.json`, translatedNamesSchema));
 
 /** The prices of the auction house with this key. */
 const loadHousePrices = loadOnce((houseKey: string) => loadFile(`h/${houseKey}.json`, houseMarketSchema));
 
 const loadPoolFile = loadOnce((file: number) => loadFile(`loot/pool/${file}.json`, lootPoolsSchema));
+const loadTooltipFile = loadOnce((path: string) => loadFile(path, tooltipsSchema));
+/** Loads the tooltips of the items that share a file with this one. */
+const loadTooltips = (language: Language, itemId: number) => loadTooltipFile(`tips/${language}/${itemId % TOOLTIP_FILES}.json`);
 
 /** The loot pool of every mob, by mob ID. */
 const loadAllPools = loadOnce(async (): Promise<ReadonlyMap<number, LootPool>> => {
@@ -27,4 +34,4 @@ const loadAllPools = loadOnce(async (): Promise<ReadonlyMap<number, LootPool>> =
   return new Map(files.flatMap((file) => [...file]));
 });
 
-export { loadAllPools, loadHousePrices, loadIcons, loadItems, loadLootVersion, loadMeta, loadMobs, loadPoolFile, loadPulls, loadTranslatedNames };
+export { loadAllPools, loadHousePrices, loadIcons, loadItems, loadLootVersion, loadMeta, loadMobs, loadPoolFile, loadPulls, loadTooltips, loadTranslatedNames, loadZoneMaps };
