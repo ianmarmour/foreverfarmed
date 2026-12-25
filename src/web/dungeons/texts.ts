@@ -21,15 +21,6 @@ const formatUnits = (units: number): string => {
   return units >= 0.01 ? units.toFixed(2) : '<0.01';
 };
 
-/** What the gold on the board stands for. */
-const describeBoard = (isBossRun: boolean, countsReals: boolean): string => [
-  isBossRun
-    ? 'A boss run by a group of five: the quickest way through the bosses, with only the packs in the way killed'
-    : 'A full clear by a group of five: every mob, boss, chest and bit of ground loot',
-  `, and every drop rolled with everyone on greed, so you get a fifth of it all. Up to ${INSTANCES_PER_HOUR} instances an hour.`,
-  countsReals ? ' Undermine Reals included: the first run of the day.' : '',
-].join('');
-
 const describeDungeon = ({ dungeon: { levels }, groupSize, killCount }: DungeonFarm): string =>
   [`${groupSize}-player dungeon`, formatDungeonLevels(levels), `${formatCount(killCount)} kills`].filter((part) => part !== null).join(' · ');
 
@@ -60,4 +51,4 @@ const describeRun = (farm: DungeonFarm, { isBossRun, groupDamagePerSecond }: Dun
   ].join(' ');
 };
 
-export { describeBoard, describeDungeon, describeRun, formatDungeonLevels, formatUnits };
+export { describeDungeon, describeRun, formatDungeonLevels, formatUnits };
