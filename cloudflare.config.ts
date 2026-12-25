@@ -1,4 +1,4 @@
-// The Cloudflare Worker that serves the site: an assets-only Worker (no server code) holding public/, deployed with
+// The Cloudflare Worker that serves the site: an assets-only Worker (no server code) holding dist/site, deployed with
 // `npm run deploy` (see .github/workflows/site.yml). Set the repository variable SITE_DOMAIN (for example
 // foreverfarmed.com, a domain on the same Cloudflare account) to serve the site there; without it the site is on
 // the Worker's workers.dev address.

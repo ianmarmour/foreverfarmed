@@ -1,6 +1,6 @@
 # Builds the site, refreshes its data and deploys it to Cloudflare.
 # Runs after CI passes on main, every hour, and on demand: refreshes the data (auction houses, loot tables, icons,
-# maps), saves it to the state and cache branches, and deploys public/ to the Cloudflare Worker.
+# maps), saves it to the state and cache branches, and deploys it with the page to the Cloudflare Worker.
 # Repository secrets: BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET (Battle.net API client), CLOUDFLARE_API_TOKEN
 # (made from the "Edit Cloudflare Workers" token template, with the domain's zone when SITE_DOMAIN is set),
 # CLOUDFLARE_ACCOUNT_ID.
@@ -54,22 +54,24 @@ jobs:
 
       - name: Refresh data
         if: steps.have.outputs.blizzard == 'true'
-        run: npm run update
+        run: npm run pipeline
         env:
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
-
-      - name: Build the page from saved data (no Blizzard secrets yet)
-        if: steps.have.outputs.blizzard != 'true'
-        run: npm run web
 
       - name: Save data
         if: steps.have.outputs.blizzard == 'true'
         run: npm run state:push
 
+      # CI has already checked the types of this commit.
+      - name: Build the page, with the data in it
+        run: |
+          npx vite build
+          mv public/* dist/site/
+
       - name: Deploy to Cloudflare
         if: steps.have.outputs.cloudflare == 'true'
-        run: npm run deploy -- ./public # goes back to the version before if the new one doesn't work
+        run: npm run deploy -- ./dist/site # goes back to the version before if the new one doesn't work
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

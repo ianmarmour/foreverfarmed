@@ -1,9 +1,25 @@
 // Cuts real data down to a few farms for the integration tests: node tools/make-fixture.ts [data folder]
 import fs from 'node:fs';
 import path from 'node:path';
-import type {
-  DungeonPool, DungeonPools, DungeonRuns, DungeonsFile, FightsFile, HouseFile, Icons, Items, Meta, MobRow, Names, NodesFile, PoolChunk, RoutesIndex, Tips, Version,
-} from '../src/shared/types.d.ts';
+import type { z } from 'zod';
+import type { iconSheetsSchema, lootVersionSchema, tooltipsSchema, translatedNamesSchema } from '../src/schema/catalog.ts';
+import type { dungeonLootSchema, dungeonRunsSchema, dungeonsSchema } from '../src/schema/dungeon.ts';
+import type { nodeCatalogSchema } from '../src/schema/gathering.ts';
+import type { itemsSchema } from '../src/schema/item.ts';
+import type { loopIndexSchema } from '../src/schema/loop.ts';
+import type { houseMarketSchema, metaSchema } from '../src/schema/market.ts';
+import type { lootPoolsSchema, mobsSchema } from '../src/schema/mob.ts';
+import type { pullTableSchema } from '../src/schema/pull.ts';
+
+// What the files hold, before the schemas give names to their fields.
+type MobRow = z.input<typeof mobsSchema>[number];
+type Items = z.input<typeof itemsSchema>;
+type HouseFile = z.input<typeof houseMarketSchema>;
+type PoolChunk = z.input<typeof lootPoolsSchema>;
+type DungeonsFile = z.input<typeof dungeonsSchema>;
+type DungeonPools = z.input<typeof dungeonLootSchema>;
+type DungeonPool = DungeonPools[string]['boss'];
+type FightsFile = z.input<typeof pullTableSchema>;
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const FROM = path.resolve(process.argv[2] ?? path.join(ROOT, 'public/data'));
@@ -27,8 +43,8 @@ const copy = (file: string): void => write(file, read(file));
 const pickEntries = <Value>(record: Record<string, Value>, keep: (key: string) => boolean): Record<string, Value> =>
   Object.fromEntries(Object.entries(record).filter(([key]) => keep(key)));
 
-const meta: Meta = read('meta.json');
-const version: Version = read('loot/version.json');
+const meta: z.input<typeof metaSchema> = read('meta.json');
+const version: z.input<typeof lootVersionSchema> = read('loot/version.json');
 const mobs: MobRow[] = read('loot/mobs.json');
 const items: Items = read('loot/items.json');
 const dungeons: DungeonsFile = pickEntries(read('dungeons.json'), (name) => DUNGEONS.includes(name));
@@ -63,8 +79,8 @@ const dungeonPools: DungeonPools = Object.fromEntries(DUNGEONS.flatMap((name) =>
   return [[name, { boss: cutDungeonPool(boss), trash: cutDungeonPool(trash), skins: { boss: cutDungeonPool(skins.boss), trash: cutDungeonPool(skins.trash) } }]];
 }));
 
-const allNodes: NodesFile = read('nodes.json');
-const nodes: NodesFile = { types: allNodes.types, zones: pickEntries(allNodes.zones, (zone) => ZONES.includes(zone)) };
+const allNodes: z.input<typeof nodeCatalogSchema> = read('nodes.json');
+const nodes: z.input<typeof nodeCatalogSchema> = { types: allNodes.types, zones: pickEntries(allNodes.zones, (zone) => ZONES.includes(zone)) };
 
 const usedItems = new Set<number>([
   ...pools.flatMap((chunk) => Object.values(chunk).flatMap((pool) => [...pool.l, ...pool.s].map(([item]) => item))),
@@ -100,31 +116,31 @@ const cutFights = (): FightsFile => {
 };
 
 const cutRoutes = (folder: 'routes' | 'routes/ore'): void => {
-  const index: RoutesIndex = read(`${folder}/index.json`);
+  const index: z.input<typeof loopIndexSchema> = read(`${folder}/index.json`);
   write(`${folder}/index.json`, { ...index, zones: pickEntries(index.zones, (zone) => ZONES.includes(zone)) });
   copy(`${folder}/${OPENED[folder]}.json`);
 };
 
 const cutNames = (language: string): void => {
-  const names: Names = read(`loot/names/${language}.json`);
+  const names: z.input<typeof translatedNamesSchema> = read(`loot/names/${language}.json`);
   write(`loot/names/${language}.json`, { i: pickEntries(names.i, isUsed), n: pickEntries(names.n, (id) => chosen.has(Number(id))) });
 };
 
 const cutTips = (language: string): void => {
   for (const chunk of Array.from({ length: 64 }, (_, index) => index)) {
-    const tips: Tips = read(`tips/${language}/${chunk}.json`);
+    const tips: z.input<typeof tooltipsSchema> = read(`tips/${language}/${chunk}.json`);
     write(`tips/${language}/${chunk}.json`, pickEntries(tips, isUsed));
   }
 };
 
-const cutIcons = (kept: Items): Icons => {
-  const icons: Icons = read('icons.json');
+const cutIcons = (kept: Items): z.input<typeof iconSheetsSchema> => {
+  const icons: z.input<typeof iconSheetsSchema> = read('icons.json');
   const keys = new Set(Object.values(kept).map((item) => item[3]));
   return { ...icons, at: pickEntries(icons.at, (key) => keys.has(key)) };
 };
 
 const cutDungeons = (): void => {
-  const runs: DungeonRuns = pickEntries(read('dungeon-runs.json'), (name) => DUNGEONS.includes(name));
+  const runs: z.input<typeof dungeonRunsSchema> = pickEntries(read('dungeon-runs.json'), (name) => DUNGEONS.includes(name));
   write('dungeons.json', dungeons);
   write('dungeon-runs.json', runs);
   write('dungeon-pools.json', dungeonPools);

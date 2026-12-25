@@ -31,9 +31,7 @@ jobs:
       - run: npm run build
 
       - name: Package the site
-        run: |
-          npm run web
-          npx cf deploy ./public --dry-run
+        run: npx cf deploy ./dist/site --dry-run
 
       - name: Save the test reports
         if: always()

@@ -88,29 +88,5 @@
       }
     ],
     "project/no-class": "error"
-  },
-  "overrides": [
-    {
-      "files": [
-        "src/shared/types.d.ts",
-        "src/web/app.ts",
-        "src/web/dungeon-map.ts",
-        "src/web/picks.ts"
-      ],
-      "rules": {
-        "typescript/no-non-null-assertion": "off",
-        "typescript/consistent-type-assertions": "off",
-        "typescript/consistent-type-definitions": "off",
-        "eslint/func-style": "off",
-        "eslint/id-length": "off",
-        "eslint/max-lines": "off",
-        "eslint/max-lines-per-function": "off",
-        "import/group-exports": "off",
-        "unicorn/no-new-array": "off",
-        "unicorn/no-useless-spread": "off",
-        "unicorn/no-useless-fallback-in-spread": "off",
-        "project/no-class": "off"
-      }
-    }
-  ]
+  }
 }

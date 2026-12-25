@@ -1,4 +1,4 @@
-// What the views in views.ts don't show: how the React page reacts to a player and to problems.
+// What the views in views.ts don't show: how the page reacts to a player and to problems.
 import fs from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -30,7 +30,7 @@ it('keeps its scripts small', () => {
   expect(bytes.reduce((total, size) => total + size, 0)).toBeLessThan(MOST_SCRIPT_BYTES);
 });
 
-describe('the React page', () => {
+describe('the page', () => {
   it('ranks the mobs again after a change of a setting, and remembers it', async () => {
     const { page, close } = await open('/grinding');
     const before = await readFirstRow(page);

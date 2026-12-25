@@ -1,9 +1,6 @@
 # made by the pipeline (kept in the state and cache branches, or rebuilt)
 state/
 public/data/
-public/app.js
-public/dungeon-map.js
-public/picks.js
 .branches/
 node_modules
 dist/
