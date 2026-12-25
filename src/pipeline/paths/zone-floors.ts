@@ -1,5 +1,5 @@
 // Everything in a zone that a rider can stand on: the ground, the water, and the floors of caves and buildings.
-import { countTo } from '../batch.ts';
+import { countTo } from '../requests/batch.ts';
 import type { ModelFloor, ModelFloors } from './model-floors.ts';
 import { type GridPlace, type ZoneGrid, measureSlope } from './zone-grid.ts';
 

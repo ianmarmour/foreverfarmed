@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDungeon, createMob } from '../../../tst/samples.ts';
 import { createMobSpawn } from '../dungeons/samples.ts';
-import type { MobSpawn } from '../dungeons/spawn-file.ts';
+import type { MobSpawn } from '../dungeons/places/spawn-file.ts';
 import { createWorld } from '../testing/sources.ts';
 import { type DungeonDescription, type RouteSources, describeDungeon } from './description.ts';
 import { createRouteKey, readSavedRoutes, saveRoute } from './saved-routes.ts';

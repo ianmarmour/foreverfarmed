@@ -9,7 +9,7 @@ import { type NorgannonNpc, readNorgannonNpcs } from '../sources/norgannon.ts';
 import { type QuestieItem, type QuestieNpc, type QuestieObject, readQuestieItems, readQuestieNpcs, readQuestieObjects } from '../sources/questie.ts';
 import { type WowheadRecords, readWowheadRecords } from '../sources/wowhead.ts';
 import type { PipelineContext } from '../step.ts';
-import { type ItemTables } from './item-book.ts';
+import { type ItemTables } from './items/item-book.ts';
 import { type NewNames, findNewNames } from './new-names.ts';
 
 /** Everything that was read. */

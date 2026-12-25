@@ -4,7 +4,7 @@ import type { NodeType } from '../../schema/gathering.ts';
 import { createType } from '../nodes/samples.ts';
 import type { ZonePaths } from '../paths/paths-file.ts';
 import type { LoopSettings, ZoneFacts } from './gather-sites.ts';
-import { type LoopField, createLoopField } from './loop-field.ts';
+import { type LoopField, createLoopField } from './search/loop-field.ts';
 
 /** A place on the zone map in percent, which is 10 yards, and the kinds of node that grow there. */
 type SketchedSite = readonly [x: number, y: number, ...nodeIds: number[]];

@@ -6,7 +6,7 @@ import { lootVersionSchema } from '../../schema/catalog.ts';
 import { dungeonFloorsSchema, dungeonMapSchema } from '../../schema/dungeon-map.ts';
 import { dungeonLootSchema, dungeonRunsSchema, dungeonsSchema } from '../../schema/dungeon.ts';
 import { lootPoolsSchema, mobsSchema } from '../../schema/mob.ts';
-import { dungeonSpawnsSchema } from '../dungeons/spawn-file.ts';
+import { dungeonSpawnsSchema } from '../dungeons/places/spawn-file.ts';
 import { readData, writeData } from '../files.ts';
 import { saveClientTables } from '../testing/client-tables.ts';
 import { createRoom } from '../testing/client-files.ts';

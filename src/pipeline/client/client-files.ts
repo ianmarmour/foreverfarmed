@@ -3,8 +3,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { runInBatches } from '../batch.ts';
-import { downloadClientFile, downloadClientTable } from '../download.ts';
+import { runInBatches } from '../requests/batch.ts';
+import { downloadClientFile, downloadClientTable } from '../requests/download.ts';
 import { findClientTables, readClientTable } from '../sources/client-tables.ts';
 import type { PipelineContext } from '../step.ts';
 import { type Row, indexRows, parseTable, readNumber } from '../table.ts';

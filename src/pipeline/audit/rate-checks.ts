@@ -2,7 +2,7 @@
 import { sumBy } from '../../domain/statistics.ts';
 import type { Item } from '../../schema/item.ts';
 import type { LootPool, Mob } from '../../schema/mob.ts';
-import { measureSurprise } from '../loot/rates.ts';
+import { measureSurprise } from '../loot/pools/rates.ts';
 import type { DropTables, RecordedMob } from '../sources/drop-tables.ts';
 
 /** The loot tables of the site. */

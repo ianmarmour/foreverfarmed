@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { type ZoneNodes, nodeCatalogSchema } from '../../schema/gathering.ts';
 import { type ClientFiles, openClientFiles } from '../client/client-files.ts';
 import { type Tile, findTileArea, isOverlapping, readTiles } from '../client/tiles.ts';
-import { downloadClientFile } from '../download.ts';
+import { downloadClientFile } from '../requests/download.ts';
 import { attempt } from '../fallback.ts';
 import { readData, readOptionalData, writeData } from '../files.ts';
 import type { PipelineContext, PipelineStep } from '../step.ts';

@@ -1,5 +1,5 @@
 // Turns the pages that the wowhead tool read into records.
-import { PINNED_MAPS } from '../dungeons/pinned-places.ts';
+import { PINNED_MAPS } from '../dungeons/places/pinned-places.ts';
 import type { RecordedDrop, RecordedLoot, WowheadPages, WowheadRecord } from '../sources/wowhead.ts';
 import type { PageTable, WowheadPage } from './page.ts';
 

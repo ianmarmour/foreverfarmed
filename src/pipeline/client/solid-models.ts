@@ -1,5 +1,5 @@
 // The walls and floors of models that stand in the world.
-import { runInBatches } from '../batch.ts';
+import { runInBatches } from '../requests/batch.ts';
 import type { ClientFiles } from './client-files.ts';
 import { type PlacedModel, placeTriangles, readModel, readRoomTriangles } from './models.ts';
 

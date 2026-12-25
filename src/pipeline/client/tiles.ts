@@ -1,6 +1,6 @@
 // The index of a map (WDT) lists the files of its terrain tiles. In the world, x runs north, y runs west, and z runs up, all in
 // yards.
-import { countTo } from '../batch.ts';
+import { countTo } from '../requests/batch.ts';
 import { findChunk, readChunks } from './chunks.ts';
 
 /** A terrain tile, and the IDs of its files. */

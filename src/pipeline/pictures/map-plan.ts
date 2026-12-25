@@ -2,8 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp, { type OverlayOptions } from 'sharp';
-import { countTo } from '../batch.ts';
-import { downloadClientFile } from '../download.ts';
+import { countTo } from '../requests/batch.ts';
+import { downloadClientFile } from '../requests/download.ts';
 import type { MapTables } from './map-tables.ts';
 import { type Picture, decodeTexture } from './texture.ts';
 

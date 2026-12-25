@@ -2,7 +2,7 @@
 import type { Box } from '../client/models.ts';
 import type { Area } from '../client/tiles.ts';
 import type { PlannedMob, RoutePlan } from '../dungeon-routes/plan.ts';
-import type { MobSpawn } from '../dungeons/spawn-file.ts';
+import type { MobSpawn } from '../dungeons/places/spawn-file.ts';
 
 /** A place on the map of a dungeon, without its height. */
 type Corner = readonly [x: number, y: number];

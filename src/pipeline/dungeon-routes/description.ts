@@ -2,7 +2,7 @@
 import type { Dungeon, MobCount } from '../../schema/dungeon.ts';
 import type { Mob } from '../../schema/mob.ts';
 import { EVERY_RUN } from '../dungeons/kill-records.ts';
-import type { MobSpawn, ObjectSpawn, Place, RunSpawns } from '../dungeons/spawn-file.ts';
+import type { MobSpawn, ObjectSpawn, Place, RunSpawns } from '../dungeons/places/spawn-file.ts';
 import { roundTo } from '../round.ts';
 import type { ClassicWorld } from '../sources/classic.ts';
 import type { DungeonGuide, DungeonQuest } from '../sources/dungeon-guide.ts';

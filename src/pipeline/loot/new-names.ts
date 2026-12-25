@@ -2,7 +2,7 @@
 // `state`, so each is asked for once.
 import path from 'node:path';
 import { z } from 'zod';
-import { fetchBlizzard, fetchToken, localizedNameSchema } from '../blizzard.ts';
+import { fetchBlizzard, fetchToken, localizedNameSchema } from '../requests/blizzard.ts';
 import { attempt } from '../fallback.ts';
 import { readOptionalData, writeData } from '../files.ts';
 import type { PipelineContext } from '../step.ts';

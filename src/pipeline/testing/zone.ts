@@ -1,5 +1,5 @@
 // Builds small zones out of squares, for tests.
-import { countTo } from '../batch.ts';
+import { countTo } from '../requests/batch.ts';
 import { SQUARE_YARDS } from '../client/terrain.ts';
 import type { Attacker } from '../nodes/attackers.ts';
 import type { ZoneGrid } from '../paths/zone-grid.ts';

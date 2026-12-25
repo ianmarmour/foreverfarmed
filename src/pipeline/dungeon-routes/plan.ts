@@ -1,6 +1,6 @@
 // What a route through a dungeon is worked out from.
-import type { MobSpawn, Place } from '../dungeons/spawn-file.ts';
-import type { ClosedDoor, Jump } from './ledges.ts';
+import type { MobSpawn, Place } from '../dungeons/places/spawn-file.ts';
+import type { ClosedDoor, Jump } from './floors/ledges.ts';
 
 /**
  * What a group does about a mob. It goes for a `goal`, and takes an `option` along when it is close. The other bosses aren't

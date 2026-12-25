@@ -4,7 +4,7 @@ import type { Mob } from '../../schema/mob.ts';
 import { createCreature, createNpc, createRecord, createRecordedMob } from '../testing/sources.ts';
 import { type MobSources, createMobs } from './mobs.ts';
 import { countSpawns, mergeNpcs } from './npcs.ts';
-import type { MobLoot } from './pools.ts';
+import type { MobLoot } from './pools/pools.ts';
 
 const MOB = 7441;
 const places = new Map([[618, [{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }, { x: 4, y: 4 }]]]);

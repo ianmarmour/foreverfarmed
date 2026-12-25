@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDungeon } from '../../../tst/samples.ts';
 import { createMobSpawn } from '../dungeons/samples.ts';
-import type { MobSpawn, RunSpawns } from '../dungeons/spawn-file.ts';
+import type { MobSpawn, RunSpawns } from '../dungeons/places/spawn-file.ts';
 import { type KillShares, measureKillShares } from './kill-shares.ts';
 
 const [BOSS, GUARD, RAT] = [1, 2, 3];

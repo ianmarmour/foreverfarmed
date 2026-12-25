@@ -1,6 +1,6 @@
 // Finds the quickest rides from one place of a zone to others (Dijkstra's algorithm). A rider climbs and descends what a mount
 // can, swims through deep water, and drops down a cliff only when the fall costs little enough health. Nothing leads back up.
-import { type Queue, createQueue } from '../queue.ts';
+import { type Queue, createQueue } from '../requests/queue.ts';
 import { SQUARE_YARDS } from '../client/terrain.ts';
 import type { MobCost } from './mob-cost.ts';
 import { KINDS, STEEPEST, type ZoneFloors } from './zone-floors.ts';

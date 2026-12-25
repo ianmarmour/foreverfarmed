@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { downloadClientTable } from '../download.ts';
+import { downloadClientTable } from '../requests/download.ts';
 import { attempt } from '../fallback.ts';
 import { readOptionalData, writeData } from '../files.ts';
 import type { PipelineContext } from '../step.ts';

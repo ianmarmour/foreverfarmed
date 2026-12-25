@@ -1,5 +1,5 @@
 // The ground of a terrain tile (ADT): 16 by 16 blocks, each of 8 by 8 squares.
-import { countTo } from '../batch.ts';
+import { countTo } from '../requests/batch.ts';
 import { type Chunk, findChunk, readChunks } from './chunks.ts';
 import { TILE_YARDS } from './tiles.ts';
 

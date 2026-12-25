@@ -1,5 +1,5 @@
 // Where the quests of a dungeon send its players.
-import type { DungeonSpawns, Place } from '../dungeons/spawn-file.ts';
+import type { DungeonSpawns, Place } from '../dungeons/places/spawn-file.ts';
 import type { ClassicWorld } from '../sources/classic.ts';
 import type { DungeonQuest, QuestTarget } from '../sources/dungeon-guide.ts';
 

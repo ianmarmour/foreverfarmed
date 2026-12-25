@@ -6,7 +6,7 @@ import { readOptionalData, writeData } from '../files.ts';
 import { roundTo } from '../round.ts';
 import type { PipelineContext } from '../step.ts';
 import type { DungeonDescription } from './description.ts';
-import type { MobSpawn, Place } from '../dungeons/spawn-file.ts';
+import type { MobSpawn, Place } from '../dungeons/places/spawn-file.ts';
 import { BOSS_ORDER, DOOR_YARDS } from './known-places.ts';
 import { type RoutePlan, isBoss } from './plan.ts';
 

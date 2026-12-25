@@ -1,6 +1,6 @@
 // The ground of a zone on one grid, for travel between its herbs and ores.
 import type { MapPlace, ZoneBox } from '../../domain/zone.ts';
-import { countTo } from '../batch.ts';
+import { countTo } from '../requests/batch.ts';
 import { SQUARES, SQUARE_YARDS, type TerrainBlock, findCorner, findMiddle } from '../client/terrain.ts';
 
 /** The ground in squares. Rows count from the north, and columns from the west. */

@@ -4,8 +4,8 @@ import type { MobCount } from '../../schema/dungeon.ts';
 import type { DungeonMap } from '../../schema/dungeon-map.ts';
 import type { PipelineContext } from '../step.ts';
 import type { DungeonDescription } from './description.ts';
-import type { MappedRoute } from './map-file.ts';
-import type { DrawnImages } from './map-images.ts';
+import type { MappedRoute } from './map/map-file.ts';
+import type { DrawnImages } from './map/map-images.ts';
 
 /** A route that was just worked out. */
 interface FinishedRoute {

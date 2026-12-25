@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countTo } from '../batch.ts';
+import { countTo } from '../requests/batch.ts';
 import { SQUARE_YARDS, type TerrainBlock } from '../client/terrain.ts';
 import { createZoneGrid, findGridPlace, measureSlope } from './zone-grid.ts';
 
