@@ -10,6 +10,9 @@ const formatDuration = (seconds: number): string => {
   return `${Math.round(seconds / DAY)} days`;
 };
 
+/** Seconds as a stopwatch shows them, such as `1:02`. */
+const formatStopwatch = (seconds: number): string => `${Math.floor(seconds / MINUTE)}:${String(Math.floor(seconds % MINUTE)).padStart(2, '0')}`;
+
 /** The UTC time of day of a Unix time, such as `20:14`. */
 const formatClock = (time: number): string => new Date(time * 1000).toISOString().slice(11, 16);
 
@@ -26,4 +29,4 @@ const formatAge = (time: number, now: number): string => {
   return minutes < 2 * 24 * 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min ago` : `${Math.floor(minutes / (24 * 60))} days ago`;
 };
 
-export { formatAge, formatClock, formatDayAndClock, formatDuration };
+export { formatAge, formatClock, formatDayAndClock, formatDuration, formatStopwatch };

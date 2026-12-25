@@ -372,5 +372,5 @@ const calculateDungeons = (context: DungeonContext): DungeonFarm[] => {
     .filter(({ killCount }) => killCount > 0);
 };
 
-export { DEFAULT_GROUP_DAMAGE, GROUP_SIZE, calculateDungeons, calculateKill };
+export { DEFAULT_GROUP_DAMAGE, GROUP_SIZE, WALK_SPEED, calculateDungeons, calculateKill };
 export type { BossValue, DungeonCatalog, DungeonContext, DungeonFarm, DungeonSettings, KillShare, ObjectValue, RunDrops, RunGold, RunPace, RunTime };
