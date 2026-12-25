@@ -10,10 +10,10 @@ import { useNames } from '../../providers/language.tsx';
 import { useMarket } from '../../providers/market.tsx';
 import { useSettings } from '../../providers/settings.tsx';
 import { formatChance } from '../../text/numbers.ts';
+import classes from '../parts/loot.module.css';
 import { PanelTable, joinRowClasses } from '../parts/panel-table.tsx';
 import parts from '../parts/parts.module.css';
 import { LootLine } from './loot-line.tsx';
-import classes from './loot.module.css';
 
 /** Props of {@link LootTables}. */
 interface LootTablesProps {

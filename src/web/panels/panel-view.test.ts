@@ -2,8 +2,9 @@ import { expect, it } from 'vitest';
 import { readPanelView } from './panel-view.ts';
 
 it.each([
-  ['/grinding/mob/7441', { kind: 'mob', id: 7441 }],
-  ['/grinding/item/12803', { kind: 'item', id: 12_803 }],
+  ['/grinding/mob/7441', { kind: 'mob', tab: 'grinding', id: 7441 }],
+  ['/dungeons/item/12803', { kind: 'item', tab: 'dungeons', id: 12_803 }],
+  ['/dungeons/mob', null],
   ['/grinding', null],
   ['/mob/7441', null],
   ['/', null],

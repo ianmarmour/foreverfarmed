@@ -10,16 +10,17 @@ import { router } from './router.tsx';
 /** Props of {@link AppRoot}. */
 interface AppRootProps {
   readonly storage: PageStorage;
+  readonly isBeta: boolean;
 }
 
 /** The page, with everything that its components share. */
-const AppRoot = ({ storage }: AppRootProps) => (
+const AppRoot = ({ storage, isBeta }: AppRootProps) => (
   <HeadlessMantineProvider>
     <SettingsProvider storage={storage} browserLanguage={navigator.language}>
       <LanguageProvider>
         <MarketProvider>
           <FarmsProvider>
-            <RouterProvider router={router} />
+            <RouterProvider router={router} context={{ storage, isBeta }} />
           </FarmsProvider>
         </MarketProvider>
       </LanguageProvider>
