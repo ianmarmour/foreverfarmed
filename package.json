@@ -25,16 +25,26 @@
     "wowhead": "node src/pipeline/wowhead.ts"
   },
   "dependencies": {
+    "@mantine/core": "9.9.2",
+    "@mantine/hooks": "9.9.2",
+    "@tanstack/react-router": "1.172.1",
+    "@tanstack/react-table": "9.3.7",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "sharp": "^0.35.6",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
     "@vitest/coverage-v8": "5.1.2",
     "cf": "^1.2.0",
     "oxlint": "1.99.0",
     "playwright-core": "1.63.0",
     "typescript": "5.9",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   }
 }
