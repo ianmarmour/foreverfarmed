@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BETA_KEY, followAddress, readOldHash } from './links.ts';
+import { BETA_KEY, findView, followAddress, readOldHash } from './links.ts';
 import { SETTINGS_KEY, readSettings } from './providers/saved-settings.ts';
 import { createMemoryStorage } from './providers/storage.ts';
 
@@ -14,6 +14,25 @@ describe('readOldHash', () => {
     ['#footer', null],
     ['', null],
   ])('reads %j', (hash, link) => expect(readOldHash(hash)).toEqual(link));
+});
+
+describe('findView', () => {
+  it.each([
+    ['/', '/mining'],
+    ['/nothing', '/mining'],
+    ['/dungeons/the-stockade', '/dungeons/the-stockade'],
+    ['/herbing/item/8831', '/herbing/item/8831'],
+    ['/mob/7441', '/grinding/mob/7441'],
+    ['/item/12803', '/mining/item/12803'],
+  ])('leads from %s to %s in beta mode', (pathname, view) => expect(findView(pathname, { isBeta: true, lastTab: 'mining' })).toBe(view));
+
+  it.each([
+    ['/', '/grinding'],
+    ['/dungeons/the-stockade', '/grinding'],
+    ['/herbing/item/8831', '/grinding/item/8831'],
+    ['/item/12803', '/grinding/item/12803'],
+    ['/grinding/mob/7441', '/grinding/mob/7441'],
+  ])('leads from %s to %s for everyone else', (pathname, view) => expect(findView(pathname, { isBeta: false, lastTab: 'mining' })).toBe(view));
 });
 
 describe('followAddress', () => {

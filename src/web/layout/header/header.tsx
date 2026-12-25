@@ -3,6 +3,7 @@ import wordmark from '../../../../public/forever-farmed-header.svg?raw';
 import classes from './header.module.css';
 import { HouseControls } from './house-controls.tsx';
 import { LanguageControl } from './language-control.tsx';
+import { Tabs } from './tabs.tsx';
 
 /** The wordmark is part of the page, so that it doesn't pop in after the rest. */
 const WORDMARK = { __html: wordmark };
@@ -11,6 +12,7 @@ const WORDMARK = { __html: wordmark };
 const Header = () => (
   <header className={classes.header}>
     <Link className={classes.brand} to="/" aria-label="Forever Farmed home" dangerouslySetInnerHTML={WORDMARK} />
+    <Tabs />
     <div className={classes.controls}>
       <HouseControls />
       <LanguageControl />

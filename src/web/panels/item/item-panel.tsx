@@ -2,7 +2,6 @@ import { CatchBoundary } from '@tanstack/react-router';
 import type { Item } from '../../../schema/item.ts';
 import { ItemIcon } from '../../components/item-icon/item-icon.tsx';
 import { findQualityColor } from '../../components/item-icon/quality.ts';
-import { WhenReady } from '../../components/when-ready/when-ready.tsx';
 import { describeHouse } from '../../houses/houses.ts';
 import { findListing } from '../../items/listing.ts';
 import { Nothing, getResetKey } from '../../layout/problem/problem.tsx';
@@ -11,6 +10,7 @@ import { useNames } from '../../providers/language.tsx';
 import { useMarket } from '../../providers/market.tsx';
 import { PanelHead } from '../parts/panel-head.tsx';
 import parts from '../parts/parts.module.css';
+import { WhenReady } from '../parts/when-ready.tsx';
 import { WowheadLink } from '../parts/wowhead-link.tsx';
 import classes from './item.module.css';
 import { ItemPrices } from './item-prices.tsx';
@@ -22,8 +22,6 @@ import { SourceTable } from './source-table.tsx';
 /** Props of {@link ItemPanel}. */
 interface ItemPanelProps {
   readonly itemId: number;
-  /** Whether it was open before, so that its files are here. */
-  readonly isRevisit: boolean;
 }
 
 /** Props of {@link ItemDetails}. */
@@ -45,7 +43,7 @@ const ItemDetails = ({ item: { category, isNew, bindsOnPickup, requiredLevel } }
 };
 
 /** Everything about one item: its prices, how well it sells, and where it comes from. */
-const ItemPanel = ({ itemId, isRevisit }: ItemPanelProps) => {
+const ItemPanel = ({ itemId }: ItemPanelProps) => {
   const item = useItems().get(itemId);
   const { prices, book } = useMarket();
   const { language, findItemName } = useNames();
@@ -55,7 +53,7 @@ const ItemPanel = ({ itemId, isRevisit }: ItemPanelProps) => {
     <>
       <PanelHead icon={<ItemIcon itemId={itemId} size={ICON_SIZE} />} title={findItemName(itemId)} titleColor={findQualityColor(item)} details={<ItemDetails item={item} />} />
       <CatchBoundary getResetKey={getResetKey} errorComponent={Nothing}>
-        <WhenReady isReady={isRevisit}><ItemTooltip itemId={itemId} /></WhenReady>
+        <WhenReady><ItemTooltip itemId={itemId} /></WhenReady>
       </CatchBoundary>
       <ItemPrices item={item} listing={listing} />
       {listing.priceHistory.some((price) => price !== null) && (

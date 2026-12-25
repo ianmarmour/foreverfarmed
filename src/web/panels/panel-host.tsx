@@ -8,32 +8,37 @@ import { ItemPanel } from './item/item-panel.tsx';
 import { MobPanel } from './mob/mob-panel.tsx';
 import { type PanelView, readPanelView } from './panel-view.ts';
 import { Panel } from './panel/panel.tsx';
+import { FIRST_NOTES, type PanelNotes, type PanelVisit, PanelVisitContext } from './visit.ts';
 
-/** A panel that the address asks for, at one entry of the browser's history. */
-interface PanelVisit {
+/** A panel that the address asks for. */
+interface AddressedPanel {
   readonly view: PanelView;
-  /** The key of that entry. */
+  readonly visit: PanelVisit;
+  /** The key of the entry in the browser's history. */
   readonly key: string;
   readonly backTo: string | null;
-  /** How far the player had scrolled at this entry before, in pixels. */
-  readonly scrollTop: number;
 }
 
 /** Props of {@link PanelContent}. */
 interface PanelContentProps {
   readonly view: PanelView;
-  readonly isRevisit: boolean;
 }
 
-/** The panel that the address asks for, and a way to remember how far it is scrolled. */
-const usePanelVisit = () => {
+/** The panel that the address asks for. Every entry of the history keeps its own notes. */
+const useAddressedPanel = (): AddressedPanel | null => {
   const { pathname, state: { __TSR_key: key = '', backTo = null } } = useRouterState({ select: ({ location }) => location });
-  const [positions] = useState(() => new Map<string, number>());
-  const visit = useMemo((): PanelVisit | null => {
+  const [memory] = useState(() => new Map<string, PanelNotes>());
+  return useMemo(() => {
     const view = readPanelView(pathname);
-    return view && { view, key, backTo, scrollTop: positions.get(key) ?? 0 };
-  }, [pathname, key, backTo, positions]);
-  return { visit, rememberScroll: (scrolledKey: string, scrollTop: number) => positions.set(scrolledKey, scrollTop) };
+    if (!view) return null;
+    const visit = {
+      tab: view.tab,
+      isRevisit: memory.has(key),
+      notes: memory.get(key) ?? FIRST_NOTES,
+      takeNote: (change: (notes: PanelNotes) => PanelNotes) => { memory.set(key, change(memory.get(key) ?? FIRST_NOTES)); },
+    };
+    return { view, visit, key, backTo };
+  }, [pathname, key, backTo, memory]);
 };
 
 /** Waits for the files that every panel shows something of, so that none opens empty. */
@@ -54,30 +59,30 @@ const useLast = <Value,>(value: Value | null): Value | null => {
   return value ?? last;
 };
 
-const PanelContent = ({ view, isRevisit }: PanelContentProps) =>
-  view.kind === 'mob' ? <MobPanel mobId={view.id} isRevisit={isRevisit} /> : <ItemPanel itemId={view.id} isRevisit={isRevisit} />;
+const PanelContent = ({ view }: PanelContentProps) => (view.kind === 'mob' ? <MobPanel mobId={view.id} /> : <ItemPanel itemId={view.id} />);
 
 /** The panel of the thing that the address names. It keeps the last one while it slides out. */
 const PanelHost = () => {
   useSharedFiles();
-  const { visit: current, rememberScroll } = usePanelVisit();
-  const visit = useDeferredValue(current, null);
-  const shown = useLast(visit);
+  const addressed = useDeferredValue(useAddressedPanel(), null);
+  const shown = useLast(addressed);
   const navigate = useNavigate();
   const { history } = useRouter();
-  const { view = null, key = '', backTo = null, scrollTop = 0 } = shown ?? {};
+  const { view = null, visit = null, key = '', backTo = null } = shown ?? {};
   return (
-    <Panel
-      isOpen={visit !== null}
-      visit={key}
-      scrollTop={scrollTop}
-      onScroll={(top) => rememberScroll(key, top)}
-      backTo={backTo}
-      onBack={() => history.back()}
-      onClose={() => void navigate({ to: '/grinding' })}
-    >
-      {view && <PanelContent view={view} isRevisit={scrollTop > 0} />}
-    </Panel>
+    <PanelVisitContext value={visit}>
+      <Panel
+        isOpen={addressed !== null}
+        visit={key}
+        scrollTop={visit?.notes.scrollTop ?? 0}
+        onScroll={(scrollTop) => visit?.takeNote((notes) => ({ ...notes, scrollTop }))}
+        backTo={backTo}
+        onBack={() => history.back()}
+        onClose={() => void navigate({ to: '/$tab', params: { tab: view?.tab ?? 'grinding' } })}
+      >
+        {view && <PanelContent view={view} />}
+      </Panel>
+    </PanelVisitContext>
   );
 };
 

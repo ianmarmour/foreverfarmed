@@ -9,7 +9,7 @@ const createSite = (pages: string): Site => ({ pages: path.resolve(import.meta.d
 /** The page that is live, and the one that replaces it, with the views that it has so far. Both must show the same. */
 const SITES = [
   { name: 'live page', site: createSite('public'), views: VIEWS },
-  { name: 'React page', site: createSite('dist/site'), views: VIEWS.filter(({ name }) => /^(grinding(?!-beta$)|mob|item)/.test(name)) },
+  { name: 'React page', site: createSite('dist/site'), views: VIEWS.filter(({ name }) => /^(grinding|mob|item)/.test(name)) },
 ];
 
 describe.concurrent.each(SITES)('every view of the $name keeps its text', ({ site, views }) => {

@@ -8,9 +8,9 @@ import { useMarket } from '../../providers/market.tsx';
 import { useSettings } from '../../providers/settings.tsx';
 import { formatChance, formatCount } from '../../text/numbers.ts';
 import { ItemLabel } from '../parts/item-label.tsx';
+import classes from '../parts/loot.module.css';
 import { joinRowClasses } from '../parts/panel-table.tsx';
 import { ItemLink } from '../parts/view-links.tsx';
-import classes from './loot.module.css';
 
 /** Props of {@link LootLine}. */
 interface LootLineProps {

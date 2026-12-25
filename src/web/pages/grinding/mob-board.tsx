@@ -46,7 +46,7 @@ const MobBoard = ({ search }: MobBoardProps) => {
       pageKey={`${house.key} ${search}`}
       emptyText="No mob matches. Try another search or remove a filter."
       getId={getMobId}
-      onOpen={(entry) => void navigate({ to: '/grinding/mob/$mobId', params: { mobId: getMobId(entry) } })}
+      onOpen={(entry) => void navigate({ to: '/$tab/mob/$mobId', params: { tab: 'grinding', mobId: getMobId(entry) } })}
     />
   );
 };

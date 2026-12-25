@@ -1,5 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import type { MouseEvent, ReactNode } from 'react';
+import { usePanelVisit } from '../visit.ts';
 
 /** How a link looks. */
 interface LinkLook {
@@ -24,6 +25,8 @@ interface ItemLinkProps extends LinkLook {
 /** Props of {@link MobLink}. */
 interface MobLinkProps extends LinkLook {
   readonly mobId: number;
+  /** The name of the view that it stands on, or none when an item's panel leads to it. */
+  readonly backTo?: string;
 }
 
 /** Whether the player wants a link in another tab or window. */
@@ -40,7 +43,7 @@ const ViewLink = ({ address, backTo, children, ...look }: ViewLinkProps) => {
   return <a href={address} onClick={open} {...look}>{children}</a>;
 };
 
-const ItemLink = ({ itemId, ...rest }: ItemLinkProps) => <ViewLink address={`/grinding/item/${itemId}`} {...rest} />;
-const MobLink = ({ mobId, ...rest }: MobLinkProps) => <ViewLink address={`/grinding/mob/${mobId}`} {...rest} />;
+const ItemLink = ({ itemId, ...rest }: ItemLinkProps) => <ViewLink address={`/${usePanelVisit().tab}/item/${itemId}`} {...rest} />;
+const MobLink = ({ mobId, ...rest }: MobLinkProps) => <ViewLink address={`/${usePanelVisit().tab}/mob/${mobId}`} {...rest} />;
 
 export { ItemLink, MobLink };
