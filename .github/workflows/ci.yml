@@ -17,6 +17,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      coverage: ${{ steps.coverage.outputs.lines }}
     env:
       CF_SEND_TELEMETRY: 'false'
     steps:
@@ -28,6 +30,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test -- --coverage
+      - id: coverage
+        run: jq -r '"lines=\(.total.lines.pct)"' coverage/coverage-summary.json >> "$GITHUB_OUTPUT"
       - run: npm run build
 
       - name: Package the site
@@ -56,3 +60,29 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run integ
+
+  # Draws the coverage badge of the README. The badges branch holds nothing else.
+  badge:
+    if: github.event_name == 'push'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true # a missing badge doesn't stop a deployment
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node tools/make-badge.ts "$COVERAGE" "$RUNNER_TEMP/coverage.svg"
+        env:
+          COVERAGE: ${{ needs.check.outputs.coverage }}
+      - name: Push it to the badges branch
+        run: |
+          git switch --orphan badges
+          mv "$RUNNER_TEMP/coverage.svg" .
+          git add coverage.svg
+          git -c user.name='Forever Farmed' -c user.email='foreverfarmed@users.noreply.github.com' commit -m 'Update the coverage badge'
+          git push --force origin badges
