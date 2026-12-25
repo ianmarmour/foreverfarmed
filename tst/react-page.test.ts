@@ -44,16 +44,6 @@ describe('the React page', () => {
     await close();
   });
 
-  it('gives an open mob an address, and goes back from it', async () => {
-    const { page, close } = await open('/');
-    await findRows(page).first().click();
-    await expect.poll(() => readAddress(page)).toMatch(/^\/grinding\/mob\/\d+$/);
-    await page.goBack();
-
-    expect(readAddress(page)).toBe('/grinding');
-    await close();
-  });
-
   it('follows an old link on the open page', async () => {
     const { page, close } = await open('/grinding');
     await findRows(page).first().waitFor();
@@ -73,6 +63,44 @@ describe('the React page', () => {
     await page.getByText("Couldn't load loot/mobs.json (error 503).").waitFor();
     expect(await page.getByText('Auction Data').isVisible()).toBe(true);
     expect(await page.getByRole('button', { name: 'Horde' }).or(page.getByRole('button', { name: 'Alliance' })).first().isVisible()).toBe(true);
+    await close();
+  });
+});
+
+describe('a panel', () => {
+  it('opens a mob, one of its items, and goes back to where it was', async () => {
+    const { page, close } = await open('/');
+    await findRows(page).first().click();
+    const loot = page.getByRole('dialog').getByRole('link').filter({ has: page.locator('b') });
+    const address = readAddress(page);
+    await loot.last().click();
+    await expect.poll(() => readAddress(page)).toMatch(/^\/grinding\/item\/\d+$/);
+    await page.getByRole('button', { name: 'Back to Winterfall Totemic' }).click();
+
+    await expect.poll(() => readAddress(page)).toBe(address);
+    await expect.poll(() => loot.last().evaluate((link) => link.getBoundingClientRect().top < innerHeight)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect.poll(() => readAddress(page)).toBe('/grinding');
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await close();
+  });
+
+  it('filters a loot table', async () => {
+    const { page, close } = await open('/grinding/mob/7441');
+    const panel = page.getByRole('dialog');
+    await panel.getByPlaceholder('Filter items…').fill('recipe zzz');
+
+    await expect.poll(() => panel.getByText('No item matches.').isVisible()).toBe(true);
+    await close();
+  });
+
+  it('opens a mob without its loot table when that is missing', async () => {
+    const { page, close } = await open('/nothing.txt');
+    await page.route('**/data/loot/pool/*.json', (route) => route.fulfill({ status: 503, body: 'busy' }));
+    await page.goto('http://site.test/grinding/mob/7441');
+
+    await page.getByText("Couldn't load the loot table. Try again in a minute.").waitFor();
+    expect(await page.getByRole('dialog').getByText('gold per hour').isVisible()).toBe(true);
     await close();
   });
 });

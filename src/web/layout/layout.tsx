@@ -1,8 +1,9 @@
 import { CatchBoundary, Outlet } from '@tanstack/react-router';
 import { Suspense } from 'react';
+import { PanelHost } from '../panels/panel-host.tsx';
 import { Footer } from './footer/footer.tsx';
 import { Header } from './header/header.tsx';
-import { Problem, getResetKey } from './problem/problem.tsx';
+import { Nothing, Problem, getResetKey } from './problem/problem.tsx';
 import { LoadingStatus, MissingStatus, Status } from './status/status.tsx';
 
 /** What is around every tab. */
@@ -14,6 +15,9 @@ const Layout = () => (
     </CatchBoundary>
     <main>
       <CatchBoundary getResetKey={getResetKey} errorComponent={Problem}><Outlet /></CatchBoundary>
+      <CatchBoundary getResetKey={getResetKey} errorComponent={Nothing}>
+        <Suspense><PanelHost /></Suspense>
+      </CatchBoundary>
     </main>
     <Footer />
   </>
