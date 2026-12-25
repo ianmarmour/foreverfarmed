@@ -111,20 +111,20 @@ else gets Grinding. Plus:
   every loot table once and re-prices each mob at this house's prices with the same sum the hourly job uses.
 - Every source of every item (mobs, skinning, herb and mining nodes, fishing), with links between items and mobs.
 
-Everything is TypeScript: a static page (no framework, no server code) and a few Node scripts that build its data.
+Everything is TypeScript: a static React page (no server code) and a few Node scripts that build its data.
 
 ## Where it runs
 
-**Cloudflare** serves the site: `public/` deployed as an assets-only Worker named `foreverfarmed`
+**Cloudflare** serves the site: `dist/site` deployed as an assets-only Worker named `foreverfarmed`
 (`cloudflare.config.ts`) by the GitHub Actions workflow `.github/workflows/site.yml`. It runs after CI passes on
 `main`, every hour (at :48) and on demand (Actions → Site → Run workflow):
 
 1. `npm ci`;
 2. `npm run state:pull` restores the data the branches below hold;
-3. with the Blizzard secrets set, `npm run update` compiles the page, rebuilds the loot tables when an upstream
-   source changed, reads every auction house, refreshes the icons, item tooltips and zone maps, the herb and ore nodes, the paths between herbs, the minimap tiles and the herb loops, then `npm run state:push`
-   saves it. Without them the page is built from the saved data alone;
-4. with the Cloudflare secrets set, `npm run deploy -- ./public` deploys the site and checks that visitors get it: the page, its
+3. with the Blizzard secrets set, `npm run pipeline` rebuilds the loot tables when an upstream source changed, reads every auction house, refreshes the icons, item tooltips and zone maps, the herb and ore nodes, the paths between herbs, the minimap tiles and the herb loops, then `npm run state:push`
+   saves it. Without them the site gets the saved data alone;
+4. `npx vite build` bundles the page into `dist/site`, and the data moves in next to it;
+5. with the Cloudflare secrets set, `npm run deploy -- ./dist/site` deploys the site and checks that visitors get it: the page, its
    script, and prices. If they don't within a minute, the version before is put back and the run fails.
 
 `.github/workflows/ci.yml` checks every pull request and every push to `main`: lint, unit tests, the build, a trial
@@ -156,17 +156,17 @@ npm ci
 ```
 
 ```bash
-npm run update
+npm run pipeline
 ```
 
-That compiles the page and runs every step of the data refresh. `npm run pipeline -- nodes routes` runs only the steps it
+That runs every step of the data refresh. `npm run pipeline -- nodes routes` runs only the steps it
 names: `loot`, `auctions`, `icons`, `tips`, `maps`, `nodes`, `dungeons`, `dungeon-routes`, `paths`, `minimap`, and `routes`.
 
 ```bash
 npm run serve
 ```
 
-Then open <http://localhost:8080>. `npm run lint`, `npm test`, `npm run build` and `npm run integ` check a
+Then open <http://localhost:5173>. The page there follows every change to its code. `npm run lint`, `npm test`, `npm run build` and `npm run integ` check a
 change. After a change to what the pages say, `npm run integ -- --update` records their text again, and
 `node tst/compare.ts <page before> <page after>` compares two builds of the page by text and by pixel.
 
@@ -226,13 +226,16 @@ npm run classic -- classic-db/Full_DB/ClassicDB_1_12_1_z2815.sql.gz
 | File | What |
 |---|---|
 | `tst/` | the integration tests: `views.ts` lists the views, `fixture/` is real data cut down by `tools/make-fixture.ts`, `golden/` is the text each view shows |
-| `src/shared/types.d.ts` | the data files' types, shared by the scripts and the page |
-| `src/web/app.ts` | the page (compiled to `public/app.js`) |
+| `src/schema/` | what each data file holds, for the scripts that write it and the page that reads it |
+| `src/domain/` | the calculations: what a drop is worth, how long a pull, a dungeon run, or a loop takes, and what an hour of it earns |
+| `src/web/pages/`, `layout/` | the tabs with their boards and settings, and what is around them |
+| `src/web/panels/` | the panel of a mob, an item, a dungeon, or a loop |
+| `src/web/dungeons/route/`, `gathering/map/` | the maps in the panels, which don't need React |
+| `src/web/providers/` | the settings that a browser keeps, and the data that several parts of the page share |
+| `src/web/components/` | the parts that every tab is built from |
 | `src/pipeline/wowhead.ts`, `wowhead/` | files what the wowhead tool in ianmarmour/loot-ledger read on Wowhead's WoW Forever database (`npm run wowhead -- report.json`, or a folder of reports) in `source/wowhead.json`: drops of the mobs our own sources have few kills of, and what crates hold. Run by hand, never by the hourly job |
 | `src/pipeline/dungeons/` | the `dungeons` step, which writes the Dungeons tab's data: `public/data/dungeons.json` (each dungeon's mobs, and its lootable objects from the 1.12 tables), `dungeon-times.json` (how long groups on record take), and `reals.json` (what an Undermine Real buys) |
 | `src/pipeline/dungeon-routes/` | each dungeon's boss run: `public/data/dungeon-runs.json` (what it kills, opens and walks) and, for the dungeons with a map, `public/data/dungeon-maps/` (the way and its pulls, the map picture, and the floors for the 3D view), all from the client's own files. A dungeon is worked out again only when its mobs, quests or client files change, for up to 8 minutes a job (`DUNGEON_MINUTES`); `DUNGEONS=a,b` does only those |
-| `src/web/dungeon-map.ts` | the map in a dungeon's panel, loaded when one is opened |
-| `src/web/picks.ts` | what an hour of riding a herb or ore loop finds |
 | `src/pipeline/loot/` | the `loot` step, our own Forever loot database: `public/data/loot/`. `rates.ts` estimates how often a mob gives an item, `recordings.ts` adds up what players recorded, `places.ts` and `instances.ts` find where each mob lives, and `items.ts` lists where each item comes from. A short list of facts that players report (`REPORTED_SPAWNS` in `mobs.ts`: how many of a mob there are and its respawn) corrects mobs no source covers, such as one that walks about and so shows up at several NorgannonDB positions |
 | `src/deploy/` | deploys the site, checks it, and goes back to the version before if it doesn't work |
 | `src/pipeline/run.ts`, `step.ts` | runs the steps of the data refresh in order |

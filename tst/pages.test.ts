@@ -4,22 +4,16 @@ import { afterAll, beforeAll, describe, it } from 'vitest';
 import { SCREENS, type Site, launchBrowser, openSite } from './site.ts';
 import { VIEWS, reachView } from './views.ts';
 
-const createSite = (pages: string): Site => ({ pages: path.resolve(import.meta.dirname, '..', pages), data: path.join(import.meta.dirname, 'fixture') });
+const SITE: Site = { pages: path.resolve(import.meta.dirname, '../dist/site'), data: path.join(import.meta.dirname, 'fixture') };
 
-/** The page that is live, and the one that replaces it. Both must show the same. */
-const SITES = [
-  { name: 'live page', site: createSite('public') },
-  { name: 'React page', site: createSite('dist/site') },
-];
-
-describe.concurrent.each(SITES)('every view of the $name keeps its text', ({ site }) => {
+describe.concurrent('every view keeps its text', () => {
   let browser: Browser;
   beforeAll(async () => { browser = await launchBrowser(); });
   afterAll(() => browser.close());
 
   for (const screen of SCREENS) {
     it.for(VIEWS)(`$name on a ${screen.name}`, async (view, { expect }) => {
-      const { page, errors, close } = await openSite(browser, site, screen, view.address, view.saved ?? {});
+      const { page, errors, close } = await openSite(browser, SITE, screen, view.address, view.saved ?? {});
       await reachView(page, view);
       const text = await page.evaluate(() => document.body.innerText);
       const titles = await page.locator('[title]:visible').evaluateAll((elements) => elements.map((element) => element.getAttribute('title')));

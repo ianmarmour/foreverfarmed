@@ -5,11 +5,14 @@ import { defineConfig } from 'vite';
 
 const config = defineConfig({
   root: path.resolve(import.meta.dirname, 'src/web'),
-  publicDir: false,
+  // The site's data and its licenses. `npm run serve` serves them from here, and a deployment moves them into dist/site,
+  // because they are too large to copy for every build.
+  publicDir: path.resolve(import.meta.dirname, 'public'),
   plugins: [react()],
   build: {
     outDir: path.resolve(import.meta.dirname, 'dist/site'),
     emptyOutDir: true,
+    copyPublicDir: false,
     target: 'es2023',
     chunkSizeWarningLimit: 700,
   },

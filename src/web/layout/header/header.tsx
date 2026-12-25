@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import wordmark from '../../../../public/forever-farmed-header.svg?raw';
+import wordmark from '../../icons/forever-farmed-header.svg?raw';
 import classes from './header.module.css';
 import { HouseControls } from './house-controls.tsx';
 import { LanguageControl } from './language-control.tsx';
