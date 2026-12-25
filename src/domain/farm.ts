@@ -92,6 +92,9 @@ const NO_VALUE: KillValue = { total: 0, fromAuctions: 0, topDrops: [] };
 /** Whether a mob is up once at a time, whichever of its spawn points it picks. */
 const isUnique = (rank: MobRank): boolean => rank === 'rareElite' || rank === 'boss' || rank === 'rare';
 
+/** The respawn that a mob without a known one is counted with. */
+const assumeRespawnSeconds = (rank: MobRank): number => (isUnique(rank) ? RARE_RESPAWN_SECONDS : USUAL_RESPAWN_SECONDS);
+
 const findLockoutHours = (raid: string): number => (SHORT_LOCKOUT_RAIDS.has(raid) ? SHORT_LOCKOUT_HOURS : RAID_LOCKOUT_HOURS);
 
 /** The median health and spawn gap of the mobs that have one, by rank and level. */
@@ -115,7 +118,7 @@ const calculateKillLimit = (mob: Mob, layerSwaps: number): number => {
   if (spawnsUp === 0 || mob.levels.high === 0) return 0;
   if (mob.placeKind === 'dungeon') return spawnsUp * INSTANCES_PER_HOUR;
   if (mob.placeKind === 'raid') return spawnsUp / findLockoutHours(mob.place);
-  const respawnSeconds = mob.respawnSeconds ?? (isUnique(mob.rank) ? RARE_RESPAWN_SECONDS : USUAL_RESPAWN_SECONDS);
+  const respawnSeconds = mob.respawnSeconds ?? assumeRespawnSeconds(mob.rank);
   const respawned = (spawnsUp * HOUR) / respawnSeconds;
   return hasLayers(mob.placeKind) ? respawned + Math.min(spawnsUp, respawned) * layerSwaps : respawned;
 };
@@ -201,5 +204,5 @@ const calculateFarm = (mob: Mob, context: FarmContext): Farm => {
   return mob.placeKind === 'world' && pace.killLimit > 0 ? addCompany(farm, spawnGap, context) : farm;
 };
 
-export { DEFAULT_LAYER_SWAPS, HOUR, INSTANCES_PER_HOUR, LAYER_SWAP_CHOICES, calculateFarm, findLockoutHours, learnTypicalMobs };
+export { DEFAULT_LAYER_SWAPS, HOUR, INSTANCES_PER_HOUR, LAYER_SWAP_CHOICES, assumeRespawnSeconds, calculateFarm, findLockoutHours, learnTypicalMobs };
 export type { Company, Farm, FarmContext, FarmSettings, TypicalMobs };
