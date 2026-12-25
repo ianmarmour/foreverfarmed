@@ -1,6 +1,6 @@
 // The models of the game's buildings, caves, mines, and bridges (WMO). A model has rooms, each in a file of its own. A
 // terrain tile lists where models stand on it, and some dungeons are one big model.
-import { countTo } from '../batch.ts';
+import { countTo } from '../requests/batch.ts';
 import { type Chunk, type Chunks, findChunk, readChunks } from './chunks.ts';
 import { type Area, TILE_YARDS } from './tiles.ts';
 

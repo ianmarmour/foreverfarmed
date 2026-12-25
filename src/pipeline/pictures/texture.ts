@@ -1,6 +1,6 @@
 // Decodes the pictures of the game client. They are BLP2 files, whose first picture is a palette, blocks of 4 x 4 pixels
 // compressed as DXT, or plain pixels.
-import { countTo } from '../batch.ts';
+import { countTo } from '../requests/batch.ts';
 
 interface Picture {
   readonly width: number;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createDungeon } from '../../../tst/samples.ts';
 import { createRecord } from '../testing/sources.ts';
-import { listGuidedSpawns } from './guided-places.ts';
-import { findSpots, listPinnedSpawns } from './pinned-places.ts';
+import { listGuidedSpawns } from './places/guided-places.ts';
+import { findSpots, listPinnedSpawns } from './places/pinned-places.ts';
 import { createExchange } from './reals.ts';
 
 describe('findSpots', () => {

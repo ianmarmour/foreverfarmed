@@ -81,7 +81,7 @@ spawns inside chain into areas (within 40 yards), each area takes the run most o
 none, the nearest area's), and chests and nodes go with the nearest spawns. A spawn point that can be one of several
 mobs counts as that share of each.
 
-A boss run's route is worked out over the dungeon's real floors (`dungeon-routes/route.ts`), the way groups clear one, not
+A boss run's route is worked out over the dungeon's real floors (`dungeon-routes/route/route.ts`), the way groups clear one, not
 for gold: from the entrance to each boss there every run that groups kill (recorded at least half as often as the
 dungeon's most killed ones), in the client's own order of fights unless another saves over 15 seconds, and to the last
 one. It counts walking (7 yards a second) and the whole fight with every pack that would notice the group: in sight of a
@@ -102,10 +102,10 @@ within 25 yards of the way. Forever's new dungeons have no recorded positions, s
 their boss run kills is what players record killing there, and their maps are made another way. Hall of
 Thanes, Ruins of Lordaeron, City of Dalaran and Excavation Site: Wetlands have one from Wowhead's map pins of what was
 looted there, each mob at as many spots as a run has of it, once the frame of Wowhead's picture was fitted to the client's
-floors, or to the places a written guide puts each mob in (`dungeons/pinned-places.ts`); locked doors and ways nobody takes are shut
+floors, or to the places a written guide puts each mob in (`dungeons/places/pinned-places.ts`); locked doors and ways nobody takes are shut
 (`CLOSED_DOORS` in `dungeon-routes/known-places.ts`). In The Shaper's Terrace, Alcaz Prison, The Drowned City, Krol'dok Stronghold and Blackmaw
 Hold the bosses stand where two written guides describe them, on the landmarks of the client's own map
-(`dungeons/guided-places.ts`); their trash has no known spots, so it isn't drawn, only counted. A run's gold is shown by where it comes from:
+(`dungeons/places/guided-places.ts`); their trash has no known spots, so it isn't drawn, only counted. A run's gold is shown by where it comes from:
 trash and boss items, coin (each mob's, split evenly), chests and crates, ground loot and gathering. The table's
 Bosses, Trash, Coin and Chests & Ground columns add up to its Gold / Run. The Grinding
 tab's overwhelm check is for the open world only: dungeon and raid mobs are fought in a group.

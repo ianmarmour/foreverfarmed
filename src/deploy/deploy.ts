@@ -1,5 +1,5 @@
 // Deploys the site, and goes back to the version before when the new one doesn't work.
-import type { RetryLimits } from '../pipeline/retry.ts';
+import type { RetryLimits } from '../pipeline/requests/retry.ts';
 import type { Deployments } from './deployments.ts';
 import { checkDeployment, checkPrices } from './health.ts';
 

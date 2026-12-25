@@ -1,9 +1,9 @@
 // Finds the loops of a zone for every combination of the site's settings.
 import type { Profession } from '../../schema/gathering.ts';
 import type { FallSetting, LoopPath, LoopSummary, ZoneLoops } from '../../schema/loop.ts';
-import { type FoundLoop, findLoop } from './find-loop.ts';
+import { type FoundLoop, findLoop } from './search/find-loop.ts';
 import type { LoopSettings, ZoneFacts } from './gather-sites.ts';
-import type { Tour, WayMemory } from './loop-field.ts';
+import type { Tour, WayMemory } from './search/loop-field.ts';
 
 /** The loops of a zone, and their lines in the same order. */
 interface FoundLoops extends Omit<ZoneLoops, 'name'> {

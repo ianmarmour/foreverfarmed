@@ -3,7 +3,7 @@
 import { sumBy } from '../../domain/statistics.ts';
 import type { Dungeon } from '../../schema/dungeon.ts';
 import type { Counts } from '../dungeons/kill-records.ts';
-import type { DungeonSpawns, RunSpawns } from '../dungeons/spawn-file.ts';
+import type { DungeonSpawns, RunSpawns } from '../dungeons/places/spawn-file.ts';
 
 /** What the shares are worked out from. */
 interface KillSources {

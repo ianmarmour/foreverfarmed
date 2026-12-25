@@ -12,7 +12,7 @@ import { createDamageGuess } from '../typical-damage.ts';
 import type { NewNames } from './new-names.ts';
 import { type KnownNpc, countSpawns } from './npcs.ts';
 import type { PlaceFinder } from './places.ts';
-import type { MobLoot } from './pools.ts';
+import type { MobLoot } from './pools/pools.ts';
 
 /** What the rows are made from. */
 interface MobSources {

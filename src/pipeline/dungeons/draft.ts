@@ -2,8 +2,8 @@
 import type { Mob } from '../../schema/mob.ts';
 import { roundTo } from '../round.ts';
 import type { ClassicWorld, InstanceSpawn } from '../sources/classic.ts';
-import { groupPlaces, measureGap } from './packs.ts';
-import type { MobSpawn, Place } from './spawn-file.ts';
+import { groupPlaces, measureGap } from './places/packs.ts';
+import type { MobSpawn, Place } from './places/spawn-file.ts';
 import type { Wing, WingedDungeon } from './winged.ts';
 
 /** A mob and how many of it a run has. */

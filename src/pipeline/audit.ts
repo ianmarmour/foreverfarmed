@@ -10,7 +10,7 @@ import { readDump } from './classic/dump.ts';
 import { TABLES } from './classic/tables.ts';
 import { readData } from './files.ts';
 import { FOLDERS } from './folders.ts';
-import { readLootPools } from './loot/pool-files.ts';
+import { readLootPools } from './loot/pools/pool-files.ts';
 import { readClassicWorld } from './sources/classic.ts';
 import { readSavedDropTables } from './sources/drop-tables.ts';
 

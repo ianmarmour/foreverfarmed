@@ -1,6 +1,6 @@
 // AllTheThings keeps the data of every version of the game in the same files, with lines such as `-- #if FOREVER` around the
 // parts that only some versions have. This leaves the parts for WoW Forever, as AllTheThings' own parser does.
-import { splitIntoBatches } from '../../batch.ts';
+import { splitIntoBatches } from '../../requests/batch.ts';
 
 /** The version of the game that the files are read for. */
 interface GameVersion {

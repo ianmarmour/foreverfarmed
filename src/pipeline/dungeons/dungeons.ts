@@ -19,18 +19,18 @@ import { type WowheadRecord, readWowheadRecords } from '../sources/wowhead.ts';
 import type { PipelineContext, PipelineStep } from '../step.ts';
 import { type BossSources, type SettledMobs, measureCorpseFactor, settleBosses } from './bosses.ts';
 import { type DungeonDraft, draftDungeon, draftWings } from './draft.ts';
-import { listGuidedSpawns } from './guided-places.ts';
+import { listGuidedSpawns } from './places/guided-places.ts';
 import { createHealthTable } from './health.ts';
 import { type Counts, isWellRecorded } from './kill-records.ts';
 import { measureLevels } from './levels.ts';
 import { updateMobs } from './mob-facts.ts';
 import { type TrashFactors, createNewDungeon } from './new-dungeon.ts';
 import { type DungeonObjects, type ObjectSources, listObjects } from './objects.ts';
-import { measurePacks } from './packs.ts';
-import { listPinnedSpawns } from './pinned-places.ts';
+import { measurePacks } from './places/packs.ts';
+import { listPinnedSpawns } from './places/pinned-places.ts';
 import { createExchange } from './reals.ts';
 import { updateRunTimes } from './run-times.ts';
-import { type RunSpawns, dungeonSpawnsSchema } from './spawn-file.ts';
+import { type RunSpawns, dungeonSpawnsSchema } from './places/spawn-file.ts';
 import { WINGED_DUNGEONS, fileMobs } from './winged.ts';
 
 /** The raids that WoW Forever added. */

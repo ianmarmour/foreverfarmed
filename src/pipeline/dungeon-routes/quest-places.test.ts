@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInstanceSpawn, createMobSpawn } from '../dungeons/samples.ts';
-import type { RunSpawns } from '../dungeons/spawn-file.ts';
+import type { RunSpawns } from '../dungeons/places/spawn-file.ts';
 import type { DungeonQuest, QuestTarget } from '../sources/dungeon-guide.ts';
 import { createClassicDrop, createObject, createWorld } from '../testing/sources.ts';
 import { type QuestSources, listQuestPlaces } from './quest-places.ts';

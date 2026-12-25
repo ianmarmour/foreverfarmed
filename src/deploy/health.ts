@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
-import { type RetryLimits, retry } from '../pipeline/retry.ts';
+import { type RetryLimits, retry } from '../pipeline/requests/retry.ts';
 
 const META = 'data/meta.json';
 /** No more than every version of the file has, because the version before is checked too. */

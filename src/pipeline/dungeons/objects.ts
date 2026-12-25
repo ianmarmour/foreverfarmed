@@ -6,7 +6,7 @@ import type { GatheringLock } from '../gathering-lock.ts';
 import { roundTo } from '../round.ts';
 import type { ClassicObject, ClassicWorld } from '../sources/classic.ts';
 import type { PooledObject } from './draft.ts';
-import type { ObjectSpawn } from './spawn-file.ts';
+import type { ObjectSpawn } from './places/spawn-file.ts';
 
 /** What the objects are worked out from. */
 interface ObjectSources {

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { z } from 'zod';
-import { download, downloadClientTable } from '../download.ts';
+import { download, downloadClientTable } from '../requests/download.ts';
 import { attempt } from '../fallback.ts';
 import { readOptionalData, writeData } from '../files.ts';
 import type { PipelineContext } from '../step.ts';

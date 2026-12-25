@@ -1,8 +1,8 @@
 // The quickest ways between the sites of a zone. A way can lead past other sites (Dijkstra's algorithm over the paths).
-import { countTo } from '../batch.ts';
+import { countTo } from '../requests/batch.ts';
 import type { SiteLeg, ZonePaths } from '../paths/paths-file.ts';
 import { SWIM_SPEED } from '../paths/rider.ts';
-import { createQueue } from '../queue.ts';
+import { createQueue } from '../requests/queue.ts';
 import type { GatherSite } from './gather-sites.ts';
 
 /** The quickest ways between all sites where a gatherer stops, by the index of each in the list of those sites. */
