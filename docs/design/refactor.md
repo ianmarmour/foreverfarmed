@@ -58,7 +58,7 @@ flowchart LR
 
 ### Frontend
 
-The page becomes a React 19 application bundled by Vite. Mantine is the component library, TanStack Router owns the URLs, and TanStack Table owns sorting and paging. All four are MIT licensed [[4]](#citations). The current style sheet moves to CSS modules beside each component, and the Mantine theme takes its colors, fonts, and radii from the current CSS variables. The renders below are today's pages and are the target.
+The page becomes a React 19 application bundled by Vite. Mantine is the component library, TanStack Router owns the URLs, and TanStack Table owns sorting and paging. All four are MIT licensed [[4]](#citations). The current style sheet moves to CSS modules beside each component. Mantine runs without its own styles, so that the page keeps today's look, and gives the popups, the drawer, and their keyboard and focus handling. The renders below are today's pages and are the target.
 
 #### Board
 
@@ -87,9 +87,9 @@ The herb, ore, and dungeon maps draw on a canvas at display rate. Each stays a p
 | `SettingsProvider` | DPS, health, filters, layer swaps | local storage, validated on read |
 | `LanguageProvider` | language and translated names | `names/<language>.json` |
 | `MarketProvider` | the selected house's prices | `h/<house>.json` |
-| `CatalogProvider` | mobs, items, and pulls | `loot/*.json`, `fights.json` |
+| `FarmsProvider` | what an hour of farming each mob earns | the market, the settings, `mobs.json`, `fights.json` |
 
-Files load once through Suspense and are cached by path. A failed download or a file that doesn't match its schema throws to an error boundary, which names the file and offers a reload.
+Files load once through Suspense and are cached by path, so files that never change with a setting need no provider. A provider holds the promise of its data and defers changes, so the old rows stay until the new ones are ready. A failed download or a file that doesn't match its schema throws to an error boundary, which names the file and offers a reload.
 
 ### Backend
 
@@ -179,7 +179,7 @@ Unit tests cover `domain` and `schema`, including the pull, pace, and loop calcu
 ## Open Questions
 
 - Does the Cloudflare API token in use have permission to redeploy an earlier version?
-- Does a zod parse of the 4.8 MB `mobs.json` fit R7 on a phone? If it does not, rows decode when they are first shown.
+- What should show before the script has started? Today's page paints its header after 0.2 s at 4x CPU throttling, and the React page after 0.9 s.
 
 ## Appendix
 
