@@ -1,12 +1,7 @@
 // What the page says about a dungeon and its run.
-import { type DungeonFarm, type DungeonSettings, GROUP_SIZE } from '../../domain/dungeon.ts';
-import { INSTANCES_PER_HOUR } from '../../domain/farm.ts';
+import type { DungeonFarm } from '../../domain/dungeon.ts';
 import type { LevelRange } from '../../schema/mob.ts';
 import { formatCount } from '../text/numbers.ts';
-import { formatDuration } from '../text/time.ts';
-
-/** From this many recorded runs on, a dungeon's pace is that of the quicker quarter. */
-const MANY_RUNS = 20;
 
 /** A dungeon's levels, or null when nobody knows. */
 const formatDungeonLevels = ({ low, high }: LevelRange): string | null => {
@@ -24,31 +19,4 @@ const formatUnits = (units: number): string => {
 const describeDungeon = ({ dungeon: { levels }, groupSize, killCount }: DungeonFarm): string =>
   [`${groupSize}-player dungeon`, formatDungeonLevels(levels), `${formatCount(killCount)} kills`].filter((part) => part !== null).join(' · ');
 
-/** Whose runs a dungeon's time comes from. */
-const describePaceSource = ({ pace: { recordedRuns } }: DungeonFarm): string => {
-  if (recordedRuns === 0) return 'recorded runs elsewhere';
-  return `${formatCount(recordedRuns)} recorded run${recordedRuns === 1 ? '' : 's'}${recordedRuns >= MANY_RUNS ? ' (their quicker quarter)' : ''}`;
-};
-
-/** What a run spends its time on. */
-const describeTime = ({ dungeon: { packCount }, time }: DungeonFarm, isBossRun: boolean): string => [
-  `${formatDuration(time.fighting)} fighting`,
-  `${formatDuration(time.walking)} walking${!isBossRun && packCount ? ` between packs (${formatCount(packCount)} of them)` : ''}`,
-  `${formatDuration(time.looting)} looting and rolling`,
-  `${formatDuration(time.drinking)} drinking`,
-  ...(time.opening >= 1 ? [`and ${formatDuration(time.opening)} opening chests and picking up loot`] : []),
-].join(', ');
-
-/** How a dungeon's figures come about. */
-const describeRun = (farm: DungeonFarm, { isBossRun, groupDamagePerSecond }: DungeonSettings): string => {
-  const { groupSize } = farm;
-  return [
-    `${isBossRun ? 'A boss run' : 'A full clear'} by ${groupSize} players at ${formatCount((groupDamagePerSecond * groupSize) / GROUP_SIZE)} group DPS,`,
-    `at the pace of ${describePaceSource(farm)}, waits and all: ${describeTime(farm, isBossRun)}.`,
-    'Every drop is rolled with everyone on greed (common items go round robin, coin is split),',
-    `so you get ${groupSize === GROUP_SIZE ? 'a fifth' : `a ${groupSize}th`} of all of it; bind-on-pickup items count at their vendor price.`,
-    `Up to ${INSTANCES_PER_HOUR} instances an hour. Click a boss for its whole loot table.`,
-  ].join(' ');
-};
-
-export { describeDungeon, describeRun, formatDungeonLevels, formatUnits };
+export { describeDungeon, formatDungeonLevels, formatUnits };

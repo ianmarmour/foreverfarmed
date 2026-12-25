@@ -1,7 +1,7 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { PROFESSIONS } from '../gathering/words.ts';
-import { useCategoryNames, useIcons, useMobs, usePulls } from '../providers/catalog.ts';
+import { useCategoryNames, useIcons, useMobs } from '../providers/catalog.ts';
 import { useFarms } from '../providers/farms.tsx';
 import { useNames } from '../providers/language.tsx';
 import { useMarket } from '../providers/market.tsx';
@@ -48,7 +48,6 @@ const useAddressedPanel = (): AddressedPanel | null => {
 const useSharedFiles = (): void => {
   useFarms();
   useMobs();
-  usePulls();
   useMarket();
   useNames();
   useIcons();

@@ -75,10 +75,6 @@ Scarce Herb Seeds
 1
 114
 
-A plant gives 2 to 6 herbs: 2 (11%), 3 (22%), 4 (33%), 5 (22%), 6 (11%).
-
-Ride the line and watch the minimap: a plant up within 100 yards shows there. Turn off for those at the marked spots, and ride past the spots with nothing up. That's 4 min on the line and 2 min turning off and picking a lap, fights included (5 s a plant, 3 of them to remount). About 25 s of each lap is fighting mobs, ones you ride past and ones by the spots (at 350 DPS); the route rides around their camps where that's quicker. A picked plant comes back about 5 minutes later somewhere in its part of the zone, often out of sight of this loop; each of 10 layer swaps an hour finds them all back. Grey dots are herb spots this loop leaves out. Hover a spot to see what can grow there.
-
 Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
 
 Forever Farmed is a fan project, not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and related names are trademarks of Blizzard Entertainment, Inc.

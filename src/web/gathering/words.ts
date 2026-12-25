@@ -8,12 +8,8 @@ type GatheringTab = 'herbing' | 'mining';
 interface GatheringWords {
   readonly tab: GatheringTab;
   readonly skill: string;
-  /** What grows at a spot, one and several. */
-  readonly node: string;
+  /** What grows at its spots. */
   readonly nodes: string;
-  /** What its loops pass, as the panel says it. */
-  readonly spots: string;
-  readonly gathering: string;
   /** The heading over what a loop gives. */
   readonly items: string;
   readonly item: string;
@@ -29,10 +25,7 @@ const WORDS: Readonly<Record<Profession, GatheringWords>> = {
   herbalism: {
     tab: 'herbing',
     skill: 'Herbalism',
-    node: 'plant',
     nodes: 'plants',
-    spots: 'herb spots',
-    gathering: 'picking',
     items: 'Herbs',
     item: 'Herb',
     nodesPerHour: 'Plants / Hour',
@@ -44,10 +37,7 @@ const WORDS: Readonly<Record<Profession, GatheringWords>> = {
   mining: {
     tab: 'mining',
     skill: 'Mining',
-    node: 'vein',
     nodes: 'veins',
-    spots: 'ore veins',
-    gathering: 'mining',
     items: 'Ore',
     item: 'Item',
     nodesPerHour: 'Veins / Hour',

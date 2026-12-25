@@ -1,7 +1,7 @@
 import { CatchBoundary } from '@tanstack/react-router';
 import { Money } from '../../components/money/money.tsx';
 import { Segments } from '../../components/segments/segments.tsx';
-import { describeDungeon, describeRun } from '../../dungeons/texts.ts';
+import { describeDungeon } from '../../dungeons/texts.ts';
 import { getResetKey } from '../../layout/problem/problem.tsx';
 import { useDungeons } from '../../providers/dungeons.tsx';
 import { useSettings } from '../../providers/settings.tsx';
@@ -30,7 +30,7 @@ const MissingMap = () => <p className={parts.note}>Couldn't load the map. Try ag
 
 /** Everything about a run of one dungeon: what it earns, its route on the map, its bosses, and its loot. */
 const DungeonPanel = ({ name }: DungeonPanelProps) => {
-  const { farms, context: { catalog, settings: { isBossRun }, settings } } = useDungeons();
+  const { farms, context: { catalog, settings: { isBossRun } } } = useDungeons();
   const { changeSettings } = useSettings();
   const farm = farms.find((candidate) => createSlug(candidate.name) === name);
   if (!farm) return <p className={parts.loading}>There is no dungeon with this name.</p>;
@@ -54,7 +54,6 @@ const DungeonPanel = ({ name }: DungeonPanelProps) => {
       <BossTable farm={farm} />
       <DropPools farm={farm} />
       <ObjectTables farm={farm} />
-      <p className={parts.note}>{describeRun(farm, settings)}</p>
     </>
   );
 };

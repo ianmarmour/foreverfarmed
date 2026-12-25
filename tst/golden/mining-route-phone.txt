@@ -102,8 +102,6 @@ Bauxite
 0.7
 231
 
-Ride the line and watch the minimap: a vein up within 100 yards shows there. Turn off for those at the marked spots, and ride past the spots with nothing up. That's 4 min on the line and 2 min turning off and mining a lap, fights included (2 s a swing, several swings a vein, 3 s to remount). About 12 s of each lap is fighting mobs, ones you ride past and ones by the spots (at 350 DPS); the route rides around their camps where that's quicker. A picked vein comes back about 5 minutes later somewhere in its part of the zone, often out of sight of this loop; each of 10 layer swaps an hour finds them all back. Grey dots are ore veins this loop leaves out. Many veins are in caves and mines: the route rides into them. Hover a spot to see which veins it can have.
-
 Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
 
 Forever Farmed is a fan project, not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and related names are trademarks of Blizzard Entertainment, Inc.

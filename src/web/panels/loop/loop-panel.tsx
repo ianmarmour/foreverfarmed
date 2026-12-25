@@ -2,7 +2,7 @@ import { CatchBoundary } from '@tanstack/react-router';
 import type { Profession } from '../../../schema/gathering.ts';
 import { Money } from '../../components/money/money.tsx';
 import { findAmounts } from '../../gathering/loops.ts';
-import { describeAmounts, describeLoop, describeSkill, formatAmount, formatExactLap } from '../../gathering/texts.ts';
+import { describeSkill, formatAmount, formatExactLap } from '../../gathering/texts.ts';
 import { WORDS } from '../../gathering/words.ts';
 import { describeHouse } from '../../houses/houses.ts';
 import { getResetKey } from '../../layout/problem/problem.tsx';
@@ -32,7 +32,6 @@ const LoopPanel = ({ profession, name }: LoopPanelProps) => {
   const loop = loops.find((candidate) => createSlug(candidate.name) === name);
   if (!loop) return <p className={parts.loading}>There is no loop here with your settings.</p>;
   const amounts = findAmounts(loop, index);
-  const [roll] = amounts.values();
   return (
     <>
       <PanelHead title={loop.name} details={`${describeSkill(settings)} · ${describeHouse(house)}`} />
@@ -46,8 +45,6 @@ const LoopPanel = ({ profession, name }: LoopPanelProps) => {
         <WhenReady fallback={<RoutePlaceholder />}><RouteSection loop={loop} profession={profession} /></WhenReady>
       </CatchBoundary>
       <LoopItems loop={loop} profession={profession} amounts={amounts} />
-      {roll && <p className={parts.note}>{describeAmounts(roll)}</p>}
-      <p className={parts.note}>{describeLoop(loop, settings, index.sight)}</p>
     </>
   );
 };

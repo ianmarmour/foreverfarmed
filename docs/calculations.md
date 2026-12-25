@@ -43,7 +43,7 @@ from the `nodes` step). You kill a pull one mob at a time at your DPS, the most 
 it's dead (its 1.12 melee damage a second; Forever's new mobs the typical one for their level and rank). A pull that
 would do more damage than your Character Health setting (5,000 to start) overwhelms you: that spawn point is skipped
 for the mob's safer ones, so it has fewer spawns to farm, further apart. The check never takes away a mob's gold per hour:
-with no safer spawn point they all count, and a mob that hits hard by itself counts as it is (its panel says so). At the
+with no safer spawn point they all count, and a mob that hits hard by itself counts as it is. At the
 rest, every mob that comes, elites included, is fought (its health at your DPS, 3 s to loot) and
 looted: its time always comes off the mob's kills an hour, and its loot (at this house) is counted but never lifts a
 mob's gold per hour above what it would earn with nothing else there. They respawn in about 5 minutes, so circling

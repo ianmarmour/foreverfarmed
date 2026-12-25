@@ -13,7 +13,6 @@ import classes from '../parts/parts.module.css';
 import { WhenReady } from '../parts/when-ready.tsx';
 import { WowheadLink } from '../parts/wowhead-link.tsx';
 import { LootSection } from './loot-section.tsx';
-import { PullNote } from './pull-note.tsx';
 import { SpawnMap } from './spawn-map.tsx';
 
 /** Props of {@link MobPanel}. */
@@ -34,7 +33,6 @@ const MobPanel = ({ mobId }: MobPanelProps) => {
         <Figure label="gold per hour"><Money amount={killLimit > 0 ? copperPerHour : null} /></Figure>
         <Figure label="kills per hour">{killLimit > 0 ? formatRate(killsPerHour) : <Dash />}</Figure>
       </Figures>
-      <PullNote farm={farm} />
       <CatchBoundary getResetKey={getResetKey} errorComponent={Nothing}>
         <WhenReady><SpawnMap mobId={mobId} /></WhenReady>
       </CatchBoundary>

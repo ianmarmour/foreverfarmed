@@ -6,7 +6,6 @@ import type { NodeCatalog, Profession } from '../../schema/gathering.ts';
 import type { Item } from '../../schema/item.ts';
 import type { LoopPath } from '../../schema/loop.ts';
 import type { LootPool, Mob } from '../../schema/mob.ts';
-import type { PullTable } from '../../schema/pull.ts';
 import {
   loadDungeonMap,
   loadIcons,
@@ -17,7 +16,6 @@ import {
   loadMobs,
   loadNodes,
   loadPoolFile,
-  loadPulls,
   loadTooltips,
   loadZoneMaps,
 } from '../files/data.ts';
@@ -33,7 +31,6 @@ const useItems = (): ReadonlyMap<number, Item> => use(loadItems());
 /** Every mob by ID. */
 const useMobs = (): ReadonlyMap<number, Mob> => use(loadMobTable());
 const useIcons = (): IconSheets => use(loadIcons());
-const usePulls = (): PullTable => use(loadPulls());
 /** The picture of each zone by its ID. */
 const useZoneMaps = (): ReadonlyMap<number, ZoneMap> => use(loadZoneMaps());
 
@@ -57,4 +54,4 @@ const useTooltip = (language: Language, itemId: number): readonly TooltipLine[] 
 /** The names of the item categories by key. */
 const useCategoryNames = (): ReadonlyMap<string, string> => new Map(use(loadMeta()).categories.map(({ key, label }) => [key, label]));
 
-export { useCategoryNames, useDungeonMap, useIcons, useItems, useLoopPaths, useMobs, useNodes, usePool, usePulls, useTooltip, useZoneMaps };
+export { useCategoryNames, useDungeonMap, useIcons, useItems, useLoopPaths, useMobs, useNodes, usePool, useTooltip, useZoneMaps };

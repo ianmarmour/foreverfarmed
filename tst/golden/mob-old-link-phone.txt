@@ -71,9 +71,6 @@ Winterspring (Open world) · level 54–55 · 15 spawns
 gold per hour
 228
 kills per hour
-
-About 1 s of each kill is other mobs that come too (killed and looted; they respawn in about 5 minutes).
-
 SPAWN LOCATIONS
 LOOT TABLE
 By value
