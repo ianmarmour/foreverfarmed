@@ -9,10 +9,10 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build": "tsc --noEmit && tsc -p tsconfig.build.json",
+    "build": "tsc --noEmit && tsc -p tsconfig.build.json && vite build",
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
-    "integ": "npm run web && vitest run --config tst/vitest.config.ts",
+    "integ": "npm run web && vite build && vitest run --config tst/vitest.config.ts",
     "release": "node tools/release.ts",
     "web": "tsc -p tsconfig.web.json",
     "classic": "node src/pipeline/classic.ts",
