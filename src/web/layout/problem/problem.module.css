@@ -1,0 +1,13 @@
+.problem {
+  padding: 40px;
+  text-align: center;
+  color: var(--ink2);
+}
+
+.problem button {
+  padding: 9px 20px;
+  border-radius: var(--r);
+  border: 1px solid var(--line2);
+  background: var(--panel);
+  color: var(--ink2);
+}

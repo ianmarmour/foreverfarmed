@@ -1,0 +1,60 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, #151a1e, var(--bg));
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+}
+
+.brand svg {
+  display: block;
+  height: 36px;
+  width: auto;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-left: auto;
+}
+
+/* The switches and the dropdowns are equally tall. */
+.controls > * {
+  height: 34px;
+}
+
+.controls button {
+  height: 100%;
+}
+
+.controls select {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line2);
+  border-radius: var(--r);
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .header {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .controls {
+    flex-basis: 100%;
+  }
+}
