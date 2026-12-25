@@ -1,0 +1,32 @@
+/* Every column but the name has a set width, so that the headers don't move when the data arrives. */
+.nodes,
+.lap,
+th.gold {
+  width: 150px;
+}
+
+.items {
+  width: 180px;
+}
+
+.skill {
+  width: 110px;
+}
+
+@media (max-width: 900px) {
+  .nodes,
+  .skill {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  th.gold {
+    width: 127px;
+  }
+
+  .lap,
+  .items {
+    display: none;
+  }
+}
