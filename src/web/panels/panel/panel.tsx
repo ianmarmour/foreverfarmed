@@ -10,6 +10,8 @@ interface PanelProps {
   /** How far down that visit starts, in pixels. */
   readonly scrollTop: number;
   readonly onScroll: (scrollTop: number) => void;
+  /** Whether it has room for a map beside a list. */
+  readonly isWide: boolean;
   /** The name of the view that the player came from, or null when there is no way back to one. */
   readonly backTo: string | null;
   readonly onBack: () => void;
@@ -30,7 +32,7 @@ const SHADE_TIME = 200;
 const NoScrollArea = ({ children }: NoScrollAreaProps) => children;
 
 /** The panel that slides in from the right with everything about one thing. */
-const Panel = ({ isOpen, visit, scrollTop, onScroll, backTo, onBack, onClose, children }: PanelProps) => {
+const Panel = ({ isOpen, visit, scrollTop, onScroll, isWide, backTo, onBack, onClose, children }: PanelProps) => {
   const start = useCallback((box: HTMLDivElement | null) => {
     if (!box) return;
     box.scrollTop = scrollTop;
@@ -45,7 +47,7 @@ const Panel = ({ isOpen, visit, scrollTop, onScroll, backTo, onBack, onClose, ch
       transitionProps={{ transition: SLIDE, duration: SLIDE_TIME, timingFunction: 'ease' }}
     >
       <Drawer.Overlay className={classes.shade} transitionProps={{ duration: SHADE_TIME }} />
-      <Drawer.Content classNames={{ content: classes.panel }}>
+      <Drawer.Content classNames={{ content: `${classes.panel} ${isWide ? classes.wide : ''}` }}>
         <div key={visit} ref={start} className={classes.scroller} tabIndex={-1} data-autofocus onScroll={(event) => onScroll(event.currentTarget.scrollTop)}>
           <button className={classes.close} type="button" aria-label="Close" onClick={onClose}>✕</button>
           {backTo !== null && <button className={classes.back} type="button" aria-label={`Back to ${backTo}`} title={`Back to ${backTo}`} onClick={onBack}>←</button>}
