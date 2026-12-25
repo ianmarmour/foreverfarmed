@@ -1,0 +1,20 @@
+.icon {
+  display: inline-block;
+  vertical-align: middle;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px #000a;
+  flex: none;
+  background-color: var(--panel2);
+}
+
+.frame {
+  display: inline-flex;
+  border: 1.5px solid currentColor;
+  border-radius: 6px;
+  padding: 1px;
+  line-height: 0;
+}
+
+.frame .icon {
+  border-radius: 4px;
+}
