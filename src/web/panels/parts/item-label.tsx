@@ -7,15 +7,20 @@ import classes from './item-label.module.css';
 /** Props of {@link ItemLabel}. */
 interface ItemLabelProps {
   readonly itemId: number;
+  /** A line under the name. */
+  readonly note?: string | null;
 }
 
 const ICON_SIZE = 22;
 
 /** An item's picture and its name in the color of its quality. */
-const ItemLabel = ({ itemId }: ItemLabelProps) => (
+const ItemLabel = ({ itemId, note = null }: ItemLabelProps) => (
   <span className={classes.label}>
     <ItemIcon itemId={itemId} size={ICON_SIZE} />
-    <b style={{ color: findQualityColor(useItems().get(itemId)) }}>{useNames().findItemName(itemId)}</b>
+    <span className={classes.names}>
+      <b style={{ color: findQualityColor(useItems().get(itemId)) }}>{useNames().findItemName(itemId)}</b>
+      {note !== null && <small>{note}</small>}
+    </span>
   </span>
 );
 

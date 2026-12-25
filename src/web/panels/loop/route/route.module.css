@@ -1,0 +1,178 @@
+.map {
+  position: relative;
+  margin: 8px 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  /* Not hidden, because the browser can still scroll that to reach a button. */
+  overflow: clip;
+  aspect-ratio: 1002 / 668;
+  background: var(--bg2);
+}
+
+/* The playback's height is held as well. */
+.placeholder {
+  margin-bottom: 54px;
+}
+
+.surface,
+.view,
+.lines {
+  position: absolute;
+  inset: 0;
+}
+
+.surface {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.grabbed {
+  cursor: grabbing;
+}
+
+/* What lies on the map keeps its size on the screen: it is made smaller as the map gets larger. */
+.view {
+  transform-origin: 0 0;
+  will-change: transform;
+  line-height: 0;
+}
+
+.view img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.minimap {
+  position: absolute;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.lines {
+  width: 100%;
+  height: 100%;
+}
+
+.lines polyline {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.shade {
+  stroke: #0009;
+  stroke-width: calc(5px / var(--zoom));
+}
+
+.line {
+  stroke: #f2c14e;
+  stroke-width: calc(2.2px / var(--zoom));
+}
+
+.done {
+  stroke: #0d1013;
+  stroke-opacity: 0.55;
+  stroke-width: calc(2.6px / var(--zoom));
+}
+
+.spot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: #13200f;
+  box-shadow: 0 0 0 1.5px #f2c14e, 0 1px 3px #000c;
+  transform: scale(calc(min(1, var(--zoom) / 2.5) / var(--zoom)));
+}
+
+.spot svg {
+  width: 10px;
+  height: 10px;
+  fill: #5fe08f;
+}
+
+/* The spots that the loop leaves out are small dots until the map is near. */
+.leftOut {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: #9aa3ad;
+  box-shadow: none;
+  opacity: 0.55;
+}
+
+.leftOut svg {
+  display: none;
+}
+
+.near .leftOut {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  background: #2a2f35;
+  box-shadow: 0 0 0 1px #9aa3ad;
+  opacity: 0.7;
+}
+
+.near .leftOut svg {
+  display: block;
+  width: 8px;
+  height: 8px;
+  fill: #9aa3ad;
+}
+
+.next {
+  z-index: 2;
+  box-shadow: 0 0 0 2px #3ddc84, 0 0 10px 3px #3ddc84aa;
+}
+
+.rider {
+  position: absolute;
+  z-index: 3;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  filter: drop-shadow(0 0 3px #000);
+}
+
+.rider svg {
+  width: 100%;
+  height: 100%;
+}
+
+.rider path {
+  fill: #fff;
+  stroke: #111;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+}
+
+.zoom button {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 9px;
+  border: 1px solid #0008;
+  border-radius: 6px;
+  background: #151a1edd;
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+.zoom button:hover {
+  background: #222a31;
+}

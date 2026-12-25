@@ -88,4 +88,9 @@
   .menu {
     width: calc(100vw - 48px);
   }
+
+  /* As far as the page goes. */
+  .wide {
+    width: min(360px, calc(100vw - 28px));
+  }
 }

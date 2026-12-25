@@ -5,22 +5,29 @@
   min-width: 0;
 }
 
-.label b {
+.names {
+  display: grid;
+  min-width: 0;
+}
+
+.names b {
   overflow: hidden;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.label .names small {
+  font-size: 12px;
+}
+
 /* Long names wrap beside the icon. */
 @media (max-width: 640px) {
-  .label {
-    flex-wrap: wrap;
+  .names {
+    flex: 1 1 0;
   }
 
-  .label b {
-    flex: 1 1 0;
-    min-width: 0;
+  .names b {
     overflow: visible;
     white-space: normal;
   }

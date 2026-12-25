@@ -1,0 +1,13 @@
+.items {
+  grid-template-columns: minmax(0, 1fr) 80px 96px;
+}
+
+.gold {
+  color: var(--gold2);
+}
+
+@media (max-width: 640px) {
+  .items {
+    grid-template-columns: minmax(0, 1fr) 64px 90px;
+  }
+}
