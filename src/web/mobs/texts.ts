@@ -1,10 +1,10 @@
 // What the page says about a mob.
 import { HOUR, assumeRespawnSeconds, findLockoutHours } from '../../domain/farm.ts';
 import { type PriceBook, findUsualPrice } from '../../domain/price.ts';
-import type { Mob } from '../../schema/mob.ts';
+import type { Mob, PlaceKind } from '../../schema/mob.ts';
 import { formatMoney } from '../text/money.ts';
 import type { Names } from '../text/names.ts';
-import { formatCount, formatRate } from '../text/numbers.ts';
+import { formatChance, formatCount, formatRate } from '../text/numbers.ts';
 import { formatDuration } from '../text/time.ts';
 import type { MobFarm } from './farms.ts';
 
@@ -14,6 +14,19 @@ interface Risk {
   readonly kind: 'Slow seller' | 'Price spike';
   readonly reason: string;
 }
+
+const PLACE_KINDS: Readonly<Record<PlaceKind, string>> = {
+  world: 'Open world',
+  dungeon: 'Dungeon',
+  raid: 'Raid',
+  battleground: 'Battleground',
+  town: 'Town',
+  unknown: 'Unknown location',
+};
+/** A boss that is in fewer runs than this isn't in every one. */
+const EVERY_RUN = 0.95;
+/** From this many on, the number in a run is an average. */
+const SEVERAL = 1.5;
 
 /** A mob's levels: `??` for one that shows a skull, `~` before estimated ones, and `?` when nobody knows. */
 const formatLevels = ({ levels: { low, high }, isSkullLevel, isEstimated }: Pick<Mob, 'levels' | 'isSkullLevel' | 'isEstimated'>): string => {
@@ -61,5 +74,35 @@ const describeRisks = (farm: MobFarm, book: PriceBook, { findItemName }: Names):
     .map(({ itemId, kind, reason }) => `${kind}: ${findItemName(itemId)}, ${reason}${kind === 'Slow seller' ? ` (${farm.slowSeller?.amount}% of the gold)` : ''}`)
     .join('\n');
 
-export { describePace, describeRisks, describeUnknownRespawn, formatLevels, formatRespawn, listRisks };
+/** The drops that make a mob's gold less certain, and why each does, by item ID. */
+const describeRiskyDrops = (farm: MobFarm, book: PriceBook): ReadonlyMap<number, string> => {
+  const reasons = new Map<number, string>();
+  for (const { itemId, kind, reason } of listRisks(farm, book)) {
+    const line = `${kind}: ${reason}${kind === 'Slow seller' ? `, ${farm.slowSeller?.amount}% of this mob's gold` : ''}`;
+    reasons.set(itemId, [reasons.get(itemId), line].filter(Boolean).join('\n'));
+  }
+  return reasons;
+};
+
+/** How many of a mob there are: in a run for one in a dungeon without known spawns, and everywhere for the others. */
+const describeSpawns = ({ placeKind, spawnCount, spawnsUp, isEstimated }: Mob): string => {
+  if (placeKind === 'dungeon' && (isEstimated || spawnCount === 0) && spawnsUp > 0) {
+    if (spawnsUp < EVERY_RUN) return `in ${formatChance(spawnsUp * 100)} of runs`;
+    return `${spawnsUp >= SEVERAL ? 'about ' : ''}${formatCount(spawnsUp)} a run`;
+  }
+  return spawnCount > 0 ? `${formatCount(spawnCount)} spawn${spawnCount === 1 ? '' : 's'}` : 'spawns unknown';
+};
+
+/** The line under a mob's name: where it is, its level, and what is special about it. */
+const describeMob = (mob: Mob, { findMobName }: Names): string =>
+  [
+    `${mob.place} (${PLACE_KINDS[mob.placeKind]})`,
+    `level ${formatLevels(mob)}`,
+    describeSpawns(mob),
+    mob.isFactionNpc && 'other faction only',
+    mob.isEventOnly && 'world event only',
+    findMobName(mob) !== mob.name && mob.name,
+  ].filter(Boolean).join(' · ');
+
+export { describeMob, describePace, describeRisks, describeRiskyDrops, describeUnknownRespawn, formatLevels, formatRespawn, listRisks };
 export type { Risk };

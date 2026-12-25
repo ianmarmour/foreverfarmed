@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXPECTED_HOUSES, type HouseOption, findHouse, switchHouse } from './houses.ts';
+import { EXPECTED_HOUSES, type HouseOption, describeHouse, findHouse, switchHouse } from './houses.ts';
 
 const createHouse = (key: string, region: string, ruleset: string, faction: HouseOption['faction']): HouseOption => ({ key, region, ruleset, faction });
 
@@ -25,6 +25,8 @@ describe('switchHouse', () => {
     ['nothing in a region without houses', { region: 'kr' }, undefined],
   ] as const)('leads to %s', (_, change, key) => expect(switchHouse(HOUSES, ALLIANCE, change)?.key).toBe(key));
 });
+
+it('describes a house in words', () => expect(describeHouse(createHouse('us-125', 'us', 'Roleplay PvP', 'neutral'))).toBe('US Roleplay PvP Blackwater'));
 
 it('expects twelve houses in each region', () => {
   expect(EXPECTED_HOUSES).toHaveLength(24);
