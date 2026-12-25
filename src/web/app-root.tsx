@@ -1,5 +1,6 @@
 import { HeadlessMantineProvider } from '@mantine/core';
 import { RouterProvider } from '@tanstack/react-router';
+import { DungeonsProvider } from './providers/dungeons.tsx';
 import { FarmsProvider } from './providers/farms.tsx';
 import { LanguageProvider } from './providers/language.tsx';
 import { MarketProvider } from './providers/market.tsx';
@@ -20,7 +21,9 @@ const AppRoot = ({ storage, isBeta }: AppRootProps) => (
       <LanguageProvider>
         <MarketProvider>
           <FarmsProvider>
-            <RouterProvider router={router} context={{ storage, isBeta }} />
+            <DungeonsProvider>
+              <RouterProvider router={router} context={{ storage, isBeta }} />
+            </DungeonsProvider>
           </FarmsProvider>
         </MarketProvider>
       </LanguageProvider>

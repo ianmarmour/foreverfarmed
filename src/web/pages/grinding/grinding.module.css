@@ -1,36 +1,6 @@
-.mob {
-  min-width: 240px;
-}
-
-/* One line for the name and one for the level, so that every row is as tall. */
-.mob b,
-.mob small {
-  display: block;
-  max-width: 230px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mob b {
-  font-size: 14.5px;
-  font-weight: 600;
-}
-
-.mob small {
-  color: var(--mute);
-  font-size: 11px;
-}
-
 /* Every column but the name has a set width, so that the headers don't move when the data arrives. */
 th.gold {
   width: 140px;
-}
-
-td.gold {
-  color: var(--gold2);
-  font-size: 15px;
-  font-weight: 600;
 }
 
 .warning {
@@ -50,11 +20,6 @@ td.gold {
 
 .drops {
   width: 160px;
-}
-
-.icons {
-  display: flex;
-  gap: 6px;
 }
 
 .pool {
@@ -89,16 +54,6 @@ td.pool {
 }
 
 @media (max-width: 640px) {
-  .mob {
-    min-width: 0;
-  }
-
-  /* What the other two columns and the margins leave. */
-  .mob b,
-  .mob small {
-    max-width: calc(100vw - 232px);
-  }
-
   th.gold {
     width: 127px;
   }

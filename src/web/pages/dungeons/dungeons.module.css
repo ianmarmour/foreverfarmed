@@ -1,0 +1,17 @@
+/* These rows are as tall as their icons. */
+.board {
+  --row-height: auto;
+}
+
+@media (max-width: 900px) {
+  .part {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .time,
+  .drops {
+    display: none;
+  }
+}

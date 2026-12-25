@@ -1,0 +1,46 @@
+.name {
+  min-width: 240px;
+}
+
+/* One line for the name and one for the details, so that every row is as tall. */
+.name b,
+.name small {
+  display: block;
+  max-width: 230px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name b {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.name small {
+  color: var(--mute);
+  font-size: 11px;
+}
+
+td.gold {
+  color: var(--gold2);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.icons {
+  display: flex;
+  gap: 6px;
+}
+
+@media (max-width: 640px) {
+  .name {
+    min-width: 0;
+  }
+
+  /* What the other two columns and the margins leave. */
+  .name b,
+  .name small {
+    max-width: calc(100vw - 232px);
+  }
+}
