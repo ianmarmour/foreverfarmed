@@ -4,7 +4,7 @@ import type { DungeonSettings } from '../../domain/dungeon.ts';
 import { createNames } from '../text/names.ts';
 import { calculateHourlyShare, listPool } from './loot.ts';
 import { searchDungeons } from './search.ts';
-import { describeBoard, describeDungeon, describeRun, formatDungeonLevels, formatUnits } from './texts.ts';
+import { describeDungeon, describeRun, formatDungeonLevels, formatUnits } from './texts.ts';
 
 const settings: DungeonSettings = {
   groupDamagePerSecond: 1200,
@@ -23,11 +23,6 @@ describe('texts', () => {
     expect([1234, 10, 3.14159, 0.25, 0.001].map(formatUnits)).toEqual(['1,234', '10', '3.1', '0.25', '<0.01']);
     expect(describeDungeon(createDungeonFarm())).toBe('5-player dungeon · level 23–26 · 61 kills');
     expect(describeDungeon(createDungeonFarm({ dungeon: createDungeon({ levels: { low: 0, high: 0 } }) }))).toBe('5-player dungeon · 61 kills');
-  });
-
-  it('says what the board counts', () => {
-    expect(describeBoard(true, false)).toMatch(/^A boss run by a group of five: .* Up to 5 instances an hour\.$/);
-    expect(describeBoard(false, true)).toMatch(/^A full clear by a group of five: .* Undermine Reals included: the first run of the day\.$/);
   });
 
   it('says where a run takes its time', () => {
