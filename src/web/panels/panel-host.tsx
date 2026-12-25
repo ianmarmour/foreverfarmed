@@ -1,11 +1,13 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { useDeferredValue, useMemo, useState } from 'react';
+import { PROFESSIONS } from '../gathering/words.ts';
 import { useCategoryNames, useIcons, useMobs, usePulls } from '../providers/catalog.ts';
 import { useFarms } from '../providers/farms.tsx';
 import { useNames } from '../providers/language.tsx';
 import { useMarket } from '../providers/market.tsx';
 import { DungeonPanel } from './dungeon/dungeon-panel.tsx';
 import { ItemPanel } from './item/item-panel.tsx';
+import { LoopPanel } from './loop/loop-panel.tsx';
 import { MobPanel } from './mob/mob-panel.tsx';
 import { type PanelView, readPanelView } from './panel-view.ts';
 import { Panel } from './panel/panel.tsx';
@@ -62,6 +64,7 @@ const useLast = <Value,>(value: Value | null): Value | null => {
 
 const PanelContent = ({ view }: PanelContentProps) => {
   if (view.kind === 'dungeon') return <DungeonPanel name={view.name} />;
+  if (view.kind === 'loop') return <LoopPanel profession={PROFESSIONS[view.tab]} name={view.name} />;
   return view.kind === 'mob' ? <MobPanel mobId={view.id} /> : <ItemPanel itemId={view.id} />;
 };
 
