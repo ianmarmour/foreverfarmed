@@ -1,23 +1,35 @@
-// A tiny static server for trying the site locally: node src/pipeline/serve.ts [port]
+// Serves `public/` on this computer, to try the site: `npm run serve` or `npm run serve -- <port>`.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { ROOT } from './lib/util.ts';
+import { ROOT } from './folders.ts';
 
 const PUBLIC = path.join(ROOT, 'public');
-const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp',
-};
-const port = Number(process.argv[2] ?? 8080);
+const DEFAULT_PORT = 8080;
+const TYPES: ReadonlyMap<string, string> = new Map([
+  ['.html', 'text/html; charset=utf-8'],
+  ['.js', 'text/javascript'],
+  ['.css', 'text/css'],
+  ['.json', 'application/json'],
+  ['.webp', 'image/webp'],
+]);
 
-http.createServer((req, res) => {
-  const url = new URL(req.url ?? '/', 'http://localhost');
-  const file = path.join(PUBLIC, path.normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '') || 'index.html');
-  const target = file.endsWith(path.sep) ? path.join(file, 'index.html') : file;
-  if (!target.startsWith(PUBLIC) || !fs.existsSync(target) || fs.statSync(target).isDirectory()) {
-    res.writeHead(404).end('not found');
+/** Finds the file of an address, or null when there is none. An address can't lead out of the folder. */
+const findFile = (address: string): string | null => {
+  const { pathname } = new URL(address, 'http://localhost');
+  const file = path.join(PUBLIC, path.normalize(decodeURIComponent(pathname.endsWith('/') ? `${pathname}index.html` : pathname)));
+  return file.startsWith(PUBLIC + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile() ? file : null;
+};
+
+const server = http.createServer((request, response) => {
+  const file = findFile(request.url ?? '/');
+  if (!file) {
+    response.writeHead(404).end('There is no such file.');
     return;
   }
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(target)] ?? 'application/octet-stream' });
-  fs.createReadStream(target).pipe(res);
-}).listen(port, () => console.log(`http://localhost:${port}/`));
+  response.writeHead(200, { 'Content-Type': TYPES.get(path.extname(file)) ?? 'application/octet-stream' });
+  fs.createReadStream(file).pipe(response);
+});
+
+const port = Number(process.argv[2] ?? DEFAULT_PORT);
+server.listen(port, () => console.log(`http://localhost:${port}/`));

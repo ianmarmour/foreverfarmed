@@ -1,7 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { useTestPipeline } from '../testing/server.ts';
 import { compareBuilds } from './build.ts';
 import { readClassicWorld } from './classic.ts';
-import { readWowheadRecords } from './wowhead.ts';
+import { readWowheadPages, readWowheadRecords, writeWowheadPages } from './wowhead.ts';
+
+const { stateFolder } = useTestPipeline();
+
+beforeEach(() => fs.mkdirSync(stateFolder, { recursive: true }));
 
 describe('compareBuilds', () => {
   it('orders versions by their numbers', () => {
@@ -19,6 +26,14 @@ describe('readClassicWorld', () => {
     expect(items.get(17)).toEqual({ name: 'Martin Fury', vendorPrice: 0, bindsOnPickup: false, classId: 4, subclassId: 4, quality: 6, stackSize: 1 });
     expect(fishing.get(1)?.get(6289)?.chance).toBe(0.4);
     expect([craftedItemIds.has(118), vendorItemIds.has(159)]).toEqual([true, true]);
+  });
+});
+
+describe('writeWowheadPages', () => {
+  it('writes the saved file as it is', { timeout: 30_000 }, () => {
+    const file = path.join(stateFolder, 'wowhead.json');
+    writeWowheadPages(readWowheadPages(), file);
+    expect(fs.readFileSync(file).equals(fs.readFileSync(path.resolve(import.meta.dirname, '../../../source/wowhead.json')))).toBe(true);
   });
 });
 

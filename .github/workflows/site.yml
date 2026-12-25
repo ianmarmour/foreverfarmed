@@ -45,7 +45,7 @@ jobs:
           echo "blizzard=${{ secrets.BLIZZARD_CLIENT_ID != '' && secrets.BLIZZARD_CLIENT_SECRET != '' }}" >> "$GITHUB_OUTPUT"
           echo "cloudflare=${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}" >> "$GITHUB_OUTPUT"
 
-      # The state branches are cloned and pushed by src/pipeline/state.ts, which runs plain git against origin.
+      # src/pipeline/state.ts clones and pushes the state branches with plain git.
       - name: Let git reach this repository
         run: git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf "https://github.com/"
 
