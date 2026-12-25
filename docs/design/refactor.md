@@ -16,7 +16,7 @@ Forever Farmed ranks what to farm in WoW Forever by gold per hour. It is 10,666 
 
 - **R1**: For the same inputs, every file in `public/data` is byte-identical before and after, except timestamps.
 - **R2**: Every view shows the same text at 1440 px and 390 px, and differs in at most 0.1% of pixels.
-- **R3**: Existing links and saved settings keep working, including `?beta=1`, `?h=<house>`, and the `loot-ledger` key in local storage.
+- **R3**: Existing links and saved settings keep working, including `?beta=1`, `#<house>`, and the `loot-ledger` key in local storage.
 - **R4**: Herbing, Mining, and Dungeons stay visible only to beta browsers.
 - **R5**: The source contains no `any`, `as` assertion, non-null `!`, `@ts-ignore`, `@ts-expect-error`, class, or empty `catch`.
 - **R6**: No source file exceeds 500 lines. No function exceeds 50 lines, except those listed with a reason in the lint configuration.
@@ -178,8 +178,10 @@ Unit tests cover `domain` and `schema`, including the pull, pace, and loop calcu
 
 ## Open Questions
 
-- Does the Cloudflare API token in use have permission to redeploy an earlier version?
-- What should show before the script has started? Today's page paints its header after 0.2 s at 4x CPU throttling, and the React page after 0.9 s.
+None are left. The answers to the ones from the start:
+
+- The Cloudflare API token in use may redeploy an earlier version. In a rehearsal on a Worker of its own on 2026-12-25, a build with a `meta.json` without auction houses failed the health check, and the version before was live again.
+- The wordmark is part of the HTML and shows before the script has started, after 0.2 s at 4x CPU throttling, as on the page before.
 
 ## Appendix
 

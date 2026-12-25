@@ -31,19 +31,23 @@ const answerSchema = z.object({
 
 const createDeployments = ({ accountId, token, worker }: DeploymentsOptions): Deployments => {
   const address = `https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts/${worker}/deployments`;
-  const send = async (request: RequestInit): Promise<unknown> => {
-    const response = await fetch(address, { ...request, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } });
+  const send = (request: RequestInit): Promise<Response> =>
+    fetch(address, { ...request, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } });
+  const checkAnswer = async (response: Response): Promise<void> => {
     if (!response.ok) throw new Error(`Cloudflare answered HTTP ${response.status}: ${await response.text()}`);
-    return response.json();
   };
   return {
     findLive: async () => {
-      const [live] = answerSchema.parse(await send({ method: 'GET' })).result.deployments;
+      const response = await send({ method: 'GET' });
+      // The first deployment makes the Worker.
+      if (response.status === 404) return null;
+      await checkAnswer(response);
+      const [live] = answerSchema.parse(await response.json()).result.deployments;
       return live?.versions.map(({ version_id: versionId, percentage }) => ({ versionId, percentage })) ?? null;
     },
     restore: async (versions) => {
       const shares = versions.map(({ versionId, percentage }) => ({ version_id: versionId, percentage }));
-      await send({ method: 'POST', body: JSON.stringify({ strategy: 'percentage', versions: shares }) });
+      await checkAnswer(await send({ method: 'POST', body: JSON.stringify({ strategy: 'percentage', versions: shares }) }));
     },
   };
 };
