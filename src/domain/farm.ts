@@ -108,6 +108,12 @@ const countSpawnsUp = (mob: Mob): number => (isUnique(mob.rank) ? Math.min(mob.s
 const hasLayers = (kind: PlaceKind): boolean => kind === 'world' || kind === 'town';
 
 /**
+ * Whether a mob isn't there most of the time, because it comes with an event or someone has to summon it. The fights of a
+ * dungeon or a raid bring some of its mobs out on every run, so those don't count.
+ */
+const isUsuallyAway = ({ isEventOnly, isSummoned, placeKind }: Pick<Mob, 'isEventOnly' | 'isSummoned' | 'placeKind'>): boolean => isEventOnly || (isSummoned && hasLayers(placeKind));
+
+/**
  * The most kills an hour that a mob's spawns allow. A layer swap finds that layer's mobs, but only as many as have
  * respawned in the hour since: a rare that takes 12 hours gives a swap a twelfth of a kill.
  */
@@ -201,5 +207,5 @@ const calculateFarm = (mob: Mob, context: FarmContext): Farm => {
   return mob.placeKind === 'world' && pace.killLimit > 0 ? addCompany(farm, spawnGap, context) : farm;
 };
 
-export { DEFAULT_LAYER_SWAPS, HOUR, INSTANCES_PER_HOUR, LAYER_SWAP_CHOICES, assumeRespawnSeconds, calculateFarm, findLockoutHours, learnTypicalMobs };
+export { DEFAULT_LAYER_SWAPS, HOUR, INSTANCES_PER_HOUR, LAYER_SWAP_CHOICES, assumeRespawnSeconds, calculateFarm, findLockoutHours, isUsuallyAway, learnTypicalMobs };
 export type { Company, Farm, FarmContext, FarmSettings, TypicalMobs };

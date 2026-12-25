@@ -73,6 +73,7 @@ const createMob = (changes: Partial<Mob> = {}): Mob => ({
   dropCount: 0,
   isFactionNpc: false,
   isEventOnly: false,
+  isSummoned: false,
   isNew: false,
   isSkinnable: false,
   isCoinMeasured: true,

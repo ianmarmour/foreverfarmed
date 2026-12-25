@@ -1,4 +1,5 @@
 // Lists every way to get each item: mobs, skins, plants, veins, and fishing.
+import { isUsuallyAway } from '../../../domain/farm.ts';
 import type { GatherSource, ItemSource, MobSource } from '../../../schema/item.ts';
 import type { Drop, Mob } from '../../../schema/mob.ts';
 import { type GatheringLock, readGatheringLocks } from '../../gathering-lock.ts';
@@ -47,9 +48,9 @@ const FISHING_POOL = /school|floating|wreckage|oil spill|swarm|patch of elementa
 const RAREST = 0.001;
 const POOR_PLACES: ReadonlySet<Mob['placeKind']> = new Set(['raid', 'battleground', 'town']);
 
-/** Whether a mob is a poor farm: a rare or a boss, one that only some players can fight, or one in a raid or a town. */
-const isPoorFarm = ({ rank, isFactionNpc, isEventOnly, isSkullLevel, placeKind }: Mob): boolean =>
-  (rank !== 'normal' && rank !== 'elite') || isFactionNpc || isEventOnly || isSkullLevel || POOR_PLACES.has(placeKind);
+/** Whether a mob is a poor farm: a rare or a boss, one that is seldom there or that only some players can fight, or one in a raid or a town. */
+const isPoorFarm = (mob: Mob): boolean =>
+  (mob.rank !== 'normal' && mob.rank !== 'elite') || mob.isFactionNpc || isUsuallyAway(mob) || mob.isSkullLevel || POOR_PLACES.has(mob.placeKind);
 
 const listMobSources = (mobs: readonly Mob[], loot: ReadonlyMap<number, MobLoot>): readonly FoundSource[] =>
   mobs.flatMap((mob) => {

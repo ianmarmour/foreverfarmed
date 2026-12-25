@@ -8,6 +8,7 @@ import type { RecordedMob } from '../sources/drop-tables.ts';
 import type { NorgannonNpc } from '../sources/norgannon.ts';
 import type { QuestieNpc } from '../sources/questie.ts';
 import type { WowheadRecord } from '../sources/wowhead.ts';
+import { isSummoned } from '../summoned.ts';
 import { createDamageGuess } from '../typical-damage.ts';
 import type { NewNames } from './new-names.ts';
 import { type KnownNpc, countSpawns } from './npcs.ts';
@@ -122,6 +123,7 @@ const createMobs = (sources: MobSources, loot: ReadonlyMap<number, MobLoot>): re
       // A character that helps both factions is a neutral one, such as a beast. Anyone can kill it.
       isFactionNpc: npc?.friendlyTo === 'A' || npc?.friendlyTo === 'H',
       isEventOnly: creature?.isEventOnly ?? false,
+      isSummoned: isSummoned({ creature, questie: sources.questie.get(mobId), norgannon: sources.norgannon.get(mobId) }),
       isNew: !creature && !sources.questie.has(mobId),
       isSkinnable: mobLoot.skins.length > 0,
       isSkullLevel: levels.high >= SKULL_LEVEL || (npc?.maxLevel ?? 0) >= SKULL_LEVEL,

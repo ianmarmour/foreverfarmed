@@ -25,9 +25,14 @@ describe('filterMobs', () => {
   it.each([
     ['withFaction', { isFactionNpc: true }],
     ['withEvent', { isEventOnly: true }],
+    ['withEvent', { isSummoned: true }],
   ] as const satisfies readonly (readonly [MobFilterId, Partial<Mob>])[])('hides some mobs without %s', (filter, change) => {
     const farms = [createMobFarm({ mob: createMob(change) })];
     expect(findIds([], farms)).toEqual([]);
     expect(findIds([filter], farms)).toHaveLength(1);
+  });
+
+  it('always shows a boss that its dungeon brings out', () => {
+    expect(findIds([], [createMobFarm({ mob: createMob({ placeKind: 'dungeon', isSummoned: true }) })])).toHaveLength(1);
   });
 });
