@@ -3,7 +3,7 @@ import { guessLanguage } from './languages.ts';
 import { formatMoney, listCoins } from './money.ts';
 import { formatChance, formatCount, formatRate } from './numbers.ts';
 import { createSlug, simplifyText } from './search.ts';
-import { formatAge, formatClock, formatDayAndClock, formatDuration } from './time.ts';
+import { formatAge, formatClock, formatDayAndClock, formatDuration, formatStopwatch } from './time.ts';
 
 const joinCoins = (amount: number, isGoldOnly = false): string => listCoins(amount, isGoldOnly).map(({ coin, text }) => text + coin.charAt(0)).join(' ');
 
@@ -45,6 +45,7 @@ describe('time', () => {
 
   it('picks the largest useful unit', () => {
     expect([16, 360, 5400, 45_000, 604_800].map(formatDuration)).toEqual(['16 s', '6 min', '1.5 h', '13 h', '7 days']);
+    expect([0, 62.9, 5400].map(formatStopwatch)).toEqual(['0:00', '1:02', '90:00']);
   });
 
   it('shows times in UTC', () => {

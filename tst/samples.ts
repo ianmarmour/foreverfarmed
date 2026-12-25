@@ -1,9 +1,11 @@
 // Plain examples of the data, for unit tests to change one thing at a time.
 import type { DungeonFarm } from '../src/domain/dungeon.ts';
+import type { DungeonMap, DungeonPoint } from '../src/schema/dungeon-map.ts';
 import type { Dungeon, LootableObject } from '../src/schema/dungeon.ts';
 import type { Item } from '../src/schema/item.ts';
 import type { Listing } from '../src/schema/market.ts';
 import type { Drop, LootPool, Mob } from '../src/schema/mob.ts';
+import type { Route, RoutePull } from '../src/web/dungeons/route/route.ts';
 import type { MobFarm } from '../src/web/mobs/farms.ts';
 
 const createItem = (changes: Partial<Item> = {}): Item => ({
@@ -127,14 +129,51 @@ const createDungeonFarm = ({ dungeon = createDungeon(), ...changes }: Partial<Du
   ...changes,
 });
 
+const createPoint = (east: number, south = 0, height = 0): DungeonPoint => ({ east, south, height });
+
+const createDungeonMap = (changes: Partial<DungeonMap> = {}): DungeonMap => ({
+  size: [100, 100],
+  way: [],
+  walkedYards: [],
+  pulls: [],
+  quests: [],
+  skipped: [],
+  unplaced: [],
+  partStarts: [],
+  run: { mobs: [], objectCounts: [], walkYards: null, map: null },
+  ...changes,
+});
+
+const createRoutePull = (changes: Partial<RoutePull> = {}): RoutePull =>
+  ({ at: 0, bossName: null, dots: [], text: '', quests: '', seconds: 10, copper: 100, ...changes });
+
+/** A straight way of 100 yards to the east, with a point each 10 yards, walked at 1 yard a second. */
+const createStraightRoute = (changes: Partial<Route> = {}): Route => ({
+  isFullClear: false,
+  size: [100, 100],
+  way: Array.from({ length: 11 }, (_, index) => createPoint(index * 10)),
+  walkSeconds: Array.from({ length: 11 }, (_, index) => index * 10),
+  pace: 1,
+  partStarts: [0],
+  pulls: [],
+  stops: [],
+  skipped: [],
+  hasUnplacedMobs: false,
+  ...changes,
+});
+
 export {
   createDrop,
   createDungeon,
   createDungeonFarm,
+  createDungeonMap,
   createItem,
   createListing,
   createLootPool,
   createLootableObject,
   createMob,
   createMobFarm,
+  createPoint,
+  createRoutePull,
+  createStraightRoute,
 };
