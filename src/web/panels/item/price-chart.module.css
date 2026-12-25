@@ -1,0 +1,46 @@
+.chart {
+  width: 100%;
+  height: auto;
+}
+
+.chart text {
+  fill: var(--mute);
+  font: 10.5px var(--mono);
+}
+
+.chart line {
+  stroke: var(--line);
+}
+
+.hour {
+  fill: transparent;
+}
+
+.hour:hover {
+  fill: #ffffff08;
+}
+
+.legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 4px;
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.legend i {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.legend .price {
+  background: var(--gold);
+}
+
+.legend .listed {
+  height: 8px;
+  background: var(--line2);
+}
