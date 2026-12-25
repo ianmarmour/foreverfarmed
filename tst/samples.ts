@@ -89,7 +89,7 @@ const createMobFarm = ({ mob = createMob(), ...changes }: Partial<MobFarm> = {})
   killLimit: 500,
   killsPerHour: 180,
   copperPerHour: 36_000,
-  company: { seconds: 0, copper: 0, spawnCount: 10, skippedCount: 0, worstDamage: 0 },
+  company: { seconds: 0, copper: 0, spawnCount: 10, skippedCount: 0 },
   spike: null,
   slowSeller: null,
   ...changes,

@@ -313,8 +313,6 @@ CHESTS & CRATES
 
 No chests or crates known here.
 
-A boss run by 5 players at 1,200 group DPS, at the pace of 151 recorded runs (their quicker quarter), waits and all: 7 min fighting, 5 min walking, 5 min looting and rolling, 2 min drinking. Every drop is rolled with everyone on greed (common items go round robin, coin is split), so you get a fifth of all of it; bind-on-pickup items count at their vendor price. Up to 5 instances an hour. Click a boss for its whole loot table.
-
 Prices from the Blizzard Battle.net API, refreshed every hour when Blizzard publishes. Loot data: WoW Forever client tables via wago.tools; drop counts by Forever Drop Tables contributors (CC BY-SA 4.0); herbs a pick from Efficient Games' EG Link (CC BY 4.0); QuestieDB (GPL-3.0); NorgannonDB (GPL-3.0); AllTheThings (MIT); CMaNGOS (GPL-3.0); node positions in Forever's new zones: GatherMate2_Data (kagaro, Xinhuan, Spinx, Marrtin).
 
 Forever Farmed is a fan project, not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and related names are trademarks of Blizzard Entertainment, Inc.

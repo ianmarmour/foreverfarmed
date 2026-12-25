@@ -41,8 +41,6 @@ interface Company {
   readonly spawnCount: number;
   /** Spawn points left out, because they pull more than the character can take. */
   readonly skippedCount: number;
-  /** The damage of the worst pull that is left out. */
-  readonly worstDamage: number;
 }
 
 /** What an hour of farming one mob earns. */
@@ -86,7 +84,7 @@ const RARE_RESPAWN_SECONDS = 45_000;
 /** The mobs that come along are back after about this long. */
 const COMPANY_RESPAWN_SECONDS = 300;
 const USUAL_SPAWN_GAP = 30;
-const NO_COMPANY: Company = { seconds: 0, copper: 0, spawnCount: 0, skippedCount: 0, worstDamage: 0 };
+const NO_COMPANY: Company = { seconds: 0, copper: 0, spawnCount: 0, skippedCount: 0 };
 const NO_VALUE: KillValue = { total: 0, fromAuctions: 0, topDrops: [] };
 
 /** Whether a mob is up once at a time, whichever of its spawn points it picks. */
@@ -185,7 +183,6 @@ const addCompany = (farm: Farm, spawnGap: number, context: FarmContext): Farm =>
       copper,
       spawnCount,
       skippedCount: (spawnCount || 1) - sumBy(safe, (spot) => spot.spawnCount),
-      worstDamage: Math.max(0, ...spots.filter((spot) => spot.damage > mostDamage).map((spot) => spot.damage)),
     },
   };
 };

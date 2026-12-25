@@ -61,7 +61,6 @@ describe('calculateFarm with other mobs around', () => {
     const { company, killLimit } = farm({}, {}, { spawnCount: 10, crowded: [{ spawnCount: 4, joiners: [{ mobId: 3, count: 1 }] }] });
 
     expect(company).toMatchObject({ skippedCount: 4, seconds: 0 });
-    expect(company.worstDamage).toBeGreaterThan(5000);
     expect(killLimit).toBeCloseTo(120 * 0.6);
   });
 
