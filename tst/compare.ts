@@ -1,5 +1,6 @@
 // Compares every view of two builds of the site on the same data, by text and by pixel:
-//   node tst/compare.ts <folder of the page before> <folder of the page after> [data folder] [folder for differing pictures]
+//   node tst/compare.ts <folder of the page before> <folder of the page after> [data folder] [folder for differing pictures] [views]
+// where [views] is a regular expression for the names of the views to compare.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Browser } from 'playwright-core';
@@ -19,8 +20,8 @@ const CHANNELS = 3;
 const SAME_SHADE = 8;
 const WORKERS = 3;
 
-const [before, after, data = 'public/data', pictures = 'coverage/compare'] = process.argv.slice(2);
-if (!before || !after) throw new Error('Usage: node tst/compare.ts <before> <after> [data] [pictures]');
+const [before, after, data = 'public/data', pictures = 'coverage/compare', names = ''] = process.argv.slice(2);
+if (!before || !after) throw new Error('Usage: node tst/compare.ts <before> <after> [data] [pictures] [views]');
 
 const captureView = async (browser: Browser, site: Site, screen: Screen, view: View): Promise<Look> => {
   const { page, errors, close } = await openSite(browser, site, screen, view.address, view.saved ?? {});
@@ -66,7 +67,7 @@ const compareView = async (browser: Browser, screen: Screen, view: View): Promis
 };
 
 const compareAll = async (browser: Browser): Promise<string[]> => {
-  const waiting = SCREENS.flatMap((screen) => VIEWS.map((view) => ({ screen, view })));
+  const waiting = SCREENS.flatMap((screen) => VIEWS.filter(({ name }) => new RegExp(names).test(name)).map((view) => ({ screen, view })));
   const total = waiting.length;
   const problems: string[] = [];
   const work = async (): Promise<void> => {

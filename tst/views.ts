@@ -10,7 +10,7 @@ interface View {
 }
 
 const BETA = { 'ff:beta': '1' };
-const TABLE_ROW = 'table:visible tbody tr:not(.sk)';
+const TABLE_ROW = 'table:not([aria-busy]):visible tbody tr:not(.sk)';
 
 const waitForRows = (page: Page) => page.locator(TABLE_ROW).first().waitFor();
 const waitForPanel = (page: Page) => page.getByRole('button', { name: 'Close' }).waitFor();

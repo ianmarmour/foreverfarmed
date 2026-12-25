@@ -1,0 +1,78 @@
+// What the views in views.ts don't show: how the React page reacts to a player and to problems.
+import fs from 'node:fs';
+import path from 'node:path';
+import { gzipSync } from 'node:zlib';
+import type { Browser, Page } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type OpenSite, SCREENS, type Site, launchBrowser, openSite } from './site.ts';
+
+const SITE: Site = { pages: path.resolve(import.meta.dirname, '../dist/site'), data: path.join(import.meta.dirname, 'fixture') };
+const [DESKTOP] = SCREENS;
+const MOST_SCRIPT_BYTES = 250_000;
+
+const findRows = (page: Page) => page.locator('table:not([aria-busy]) tbody tr');
+const readFirstRow = (page: Page): Promise<string> => findRows(page).first().innerText();
+const readAddress = (page: Page): string => new URL(page.url()).pathname;
+
+let browser: Browser;
+beforeAll(async () => { browser = await launchBrowser(); });
+afterAll(() => browser.close());
+
+const open = async (address: string): Promise<OpenSite> => {
+  if (!DESKTOP) throw new Error('There is no desktop screen.');
+  return openSite(browser, SITE, DESKTOP, address, {});
+};
+
+it('keeps its scripts small', () => {
+  const files = fs.readdirSync(path.join(SITE.pages, 'assets')).filter((name) => name.endsWith('.js'));
+  const bytes = files.map((name) => gzipSync(fs.readFileSync(path.join(SITE.pages, 'assets', name))).length);
+
+  expect(bytes.reduce((total, size) => total + size, 0)).toBeLessThan(MOST_SCRIPT_BYTES);
+});
+
+describe('the React page', () => {
+  it('ranks the mobs again after a change of a setting, and remembers it', async () => {
+    const { page, close } = await open('/grinding');
+    const before = await readFirstRow(page);
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByLabel('Character DPS').fill('900');
+    await expect.poll(() => readFirstRow(page)).not.toBe(before);
+    const after = await readFirstRow(page);
+    await page.reload();
+
+    expect(await readFirstRow(page)).toBe(after);
+    await close();
+  });
+
+  it('gives an open mob an address, and goes back from it', async () => {
+    const { page, close } = await open('/');
+    await findRows(page).first().click();
+    await expect.poll(() => readAddress(page)).toMatch(/^\/grinding\/mob\/\d+$/);
+    await page.goBack();
+
+    expect(readAddress(page)).toBe('/grinding');
+    await close();
+  });
+
+  it('follows an old link on the open page', async () => {
+    const { page, close } = await open('/grinding');
+    await findRows(page).first().waitFor();
+    await page.evaluate(() => { location.hash = '#us-110-mob-7441'; });
+    await expect.poll(() => page.url()).toMatch(/\/grinding\/mob\/7441$/);
+    await findRows(page).first().waitFor();
+
+    expect(await page.getByRole('button', { name: 'US', exact: true }).getAttribute('aria-pressed')).toBe('true');
+    await close();
+  });
+
+  it('names a file that is missing, and keeps the rest of the page', async () => {
+    const { page, close } = await open('/nothing.txt');
+    await page.route('**/data/loot/mobs.json', (route) => route.fulfill({ status: 503, body: 'busy' }));
+    await page.goto('http://site.test/grinding');
+
+    await page.getByText("Couldn't load loot/mobs.json (error 503).").waitFor();
+    expect(await page.getByText('Auction Data').isVisible()).toBe(true);
+    expect(await page.getByRole('button', { name: 'Horde' }).or(page.getByRole('button', { name: 'Alliance' })).first().isVisible()).toBe(true);
+    await close();
+  });
+});
