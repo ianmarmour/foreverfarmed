@@ -4,6 +4,7 @@ import { useCategoryNames, useIcons, useMobs, usePulls } from '../providers/cata
 import { useFarms } from '../providers/farms.tsx';
 import { useNames } from '../providers/language.tsx';
 import { useMarket } from '../providers/market.tsx';
+import { DungeonPanel } from './dungeon/dungeon-panel.tsx';
 import { ItemPanel } from './item/item-panel.tsx';
 import { MobPanel } from './mob/mob-panel.tsx';
 import { type PanelView, readPanelView } from './panel-view.ts';
@@ -59,7 +60,10 @@ const useLast = <Value,>(value: Value | null): Value | null => {
   return value ?? last;
 };
 
-const PanelContent = ({ view }: PanelContentProps) => (view.kind === 'mob' ? <MobPanel mobId={view.id} /> : <ItemPanel itemId={view.id} />);
+const PanelContent = ({ view }: PanelContentProps) => {
+  if (view.kind === 'dungeon') return <DungeonPanel name={view.name} />;
+  return view.kind === 'mob' ? <MobPanel mobId={view.id} /> : <ItemPanel itemId={view.id} />;
+};
 
 /** The panel of the thing that the address names. It keeps the last one while it slides out. */
 const PanelHost = () => {
@@ -76,6 +80,7 @@ const PanelHost = () => {
         visit={key}
         scrollTop={visit?.notes.scrollTop ?? 0}
         onScroll={(scrollTop) => visit?.takeNote((notes) => ({ ...notes, scrollTop }))}
+        isWide={view?.kind === 'dungeon'}
         backTo={backTo}
         onBack={() => history.back()}
         onClose={() => void navigate({ to: '/$tab', params: { tab: view?.tab ?? 'grinding' } })}

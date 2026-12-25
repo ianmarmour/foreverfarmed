@@ -79,3 +79,17 @@
   margin-top: 22px;
   font-size: 13px;
 }
+
+@media (min-width: 901px) {
+  .figureRow {
+    display: flex;
+    gap: 34px;
+    margin-top: 14px;
+  }
+
+  .figureRow .figure {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+  }
+}

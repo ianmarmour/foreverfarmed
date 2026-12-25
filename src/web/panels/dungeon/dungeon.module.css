@@ -1,0 +1,97 @@
+.run {
+  margin-top: 16px;
+}
+
+.run button {
+  min-width: 104px;
+  padding: 7px 14px;
+}
+
+.bar {
+  display: flex;
+  height: 12px;
+  margin: 6px 0 8px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--line2);
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+.objects {
+  grid-template-columns: minmax(0, 1fr) 80px 110px;
+}
+
+.bosses {
+  grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1.3fr);
+}
+
+.objects:first-child span,
+.bosses:first-child span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.name b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name small {
+  font-size: 10.5px;
+}
+
+.gold {
+  color: var(--gold2);
+}
+
+.drop {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drop > span {
+  vertical-align: middle;
+}
+
+.drop small {
+  margin-left: 6px;
+}
+
+@media (max-width: 640px) {
+  .objects {
+    grid-template-columns: minmax(0, 1fr) 64px 96px;
+  }
+
+  .bosses {
+    grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
+  }
+
+  /* Long names wrap. */
+  .name {
+    flex-wrap: wrap;
+  }
+
+  .name b {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: visible;
+    white-space: normal;
+  }
+}

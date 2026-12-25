@@ -65,6 +65,17 @@
   font-weight: 600;
 }
 
+.unfold {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+
+.unfold:hover {
+  background: var(--panel2);
+}
+
 @media (max-width: 640px) {
   .header,
   .row {

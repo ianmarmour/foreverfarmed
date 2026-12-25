@@ -10,6 +10,10 @@
   box-shadow: -24px 0 60px #0009;
 }
 
+.wide {
+  width: min(1160px, 100vw);
+}
+
 .scroller {
   position: relative;
   height: 100%;
