@@ -1,0 +1,55 @@
+import { CatchBoundary } from '@tanstack/react-router';
+import { Suspense, use } from 'react';
+import type { Faction } from '../../../schema/market.ts';
+import { type Segment, Segments } from '../../components/segments/segments.tsx';
+import { loadMeta } from '../../files/data.ts';
+import { EXPECTED_HOUSES, FACTION_NAMES, type HouseChoice, type HouseOption, findHouse, switchHouse } from '../../houses/houses.ts';
+import { useSettings } from '../../providers/settings.tsx';
+import { getResetKey } from '../problem/problem.tsx';
+
+/** Props of {@link HouseSwitches}. */
+interface HouseSwitchesProps {
+  readonly houses: readonly HouseOption[];
+}
+
+const FACTIONS: readonly Segment<Faction>[] = [
+  { value: 'alliance', label: FACTION_NAMES.alliance, color: '#8db8ff' },
+  { value: 'horde', label: FACTION_NAMES.horde, color: '#ff8a7a' },
+  { value: 'neutral', label: FACTION_NAMES.neutral, color: '#f2cd7a' },
+];
+
+const listUnique = (texts: readonly string[]): readonly string[] => [...new Set(texts)];
+
+const HouseSwitches = ({ houses }: HouseSwitchesProps) => {
+  const { settings, changeSettings } = useSettings();
+  const house = findHouse(houses, settings.houseKey);
+  if (!house) return null;
+  const nearby = houses.filter(({ region }) => region === house.region);
+  const change = (choice: Partial<HouseChoice>): void => {
+    const next = switchHouse(houses, house, choice);
+    if (next) changeSettings({ houseKey: next.key });
+  };
+  const regions = listUnique(houses.map(({ region }) => region)).map((region) => ({ value: region, label: region.toUpperCase() }));
+  const factions = FACTIONS.filter(({ value }) => nearby.some(({ faction }) => faction === value));
+  return (
+    <>
+      <Segments label="Region" segments={regions} value={house.region} onChange={(region) => change({ region })} />
+      <select aria-label="Ruleset" value={house.ruleset} onChange={(event) => change({ ruleset: event.currentTarget.value })}>
+        {listUnique(nearby.map(({ ruleset }) => ruleset)).map((ruleset) => <option key={ruleset}>{ruleset}</option>)}
+      </select>
+      <Segments label="Faction" segments={factions} value={house.faction} onChange={(faction) => change({ faction })} />
+    </>
+  );
+};
+
+const LoadedHouseSwitches = () => <HouseSwitches houses={use(loadMeta()).houses} />;
+const ExpectedHouseSwitches = () => <HouseSwitches houses={EXPECTED_HOUSES} />;
+
+/** Chooses the auction house by region, ruleset, and faction. */
+const HouseControls = () => (
+  <CatchBoundary getResetKey={getResetKey} errorComponent={ExpectedHouseSwitches}>
+    <Suspense fallback={<ExpectedHouseSwitches />}><LoadedHouseSwitches /></Suspense>
+  </CatchBoundary>
+);
+
+export { HouseControls };

@@ -1,0 +1,82 @@
+/* Lora Bold (SIL Open Font License, fonts/Lora-OFL.txt): the face closest to the wordmark lettering, for titles */
+@font-face { font-family: 'Lora'; font-style: normal; font-weight: 700; font-display: swap; src: url(../../public/fonts/lora-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lora'; font-style: normal; font-weight: 700; font-display: swap; src: url(../../public/fonts/lora-latin-ext-700-normal.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+:root {
+  --bg: #0e1113;
+  --bg2: #13171a;
+  --panel: #171c20;
+  --panel2: #1d2328;
+  --line: #262e34;
+  --line2: #36414a;
+  --ink: #e8e4da;
+  --ink2: #b7b2a5;
+  --mute: #7d8288;
+  --gold: #d9a441;
+  --gold2: #f2cd7a;
+  --silver: #c9d0d6;
+  --copper: #c98256;
+  --accent: #5cc8b8;
+  --up: #6fd59a;
+  --down: #ef7563;
+  --q-poor: #9d9d9d;
+  --q-common: #f1eee6;
+  --q-uncommon: #3fe23f;
+  --q-rare: #4b94ff;
+  --q-epic: #b867f3;
+  --q-legendary: #ff8f26;
+  --q-artifact: #e6cc80;
+  --q-heirloom: #e6cc80;
+  --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  --serif: 'Lora', 'Iowan Old Style', Georgia, serif;
+  --r: 6px;
+  --field: 36px; /* height of the inputs above the board */
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--gold2);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+img {
+  display: block;
+}
+
+main {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 22px 24px 40px;
+}
+
+@media (max-width: 900px) {
+  main {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
