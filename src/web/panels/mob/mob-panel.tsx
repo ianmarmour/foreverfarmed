@@ -5,7 +5,7 @@ import { Money } from '../../components/money/money.tsx';
 import { Nothing, getResetKey } from '../../layout/problem/problem.tsx';
 import { describeMob } from '../../mobs/texts.ts';
 import { useFarms } from '../../providers/farms.tsx';
-import { useNames } from '../../providers/language.tsx';
+import { useNames } from '../../providers/shared-data.tsx';
 import { formatRate } from '../../text/numbers.ts';
 import { Figure, Figures } from '../parts/figures.tsx';
 import { PanelHead } from '../parts/panel-head.tsx';

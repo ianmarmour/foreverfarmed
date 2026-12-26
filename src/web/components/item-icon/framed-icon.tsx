@@ -1,4 +1,4 @@
-import { useItems } from '../../providers/catalog.ts';
+import { useItems } from '../../providers/shared-data.tsx';
 import { ItemIcon } from './item-icon.tsx';
 import classes from './item-icon.module.css';
 import { findQualityColor } from './quality.ts';

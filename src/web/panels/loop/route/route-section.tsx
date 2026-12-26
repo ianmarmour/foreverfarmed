@@ -5,7 +5,7 @@ import { Playback } from '../../../components/playback/playback.tsx';
 import { type LoopMap, createLoopMap } from '../../../gathering/map/loop-map.ts';
 import { createLoopRoute } from '../../../gathering/map/route.ts';
 import { useLoopPaths, useNodes, useZoneMaps } from '../../../providers/catalog.ts';
-import { useNames } from '../../../providers/language.tsx';
+import { useNames } from '../../../providers/shared-data.tsx';
 import { useStored } from '../../../providers/store.ts';
 import { formatStopwatch } from '../../../text/time.ts';
 import { RouteView } from './route-view.tsx';

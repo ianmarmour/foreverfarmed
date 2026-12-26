@@ -65,6 +65,32 @@ describe('the page', () => {
     expect(await page.getByRole('button', { name: 'US', exact: true }).getAttribute('aria-pressed')).toBe('true');
     await close();
   });
+});
+
+describe('loading', () => {
+  it('tries again when a file fails to load', async () => {
+    const { page, close } = await open('/nothing.txt');
+    await page.route('**/data/loot/mobs.json', (route) => route.fulfill({ status: 503, body: 'busy' }), { times: 1 });
+    await page.goto('http://site.test/grinding');
+
+    await findRows(page).first().waitFor();
+    expect(await page.getByRole('alert').count()).toBe(0);
+    await close();
+  });
+
+  it('keeps the old prices on the page until the new ones are here', async () => {
+    const { page, close } = await open('/grinding');
+    const before = await readFirstRow(page);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    await page.route('**/data/h/*.json', async (route) => { await promise; await route.fallback(); });
+    await page.getByRole('button', { name: 'US', exact: true }).click();
+    await page.getByRole('button', { name: 'US', exact: true, pressed: true }).waitFor();
+
+    expect(await readFirstRow(page)).toBe(before);
+    resolve();
+    await expect.poll(() => readFirstRow(page)).not.toBe(before);
+    await close();
+  });
 
   it('names a file that is missing, and keeps the rest of the page', async () => {
     const { page, close } = await open('/nothing.txt');

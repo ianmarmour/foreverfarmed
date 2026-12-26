@@ -7,7 +7,7 @@ import { TopItems } from '../../components/board/top-items.tsx';
 import { Dash } from '../../components/dash/dash.tsx';
 import { Money } from '../../components/money/money.tsx';
 import { formatDungeonLevels } from '../../dungeons/texts.ts';
-import { useNames } from '../../providers/language.tsx';
+import { useNames } from '../../providers/shared-data.tsx';
 import { formatDuration } from '../../text/time.ts';
 import classes from './dungeons.module.css';
 

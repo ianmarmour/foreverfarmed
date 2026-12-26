@@ -9,9 +9,8 @@ import { Dash } from '../../components/dash/dash.tsx';
 import { Money } from '../../components/money/money.tsx';
 import type { MobFarm } from '../../mobs/farms.ts';
 import { describePace, describeRisks, describeUnknownRespawn, formatLevels, formatRespawn } from '../../mobs/texts.ts';
-import { useNames } from '../../providers/language.tsx';
-import { useMarket } from '../../providers/market.tsx';
 import { useSettings } from '../../providers/settings.tsx';
+import { useMarket, useNames } from '../../providers/shared-data.tsx';
 import { formatChance, formatCount } from '../../text/numbers.ts';
 import classes from './grinding.module.css';
 

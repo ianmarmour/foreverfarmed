@@ -1,5 +1,5 @@
 import { useTooltip } from '../../providers/catalog.ts';
-import { useNames } from '../../providers/language.tsx';
+import { useNames } from '../../providers/shared-data.tsx';
 import classes from './item.module.css';
 
 /** Props of {@link ItemTooltip}. */

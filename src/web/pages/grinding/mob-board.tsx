@@ -3,11 +3,9 @@ import { useMemo } from 'react';
 import { Board } from '../../components/board/board.tsx';
 import { filterMobs } from '../../mobs/filters.ts';
 import { searchMobs } from '../../mobs/search.ts';
-import { useItems } from '../../providers/catalog.ts';
 import { useFarms } from '../../providers/farms.tsx';
-import { useNames } from '../../providers/language.tsx';
-import { useMarket } from '../../providers/market.tsx';
 import { useSettings } from '../../providers/settings.tsx';
+import { useItems, useMarket, useNames } from '../../providers/shared-data.tsx';
 import { MOB_COLUMNS, MOB_SORTING, type MobEntry } from './columns.tsx';
 
 /** Props of {@link MobBoard}. */

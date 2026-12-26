@@ -1,5 +1,7 @@
-import { type ReactNode, createContext, use, useDeferredValue } from 'react';
-import { type Names, loadNames } from '../text/names.ts';
+import { usePrefetchQuery } from '@tanstack/react-query';
+import { type ReactNode, createContext, useDeferredValue } from 'react';
+import type { Language } from '../text/languages.ts';
+import { createNamesQuery } from '../text/names.ts';
 import { useFilledContext } from './context.ts';
 import { useSettings } from './settings.tsx';
 
@@ -8,14 +10,15 @@ interface LanguageProviderProps {
   readonly children: ReactNode;
 }
 
-const NamesContext = createContext<Promise<Names> | null>(null);
+const LanguageContext = createContext<Language | null>(null);
 
-/** Shares the game's names in the player's language. After a change, the old names stay until the new ones are here. */
+/** Shares the language of the game's names. After a change, the old one stays until the new names are here. */
 const LanguageProvider = ({ children }: LanguageProviderProps) => {
   const language = useDeferredValue(useSettings().settings.language);
-  return <NamesContext value={loadNames(language)}>{children}</NamesContext>;
+  usePrefetchQuery(createNamesQuery(language));
+  return <LanguageContext value={language}>{children}</LanguageContext>;
 };
 
-const useNames = (): Names => use(useFilledContext(NamesContext, 'LanguageProvider'));
+const useShownLanguage = (): Language => useFilledContext(LanguageContext, 'LanguageProvider');
 
-export { LanguageProvider, useNames };
+export { LanguageProvider, useShownLanguage };

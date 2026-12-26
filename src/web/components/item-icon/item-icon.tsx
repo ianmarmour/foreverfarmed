@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { IconSheets } from '../../../schema/catalog.ts';
-import { useIcons, useItems } from '../../providers/catalog.ts';
+import { useIcons, useItems } from '../../providers/shared-data.tsx';
 import classes from './item-icon.module.css';
 
 /** Props of {@link ItemIcon}. */

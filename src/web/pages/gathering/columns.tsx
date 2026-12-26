@@ -9,7 +9,7 @@ import { TopItems } from '../../components/board/top-items.tsx';
 import { Money } from '../../components/money/money.tsx';
 import { formatLap } from '../../gathering/texts.ts';
 import { WORDS } from '../../gathering/words.ts';
-import { useNames } from '../../providers/language.tsx';
+import { useNames } from '../../providers/shared-data.tsx';
 import { formatCount } from '../../text/numbers.ts';
 import classes from './gathering.module.css';
 

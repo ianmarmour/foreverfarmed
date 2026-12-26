@@ -3,7 +3,8 @@
 import 'zod/compile';
 import { createRoot } from 'react-dom/client';
 import { AppRoot } from './app-root.tsx';
-import { loadIcons } from './files/data.ts';
+import { createQueryClient } from './files/client.ts';
+import { iconsQuery } from './files/data.ts';
 import './global.css';
 import { followAddress, readBeta, readOldHash } from './links.ts';
 import { openStorage } from './providers/storage.ts';
@@ -21,5 +22,6 @@ window.addEventListener('hashchange', () => {
 const container = document.querySelector('#root');
 if (!container) throw new Error('The page has no #root to start in.');
 // The rows need the icons only once they show, but by then they should be here.
-void loadIcons();
-createRoot(container).render(<AppRoot storage={storage} isBeta={readBeta(storage)} />);
+const client = createQueryClient();
+client.query(iconsQuery).catch(() => null);
+createRoot(container).render(<AppRoot client={client} storage={storage} isBeta={readBeta(storage)} />);

@@ -1,11 +1,11 @@
 // What an hour of farming each mob earns on one auction house.
+import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import { type Farm, type FarmSettings, calculateFarm, learnTypicalMobs } from '../../domain/farm.ts';
 import { totalValue, valueMob } from '../../domain/loot.ts';
 import type { PriceBook } from '../../domain/price.ts';
 import type { House, HouseMarket, KillValue, ValueWarning } from '../../schema/market.ts';
 import type { Mob } from '../../schema/mob.ts';
-import { loadAllPools, loadHousePrices, loadItems, loadLootVersion, loadMeta, loadMobs, loadPulls } from '../files/data.ts';
-import { loadOnce } from '../files/load.ts';
+import { createHousePricesQuery, itemsQuery, loadAllPools, lootVersionQuery, metaQuery, mobsQuery, pullsQuery } from '../files/data.ts';
 import { EXPECTED_HOUSES, findHouse } from '../houses/houses.ts';
 
 /** An auction house and its prices. */
@@ -30,27 +30,29 @@ interface MobFarm extends Farm {
   readonly slowSeller: ValueWarning | null;
 }
 
-const loadHouse = async (houseKey: string | null): Promise<Pick<Market, 'house' | 'prices'>> => {
+const loadHouse = async (client: QueryClient, houseKey: string | null): Promise<Pick<Market, 'house' | 'prices'>> => {
   // The house is nearly always among the expected ones, so its prices load along with the list. If not, the list decides below.
   const expected = findHouse(EXPECTED_HOUSES, houseKey);
-  if (expected) loadHousePrices(expected.key).catch(() => null);
-  const { houses } = await loadMeta();
+  if (expected) client.query(createHousePricesQuery(expected.key)).catch(() => null);
+  const { houses } = await client.query(metaQuery);
   const house = findHouse(houses, houseKey);
   if (!house) throw new Error('No auction house has any data.');
-  return { house, prices: await loadHousePrices(house.key) };
+  return { house, prices: await client.query(createHousePricesQuery(house.key)) };
 };
 
-/** Loads the market of an auction house, or of the first one when there is none with that key. */
-const loadMarket = loadOnce(async (houseKey: string | null): Promise<Market> => {
-  const [{ house, prices }, items] = await Promise.all([loadHouse(houseKey), loadItems()]);
+const loadMarket = async (client: QueryClient, houseKey: string | null): Promise<Market> => {
+  const [{ house, prices }, items] = await Promise.all([loadHouse(client, houseKey), client.query(itemsQuery)]);
   return { house, prices, book: { items, listings: new Map(prices.listings.map((listing) => [listing.itemId, listing])) } };
-});
+};
+
+/** Creates the query for the market of an auction house, or of the first one when there is none with that key. */
+const createMarketQuery = (houseKey: string | null) => queryOptions({ queryKey: ['market', houseKey], queryFn: ({ client }) => loadMarket(client, houseKey) });
 
 /** What 100 kills of every mob earn. The market's file has it, unless a minimum chance leaves out some drops. */
-const findKillValues = async ({ prices, book }: Market, mobs: readonly Mob[], choice: FarmChoice): Promise<ReadonlyMap<number, KillValue>> => {
+const findKillValues = async (client: QueryClient, { prices, book }: Market, mobs: readonly Mob[], choice: FarmChoice): Promise<ReadonlyMap<number, KillValue>> => {
   const { minimumChance, includesSkinning } = choice;
-  const { hash } = await loadLootVersion();
-  const pools = minimumChance > 0 ? await loadAllPools() : null;
+  const { hash } = await client.query(lootVersionQuery);
+  const pools = minimumChance > 0 ? await loadAllPools(client) : null;
   const known = new Map(pools === null && prices.lootHash === hash ? prices.mobValues.map((value) => [value.mobId, value]) : []);
   return new Map(
     mobs.map((mob) => {
@@ -60,10 +62,15 @@ const findKillValues = async ({ prices, book }: Market, mobs: readonly Mob[], ch
   );
 };
 
-/** What an hour of farming every mob earns, the best first. It loads the mobs while the market is still on its way. */
-const calculateFarms = async (marketLoad: Promise<Market>, choice: FarmChoice): Promise<readonly MobFarm[]> => {
-  const [market, mobs, pulls, { hash }] = await Promise.all([marketLoad, loadMobs(), loadPulls(), loadLootVersion()]);
-  const killValues = await findKillValues(market, mobs, choice);
+const calculateFarms = async (client: QueryClient, houseKey: string | null, choice: FarmChoice): Promise<readonly MobFarm[]> => {
+  const [market, mobTable, pulls, { hash }] = await Promise.all([
+    client.query(createMarketQuery(houseKey)),
+    client.query(mobsQuery),
+    client.query(pullsQuery),
+    client.query(lootVersionQuery),
+  ]);
+  const mobs = [...mobTable.values()];
+  const killValues = await findKillValues(client, market, mobs, choice);
   const context = { settings: choice, typical: learnTypicalMobs(mobs), pulls, killValues };
   const { spikes, slowSellers, lootHash } = market.prices;
   const isCurrent = lootHash === hash;
@@ -76,5 +83,9 @@ const calculateFarms = async (marketLoad: Promise<Market>, choice: FarmChoice): 
     .toSorted((first, second) => second.copperPerHour - first.copperPerHour || second.value.total - first.value.total);
 };
 
-export { calculateFarms, loadMarket };
+/** Creates the query for what an hour of farming every mob earns on an auction house, the best first. */
+const createFarmsQuery = (houseKey: string | null, choice: FarmChoice) =>
+  queryOptions({ queryKey: ['farms', houseKey, choice], queryFn: ({ client }) => calculateFarms(client, houseKey, choice) });
+
+export { createFarmsQuery, createMarketQuery };
 export type { FarmChoice, Market, MobFarm };

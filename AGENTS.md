@@ -134,6 +134,14 @@ src/components/
 - Prefer TanStack Router for client-side routing when possible.
 - Prefer TanStack Table for tables when possible. It is headless, so render it with the project's component library.
 
+### Network Calls
+
+- Always make the network calls of a page through TanStack Query, which caches what they return, shares it between components, and tries again when one fails. Never call `fetch` in a component or an effect.
+- Define each query once with `queryOptions`, so that its key, its loader, and its type stay together. Everything that the result depends on goes in the key.
+- Read queries with `useSuspenseQuery` in components, and with `client.query` everywhere else.
+- Decide how long data stays fresh, how long it stays in the cache, and how often to try again in the query or in the defaults of the client, not where the data is used.
+- Read what every row of a table needs once above the table, and share it with a provider. A subscription for each row makes long tables slow.
+
 ### State Management
 
 - Prefer a composable set of context providers for shared state, with one provider per concern.

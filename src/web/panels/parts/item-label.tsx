@@ -1,7 +1,6 @@
 import { ItemIcon } from '../../components/item-icon/item-icon.tsx';
 import { findQualityColor } from '../../components/item-icon/quality.ts';
-import { useItems } from '../../providers/catalog.ts';
-import { useNames } from '../../providers/language.tsx';
+import { useItems, useNames } from '../../providers/shared-data.tsx';
 import classes from './item-label.module.css';
 
 /** Props of {@link ItemLabel}. */

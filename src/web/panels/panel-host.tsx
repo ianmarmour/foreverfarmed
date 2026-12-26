@@ -1,10 +1,8 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { PROFESSIONS } from '../gathering/words.ts';
-import { useCategoryNames, useIcons, useMobs } from '../providers/catalog.ts';
+import { useCategoryNames, useMobs } from '../providers/catalog.ts';
 import { useFarms } from '../providers/farms.tsx';
-import { useNames } from '../providers/language.tsx';
-import { useMarket } from '../providers/market.tsx';
 import { DungeonPanel } from './dungeon/dungeon-panel.tsx';
 import { ItemPanel } from './item/item-panel.tsx';
 import { LoopPanel } from './loop/loop-panel.tsx';
@@ -44,13 +42,10 @@ const useAddressedPanel = (): AddressedPanel | null => {
   }, [pathname, key, backTo, memory]);
 };
 
-/** Waits for the files that every panel shows something of, so that none opens empty. */
+/** Waits for the rest of what every panel shows something of, so that none opens empty. */
 const useSharedFiles = (): void => {
   useFarms();
   useMobs();
-  useMarket();
-  useNames();
-  useIcons();
   useCategoryNames();
 };
 

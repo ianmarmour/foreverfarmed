@@ -1,8 +1,8 @@
+import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import type { TranslatedNames } from '../../schema/catalog.ts';
 import type { Item } from '../../schema/item.ts';
 import type { Mob } from '../../schema/mob.ts';
-import { loadItems, loadTranslatedNames } from '../files/data.ts';
-import { loadOnce } from '../files/load.ts';
+import { createTranslatedNamesQuery, itemsQuery } from '../files/data.ts';
 import type { Language } from './languages.ts';
 
 /** The names of items and mobs in one language, or in English where it has none. */
@@ -18,10 +18,12 @@ const createNames = (language: Language, items: ReadonlyMap<number, Item>, trans
   findMobName: ({ id, name }) => translated?.mobs.get(id) ?? name,
 });
 
-const loadNames = loadOnce(async (language: Language): Promise<Names> => {
-  const [items, translated] = await Promise.all([loadItems(), language === 'en' ? null : loadTranslatedNames(language)]);
+const loadNames = async (client: QueryClient, language: Language): Promise<Names> => {
+  const [items, translated] = await Promise.all([client.query(itemsQuery), language === 'en' ? null : client.query(createTranslatedNamesQuery(language))]);
   return createNames(language, items, translated);
-});
+};
 
-export { createNames, loadNames };
+const createNamesQuery = (language: Language) => queryOptions({ queryKey: ['names', language], queryFn: ({ client }) => loadNames(client, language) });
+
+export { createNames, createNamesQuery };
 export type { Names };
