@@ -1,8 +1,8 @@
 import { QueryClient } from '@tanstack/react-query';
 
 /**
- * Creates the cache of what the page loads and works out. An answer stays right until the page is reloaded, so nothing goes out
- * of date by itself.
+ * Creates the cache of what the page loads and works out. Nothing goes out of date by itself. When the page loads an auction
+ * house and the site has new data by then, everything does.
  */
 const createQueryClient = (): QueryClient =>
   new QueryClient({
