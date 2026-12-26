@@ -14,6 +14,12 @@ const findRows = (page: Page) => page.locator('table:not([aria-busy]) tbody tr')
 const readFirstRow = (page: Page): Promise<string> => findRows(page).first().innerText();
 const readAddress = (page: Page): string => new URL(page.url()).pathname;
 
+/** Answers the first request for a data file with some of its fields changed. */
+const answerOnce = (page: Page, file: string, changes: object): Promise<unknown> => {
+  const content: object = JSON.parse(fs.readFileSync(path.join(SITE.data, file), 'utf8'));
+  return page.route(`**/data/${file}`, (route) => route.fulfill({ json: { ...content, ...changes } }), { times: 1 });
+};
+
 /** The choices of the menus on the page that are wider than the menu's own room for them. */
 const listCutChoices = (page: Page): Promise<string[]> =>
   page.locator('select').evaluateAll((menus: HTMLSelectElement[]) => menus.flatMap((menu) => {
@@ -101,6 +107,23 @@ describe('loading', () => {
     expect(await page.getByText('Auction Data').isVisible()).toBe(true);
     expect(await page.getByRole('button', { name: 'Horde' }).or(page.getByRole('button', { name: 'Alliance' })).first().isVisible()).toBe(true);
     await close();
+  });
+});
+
+describe('a page that was opened before the site got new data', () => {
+  it('loads everything again for another auction house', async () => {
+    const [fresh, old] = await Promise.all([open('/grinding'), open('/nothing.txt')]);
+    await answerOnce(old.page, 'meta.json', { generated: 1 });
+    await answerOnce(old.page, 'loot/version.json', { hash: 'an hour ago' });
+    await old.page.goto('http://site.test/grinding');
+    await Promise.all([fresh, old].map(({ page }) => findRows(page).first().waitFor()));
+    const before = await Promise.all([fresh, old].map(({ page }) => readFirstRow(page)));
+    await Promise.all([fresh, old].map(({ page }) => page.getByRole('button', { name: 'US', exact: true }).click()));
+    await expect.poll(() => readFirstRow(fresh.page)).not.toBe(before[0]);
+
+    await expect.poll(() => readFirstRow(old.page)).toBe(await readFirstRow(fresh.page));
+    expect(before[1]).not.toBe(before[0]);
+    await Promise.all([fresh.close(), old.close()]);
   });
 });
 

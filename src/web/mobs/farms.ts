@@ -30,18 +30,29 @@ interface MobFarm extends Farm {
   readonly slowSeller: ValueWarning | null;
 }
 
+/** Asks the site for its auction houses. When it has new data since the last time, everything that the page has is out of date. */
+const loadHouses = async (client: QueryClient): Promise<readonly House[]> => {
+  const known = client.getQueryData(metaQuery.queryKey);
+  const { generated, houses } = await client.query({ ...metaQuery, staleTime: 0 });
+  if (known && known.generated !== generated) await client.invalidateQueries({ refetchType: 'none' });
+  return houses;
+};
+
 const loadHouse = async (client: QueryClient, houseKey: string | null): Promise<Pick<Market, 'house' | 'prices'>> => {
   // The house is nearly always among the expected ones, so its prices load along with the list. If not, the list decides below.
   const expected = findHouse(EXPECTED_HOUSES, houseKey);
   if (expected) client.query(createHousePricesQuery(expected.key)).catch(() => null);
-  const { houses } = await client.query(metaQuery);
+  const houses = await loadHouses(client);
   const house = findHouse(houses, houseKey);
   if (!house) throw new Error('No auction house has any data.');
   return { house, prices: await client.query(createHousePricesQuery(house.key)) };
 };
 
 const loadMarket = async (client: QueryClient, houseKey: string | null): Promise<Market> => {
-  const [{ house, prices }, items] = await Promise.all([loadHouse(client, houseKey), client.query(itemsQuery)]);
+  // The items start to load right away, but may turn out to be out of date once the house is here.
+  client.query(itemsQuery).catch(() => null);
+  const { house, prices } = await loadHouse(client, houseKey);
+  const items = await client.query(itemsQuery);
   return { house, prices, book: { items, listings: new Map(prices.listings.map((listing) => [listing.itemId, listing])) } };
 };
 
@@ -63,12 +74,11 @@ const findKillValues = async (client: QueryClient, { prices, book }: Market, mob
 };
 
 const calculateFarms = async (client: QueryClient, houseKey: string | null, choice: FarmChoice): Promise<readonly MobFarm[]> => {
-  const [market, mobTable, pulls, { hash }] = await Promise.all([
-    client.query(createMarketQuery(houseKey)),
-    client.query(mobsQuery),
-    client.query(pullsQuery),
-    client.query(lootVersionQuery),
-  ]);
+  const loadMobs = () => Promise.all([client.query(mobsQuery), client.query(pullsQuery), client.query(lootVersionQuery)]);
+  // The same goes for these.
+  loadMobs().catch(() => null);
+  const market = await client.query(createMarketQuery(houseKey));
+  const [mobTable, pulls, { hash }] = await loadMobs();
   const mobs = [...mobTable.values()];
   const killValues = await findKillValues(client, market, mobs, choice);
   const context = { settings: choice, typical: learnTypicalMobs(mobs), pulls, killValues };

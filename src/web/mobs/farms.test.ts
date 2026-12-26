@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HouseMarket } from '../../schema/market.ts';
 import { createDrop, createItem, createListing, createLootPool, createMob } from '../../../tst/samples.ts';
 import { createQueryClient } from '../files/client.ts';
@@ -27,10 +27,12 @@ const createPrices = (changes: Partial<HouseMarket> = {}): HouseMarket => ({
   ...changes,
 });
 
+const META = { generated: 0, houses: [HOUSE], categories: [], loot: { build: '1', hash: HASH, kills: 0 } };
+
 /** A cache that has the loot tables, and the prices of the only auction house. */
 const createClient = (changes?: Partial<HouseMarket>): QueryClient => {
   const client = createQueryClient();
-  client.setQueryData(metaQuery.queryKey, { generated: 0, houses: [HOUSE], categories: [], loot: { build: '1', hash: HASH, kills: 0 } });
+  client.setQueryData(metaQuery.queryKey, META);
   client.setQueryData(lootVersionQuery.queryKey, { hash: HASH, build: '1', builtAt: 0, pools: 1, forever: { kills: 0, mobs: 0, submissions: 0, recordedUntil: 0 }, sources: [] });
   client.setQueryData(itemsQuery.queryKey, ITEMS);
   client.setQueryData(mobsQuery.queryKey, new Map(MOBS.map((mob) => [mob.id, mob])));
@@ -38,6 +40,10 @@ const createClient = (changes?: Partial<HouseMarket>): QueryClient => {
   client.setQueryData(createHousePricesQuery(HOUSE.key).queryKey, createPrices(changes));
   return client;
 };
+
+// The page asks for this file each time, and has the others.
+beforeEach(() => vi.stubGlobal('fetch', async (address: string) => (address === '/data/meta.json' ? Response.json(META) : new Response('gone', { status: 404 }))));
+afterEach(() => vi.unstubAllGlobals());
 
 describe('createFarmsQuery', () => {
   it('takes the values that came with the prices, and puts the best mob first', async () => {
@@ -65,10 +71,7 @@ describe('createFarmsQuery', () => {
 });
 
 describe('createMarketQuery', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
   it('loads the first auction house when the wanted one is gone', async () => {
-    vi.stubGlobal('fetch', async () => new Response('gone', { status: 404 }));
     const { house, book } = await createClient().query(createMarketQuery('us-125'));
 
     expect(house).toEqual(HOUSE);
