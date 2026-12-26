@@ -6,7 +6,7 @@ import { Board } from '../../components/board/board.tsx';
 import { searchLoops } from '../../gathering/loops.ts';
 import { WORDS } from '../../gathering/words.ts';
 import { useLoops } from '../../providers/gathering.tsx';
-import { useNames } from '../../providers/language.tsx';
+import { useNames } from '../../providers/shared-data.tsx';
 import { createSlug } from '../../text/search.ts';
 import { LOOP_COLUMNS, LOOP_SORTING } from './columns.tsx';
 

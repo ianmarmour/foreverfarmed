@@ -1,7 +1,7 @@
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import classes from './problem.module.css';
 
-/** What makes an error boundary try again. Nothing loads twice, so trying again takes a reload. */
+/** What makes an error boundary try again. The page keeps what failed, so trying again takes a reload. */
 const getResetKey = (): string => 'reload';
 
 /** Stands in for a part of the page that is better left out than explained. */

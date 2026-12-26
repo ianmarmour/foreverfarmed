@@ -7,7 +7,7 @@ import { WORDS } from '../../gathering/words.ts';
 import { describeHouse } from '../../houses/houses.ts';
 import { getResetKey } from '../../layout/problem/problem.tsx';
 import { useLoops } from '../../providers/gathering.tsx';
-import { useMarket } from '../../providers/market.tsx';
+import { useMarket } from '../../providers/shared-data.tsx';
 import { createSlug } from '../../text/search.ts';
 import { Figure, Figures } from '../parts/figures.tsx';
 import { PanelHead } from '../parts/panel-head.tsx';

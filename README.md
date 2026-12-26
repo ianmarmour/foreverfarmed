@@ -67,6 +67,7 @@ compares two builds of the page by text and by pixel.
 | `src/web/pages`, `layout` | the tabs with their boards and settings, and what is around them |
 | `src/web/panels` | the panel of a mob, an item, a dungeon, or a loop |
 | `src/web/dungeons/route`, `gathering/map` | the maps in the panels, which don't need React |
+| `src/web/files` | the site's data files as [TanStack Query](https://tanstack.com/query) queries, and the cache they share |
 | `src/web/providers` | the settings that a browser keeps, and the data that several parts of the page share |
 | `src/web/components` | the parts that every tab is built from |
 | `src/deploy` | deploys the site, checks it, and goes back to the version before if it doesn't work |

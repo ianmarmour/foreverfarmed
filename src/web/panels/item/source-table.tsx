@@ -4,7 +4,7 @@ import { RankBadge } from '../../components/badge/rank-badge.tsx';
 import { Dash } from '../../components/dash/dash.tsx';
 import { formatLevels } from '../../mobs/texts.ts';
 import { useMobs } from '../../providers/catalog.ts';
-import { useNames } from '../../providers/language.tsx';
+import { useNames } from '../../providers/shared-data.tsx';
 import { formatChance } from '../../text/numbers.ts';
 import { PanelTable, joinRowClasses } from '../parts/panel-table.tsx';
 import parts from '../parts/parts.module.css';

@@ -92,7 +92,7 @@ describe('the map of a loop', () => {
     await page.route('**/data/routes/4.json', (route) => route.fulfill({ status: 503, body: 'busy' }));
     await page.goto(`http://site.test${LOOP}`);
 
-    await expect.poll(() => page.getByText("Couldn't load the map. Try again in a minute.").isVisible()).toBe(true);
+    await page.getByText("Couldn't load the map. Try again in a minute.").waitFor();
     expect(await page.getByRole('dialog').getByText('Gromsblood').isVisible()).toBe(true);
     await close();
   });

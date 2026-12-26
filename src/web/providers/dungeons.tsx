@@ -1,10 +1,10 @@
-import { type ReactNode, createContext, use, useDeferredValue, useMemo } from 'react';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { type ReactNode, createContext, useDeferredValue, useMemo } from 'react';
 import type { DungeonSettings } from '../../domain/dungeon.ts';
-import { type DungeonRuns, calculateRuns } from '../dungeons/runs.ts';
-import { loadOnce } from '../files/load.ts';
+import { type DungeonRuns, createRunsQuery } from '../dungeons/runs.ts';
 import { useFilledContext } from './context.ts';
-import { useFarmLoad } from './farms.tsx';
-import { useMarketLoad } from './market.tsx';
+import { useShownFarms } from './farms.tsx';
+import { useShownHouse } from './market.tsx';
 import { useSettings } from './settings.tsx';
 
 /** Props of {@link DungeonsProvider}. */
@@ -12,11 +12,11 @@ interface DungeonsProviderProps {
   readonly children: ReactNode;
 }
 
-const DungeonsContext = createContext<(() => Promise<DungeonRuns>) | null>(null);
+const DungeonsContext = createContext<DungeonSettings | null>(null);
 
 const useDungeonChoice = (): DungeonSettings => {
   const { groupDamage, dungeonRun, opensChests, dungeonGathering, countsReals } = useSettings().settings;
-  const { includesSkinning, minimumChance } = useFarmLoad().choice;
+  const { includesSkinning, minimumChance } = useShownFarms().choice;
   return useMemo(() => ({
     groupDamagePerSecond: groupDamage,
     isBossRun: dungeonRun === 'boss',
@@ -29,15 +29,17 @@ const useDungeonChoice = (): DungeonSettings => {
   }), [groupDamage, dungeonRun, opensChests, dungeonGathering, countsReals, includesSkinning, minimumChance]);
 };
 
-/** Shares what a run of each dungeon earns with the player's settings. Its files load once something asks for them. */
-const DungeonsProvider = ({ children }: DungeonsProviderProps) => {
-  const { farms } = useFarmLoad();
-  const market = useMarketLoad();
-  const choice = useDeferredValue(useDungeonChoice());
-  const load = useMemo(() => loadOnce(() => calculateRuns(market, farms, choice)), [market, farms, choice]);
-  return <DungeonsContext value={load}>{children}</DungeonsContext>;
-};
+/** Shares the settings that the runs depend on. After a change, the old ones stay until the new runs are here. */
+const DungeonsProvider = ({ children }: DungeonsProviderProps) => (
+  <DungeonsContext value={useDeferredValue(useDungeonChoice())}>{children}</DungeonsContext>
+);
 
-const useDungeons = (): DungeonRuns => use(useFilledContext(DungeonsContext, 'DungeonsProvider')());
+/** What a run of each dungeon earns. Its files load once something asks for it. */
+const useDungeons = (): DungeonRuns => {
+  const { houseKey } = useShownHouse();
+  const { choice: farmChoice } = useShownFarms();
+  const settings = useFilledContext(DungeonsContext, 'DungeonsProvider');
+  return useSuspenseQuery(createRunsQuery({ houseKey, farmChoice, settings })).data;
+};
 
 export { DungeonsProvider, useDungeons };

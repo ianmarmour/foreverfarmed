@@ -1,6 +1,7 @@
-import { use } from 'react';
-import { loadLootVersion } from '../../files/data.ts';
-import { useMarket } from '../../providers/market.tsx';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { lootVersionQuery } from '../../files/data.ts';
+import { createMarketQuery } from '../../mobs/farms.ts';
+import { useShownHouse } from '../../providers/market.tsx';
 import { useNow } from '../../providers/now.ts';
 import { formatAge, formatClock } from '../../text/time.ts';
 import classes from './status.module.css';
@@ -25,8 +26,8 @@ const StatusTime = ({ label, time, now, title }: StatusTimeProps) => (
 
 /** Shows how fresh the prices and the loot tables are. */
 const Status = () => {
-  const { prices } = useMarket();
-  const { build, builtAt, forever } = use(loadLootVersion());
+  const { prices } = useSuspenseQuery(createMarketQuery(useShownHouse().houseKey)).data;
+  const { build, builtAt, forever } = useSuspenseQuery(lootVersionQuery).data;
   const now = useNow();
   const isStale = now - prices.time > STALE_SECONDS;
   return (

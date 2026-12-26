@@ -4,7 +4,7 @@ import type { DungeonFarm } from '../../../domain/dungeon.ts';
 import { Board } from '../../components/board/board.tsx';
 import { searchDungeons } from '../../dungeons/search.ts';
 import { useDungeons } from '../../providers/dungeons.tsx';
-import { useNames } from '../../providers/language.tsx';
+import { useNames } from '../../providers/shared-data.tsx';
 import { createSlug } from '../../text/search.ts';
 import { DUNGEON_COLUMNS, DUNGEON_SORTING } from './columns.tsx';
 import classes from './dungeons.module.css';

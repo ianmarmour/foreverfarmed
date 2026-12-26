@@ -1,9 +1,10 @@
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { CatchBoundary } from '@tanstack/react-router';
-import { Suspense, use } from 'react';
+import { Suspense } from 'react';
 import type { Faction } from '../../../schema/market.ts';
 import { Dropdown } from '../../components/dropdown/dropdown.tsx';
 import { type Segment, Segments } from '../../components/segments/segments.tsx';
-import { loadMeta } from '../../files/data.ts';
+import { metaQuery } from '../../files/data.ts';
 import { EXPECTED_HOUSES, FACTION_NAMES, type HouseChoice, type HouseOption, findHouse, switchHouse } from '../../houses/houses.ts';
 import { useSettings } from '../../providers/settings.tsx';
 import { getResetKey } from '../problem/problem.tsx';
@@ -42,7 +43,7 @@ const HouseSwitches = ({ houses }: HouseSwitchesProps) => {
   );
 };
 
-const LoadedHouseSwitches = () => <HouseSwitches houses={use(loadMeta()).houses} />;
+const LoadedHouseSwitches = () => <HouseSwitches houses={useSuspenseQuery(metaQuery).data.houses} />;
 const ExpectedHouseSwitches = () => <HouseSwitches houses={EXPECTED_HOUSES} />;
 
 /** Chooses the auction house by region, ruleset, and faction. */

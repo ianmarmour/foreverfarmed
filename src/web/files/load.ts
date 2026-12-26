@@ -1,14 +1,9 @@
+import { queryOptions } from '@tanstack/react-query';
 import type { z } from 'zod';
 
-/** Makes a loader remember what it loads, so that every caller of a key gets the same promise. */
-const loadOnce = <Content, Key = void>(load: (key: Key) => Promise<Content>): ((key: Key) => Promise<Content>) => {
-  const loads = new Map<Key, Promise<Content>>();
-  return (key) => {
-    const content = loads.get(key) ?? load(key);
-    loads.set(key, content);
-    return content;
-  };
-};
+const RETRIES = 2;
+/** Milliseconds between two tries. */
+const RETRY_DELAY = 500;
 
 /** Downloads a file of the site's data and checks that it is what the page expects. */
 const loadFile = async <Content>(path: string, schema: z.ZodType<Content>): Promise<Content> => {
@@ -19,4 +14,8 @@ const loadFile = async <Content>(path: string, schema: z.ZodType<Content>): Prom
   return data;
 };
 
-export { loadFile, loadOnce };
+/** Creates the query for a file of the site's data. Files stay in the cache, because nearly everything is worked out from them. */
+const createFileQuery = <Content>(path: string, schema: z.ZodType<Content>) =>
+  queryOptions({ queryKey: ['file', path], queryFn: () => loadFile(path, schema), gcTime: Infinity, retry: RETRIES, retryDelay: RETRY_DELAY });
+
+export { createFileQuery, loadFile };
