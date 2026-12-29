@@ -15,7 +15,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: '48 * * * *' # hourly (Blizzard updates auction data about once an hour)
+    - cron: '23 * * * *' # hourly (Blizzard publishes new auctions at about a quarter past)
 
 concurrency:
   group: site
