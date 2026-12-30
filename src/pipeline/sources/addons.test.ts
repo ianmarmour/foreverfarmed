@@ -86,14 +86,14 @@ describe('the readers of QuestieDB', () => {
 describe('readDropTables', () => {
   const folder = `${GITHUB}/valcheffnet/DropTables/main/data`;
   const bucket = { kills: 3, lootable: 2, opened: 1, items: { 2589: { drops: 1, min: 2, max: 2, qty: 2 }, 159: { drops: 1 } }, money: { copper: 90, drops: 1 } };
-  const guard = { name: 'Guard', minLevel: 57, maxLevel: 58, maps: { 1446: 3 }, from: { ann: 1, bob: 2 }, buckets: { 1: bucket, 5: { ...bucket, kills: 4 } }, skins: { skinned: 2, items: { 2318: { drops: 1, qty: 3 } } } };
+  const guard = { name: 'Guard', minLevel: 57, maxLevel: 58, maps: { 1446: 3 }, from: { ann: 1, bob: { 2: 1, 5: 2 }, cid: 0 }, buckets: { 1: bucket, 5: { ...bucket, kills: 4 } }, skins: { skinned: 2, items: { 2318: { drops: 1, qty: 3 } } } };
 
   it('reads what was recorded of each mob', async () => {
     context.pages.set(`${folder}/shared.json`, JSON.stringify({ built: 1798145252, submissions: 12, mobs: { 40: guard, 41: { maps: {}, from: {}, buckets: {} } } }));
     context.pages.set(`${folder}/quest-items.json`, JSON.stringify({ items: [735] }));
     const tables = await readDropTables(context);
     expect(tables).toMatchObject({ builtAt: 1798145252, submissions: 12, questItemIds: new Set([735]) });
-    expect(tables.mobs.get(40)).toMatchObject({ name: 'Guard', levels: [57, 58], maps: new Map([[1446, 3]]), recorders: new Set(['ann', 'bob']) });
+    expect(tables.mobs.get(40)).toMatchObject({ name: 'Guard', levels: [57, 58], maps: new Map([[1446, 3]]), recorders: new Set(['ann', 'bob', 'cid']), killsPerPlayer: 3 });
     expect(tables.mobs.get(40)?.groups[0]).toEqual({
       groupSize: 1,
       kills: 3,
@@ -103,7 +103,7 @@ describe('readDropTables', () => {
       coin: { copper: 90, drops: 1 },
     });
     expect(tables.mobs.get(40)?.skins).toEqual({ skinned: 2, items: new Map([[2318, { drops: 1, units: 3 }]]) });
-    expect(tables.mobs.get(41)).toMatchObject({ name: null, levels: null, skins: null });
+    expect(tables.mobs.get(41)).toMatchObject({ name: null, levels: null, skins: null, killsPerPlayer: null });
     expect(countRecordedKills(tables)).toEqual(new Map([[40, 7], [41, 0]]));
   });
 

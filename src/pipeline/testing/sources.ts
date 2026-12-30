@@ -52,7 +52,7 @@ const createKills = (opened: number, drops: Readonly<Record<number, readonly [dr
   ...changes,
 });
 
-const createRecordedMob = (changes: Partial<RecordedMob> = {}): RecordedMob => ({ name: null, levels: null, maps: new Map(), recorders: new Set(), groups: [], skins: null, ...changes });
+const createRecordedMob = (changes: Partial<RecordedMob> = {}): RecordedMob => ({ name: null, levels: null, maps: new Map(), recorders: new Set(), killsPerPlayer: null, groups: [], skins: null, ...changes });
 
 const createNpc = (changes: Partial<QuestieNpc> = {}): QuestieNpc => ({
   name: 'Totemic',

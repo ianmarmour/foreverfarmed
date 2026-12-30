@@ -1,6 +1,6 @@
 // Loot that players recorded in WoW Forever, from Forever Drop Tables. https://github.com/valcheffnet/DropTables
 import { z } from 'zod';
-import { sumBy } from '../../domain/statistics.ts';
+import { findMedian, sumBy } from '../../domain/statistics.ts';
 import { createTable } from '../../schema/codec.ts';
 import type { PipelineContext } from '../step.ts';
 import { type SourceFile, readCopy, readOptionalSource, readSource } from './source-file.ts';
@@ -41,6 +41,8 @@ interface RecordedMob {
   /** How many kills there were on each map, by map ID. */
   readonly maps: ReadonlyMap<number, number>;
   readonly recorders: ReadonlySet<string>;
+  /** How often a typical player killed it, or null when nobody did. */
+  readonly killsPerPlayer: number | null;
   readonly groups: readonly RecordedKills[];
   readonly skins: RecordedSkins | null;
 }
@@ -68,13 +70,21 @@ const bucketSchema = z.object({
   items: itemsSchema,
   money: z.object({ copper: z.number(), drops: z.number() }),
 });
+/** A player's kills, which are listed by the size of the group for some. */
+const playerKillsSchema = z.union([z.number(), createTable(z.number()).transform((sizes) => sumBy([...sizes.values()], (kills) => kills))]);
+
+const findKillsPerPlayer = (players: readonly number[]): number | null => {
+  const killers = players.filter((kills) => kills > 0);
+  return killers.length > 0 ? findMedian(killers) : null;
+};
+
 const mobSchema = z
   .object({
     name: z.string().optional(),
     minLevel: z.number().optional(),
     maxLevel: z.number().optional(),
     maps: createTable(z.number()),
-    from: z.record(z.string(), z.unknown()),
+    from: z.record(z.string(), playerKillsSchema),
     buckets: createTable(bucketSchema),
     skins: z.object({ skinned: z.number(), items: itemsSchema }).optional(),
   })
@@ -83,6 +93,7 @@ const mobSchema = z
     levels: minLevel && maxLevel ? [minLevel, maxLevel] : null,
     maps,
     recorders: new Set(Object.keys(from)),
+    killsPerPlayer: findKillsPerPlayer(Object.values(from)),
     groups: [...buckets].map(([groupSize, { kills, lootable, opened, items, money }]) => ({ groupSize, kills, corpses: lootable, opened, items, coin: money })),
     skins: skins ?? null,
   }));
