@@ -1,0 +1,42 @@
+# Starts the next hourly refresh. GitHub skips most scheduled runs when it is busy, so each run of the Site workflow starts this one,
+# which waits and then starts the Site workflow again.
+# The wait is the wait timer of the environment "hourly" (Settings → Environments): 50 minutes, which use no runner.
+name: Next refresh
+
+on:
+  workflow_dispatch:
+
+# Only the wait after the latest refresh counts.
+concurrency:
+  group: next-refresh
+  cancel-in-progress: true
+
+permissions:
+  actions: write # to start the Site workflow
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: hourly
+      deployment: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # Without the wait timer, the two workflows would keep starting each other without a pause.
+      - name: Check that it waited
+        run: |
+          created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at | fromdate')
+          if (( $(date +%s) - created < 40 * 60 )); then
+            echo '::error::Give the environment "hourly" a wait timer of 50 minutes (Settings → Environments).'
+            exit 1
+          fi
+
+      - name: Wait until Blizzard has published new auctions, at about a quarter past
+        run: |
+          minute=$(date +%-M)
+          if (( minute < 19 )); then sleep $(( (19 - minute) * 60 )); fi
+
+      - name: Start the refresh
+        run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main

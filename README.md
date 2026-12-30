@@ -84,6 +84,10 @@ Cloudflare serves the site from an assets-only Worker (`cloudflare.config.ts`). 
 4. `npm run deploy` deploys both and checks that visitors get the page, its script, and prices. If they don't within a minute, the version
    before is put back and the run fails.
 
+GitHub skips many scheduled runs when it is busy, so `site.yml` ends by starting `next-refresh.yml`, which waits and starts `site.yml` again
+at 19 minutes past the hour. The wait is the wait timer of the environment `hourly` (Settings → Environments → hourly → Wait timer: 50
+minutes), which GitHub only has for public repositories.
+
 `.github/workflows/ci.yml` checks every pull request and every push to `main`. It needs no secrets. `site.yml` needs these (Settings →
 Secrets and variables → Actions). Without the ones from Blizzard it deploys the saved data, and without the ones from Cloudflare it doesn't deploy:
 
