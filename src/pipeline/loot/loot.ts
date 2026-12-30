@@ -32,7 +32,7 @@ import { type LootSources, listInputs, readLootSources } from './sources.ts';
 import { translateNames } from './translations.ts';
 
 /** Raise it when a change of the rules gives other tables. They are then made again. */
-const LOOT_VERSION = 3;
+const LOOT_VERSION = 4;
 /** How many files the loot pools are split into. */
 const POOL_FILES = 64;
 const NOBODY: ReadonlySet<string> = new Set();

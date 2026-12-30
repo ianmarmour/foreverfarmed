@@ -14,6 +14,7 @@ import type { NewNames } from './new-names.ts';
 import { type KnownNpc, countSpawns } from './npcs.ts';
 import type { PlaceFinder } from './places.ts';
 import type { MobLoot } from './pools/pools.ts';
+import { isSingleMob } from './single-mobs.ts';
 
 /** What the rows are made from. */
 interface MobSources {
@@ -24,7 +25,7 @@ interface MobSources {
   readonly creatures: ReadonlyMap<number, ClassicCreature>;
   readonly recorded: ReadonlyMap<number, RecordedMob>;
   readonly pages: ReadonlyMap<number, WowheadRecord>;
-  readonly findings: Pick<Findings, 'creatures'>;
+  readonly findings: Pick<Findings, 'creatures' | 'singleTargets'>;
   readonly newNames: Pick<NewNames, 'mobs'>;
   /** The names in the files of the new dungeons. */
   readonly dungeonNames: ReadonlyMap<number, string>;
@@ -76,13 +77,15 @@ const findLevels = ({ npc, mob, page }: MobFacts): LevelRange => {
 
 /**
  * How many spawns there are, and how many are up at once. The 1.12 game says how many of its own are, and more places in
- * WoW Forever count too. For a new mob every place counts, unless it is a rare or a boss, which has one place at a time.
+ * WoW Forever count too. For a new mob every place counts, unless it is a rare or a boss, which has one place at a time, or
+ * there is only one of it.
  */
-const findSpawns = (mobId: number, { npc, creature }: MobFacts, rank: number, norgannon: MobSources['norgannon']): SpawnFacts => {
+const findSpawns = (mobId: number, { npc, creature, mob }: MobFacts, rank: number, { norgannon, findings: { singleTargets } }: MobSources): SpawnFacts => {
   const reported = REPORTED_SPAWNS.get(mobId);
   if (reported) return reported;
   const spawnCount = Math.max(creature?.spawnCount ?? 0, countSpawns(npc?.spawns));
   const respawnSeconds = creature?.respawnSeconds ?? (norgannon.get(mobId)?.respawnSeconds || null);
+  if (!creature && spawnCount > 1 && rank < RARE_ELITE && isSingleMob(mobId, { recorded: mob, singleTargets })) return { spawnCount: 1, spawnsUp: 1, respawnSeconds };
   if (!creature?.spawnsUp) return { spawnCount, spawnsUp: rank >= RARE_ELITE ? 1 : spawnCount, respawnSeconds };
   const growth = creature.spawnCount > 0 && rank < RARE_ELITE ? Math.max(1, spawnCount / creature.spawnCount) : 1;
   return { spawnCount, spawnsUp: roundTo(creature.spawnsUp * growth, 2), respawnSeconds };
@@ -106,7 +109,7 @@ const createMobs = (sources: MobSources, loot: ReadonlyMap<number, MobLoot>): re
     const levels = findLevels(facts);
     const rank = npc?.rank || creature?.rank || (page?.rank ?? 0);
     return [{
-      ...findSpawns(mobId, facts, rank, sources.norgannon),
+      ...findSpawns(mobId, facts, rank, sources),
       ...findCoin(mobLoot, creature),
       id: mobId,
       name,

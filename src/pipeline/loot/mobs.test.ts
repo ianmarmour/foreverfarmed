@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDrop } from '../../../tst/samples.ts';
 import type { Mob } from '../../schema/mob.ts';
+import type { RecordedMob } from '../sources/drop-tables.ts';
 import { createCreature, createNpc, createRecord, createRecordedMob } from '../testing/sources.ts';
 import { type MobSources, createMobs } from './mobs.ts';
 import { countSpawns, mergeNpcs } from './npcs.ts';
@@ -18,7 +19,7 @@ const createRow = (changes: Partial<MobSources> = {}, loot: Partial<MobLoot> = {
     creatures: new Map(),
     recorded: new Map(),
     pages: new Map(),
-    findings: { creatures: new Map() },
+    findings: { creatures: new Map(), singleTargets: new Set() },
     newNames: { mobs: new Map() },
     dungeonNames: new Map(),
     findPlace: () => ({ name: 'Winterspring', kind: 'world' }),
@@ -66,6 +67,23 @@ describe('the spawns of a mob', () => {
   it('adds the new places to those of the 1.12 game', () => {
     const creatures = new Map([[MOB, createCreature({ spawnCount: 2, spawnsUp: 1.5, respawnSeconds: 300, rank: 0 })]]);
     expect(createRow({ creatures })).toMatchObject({ spawnCount: 4, spawnsUp: 3, respawnSeconds: 300, isNew: false });
+  });
+
+  it('counts a new mob once when a quest asks for one of it and players killed it once', () => {
+    const createTarget = (changes: Partial<RecordedMob>, sources: Partial<MobSources> = {}) => createRow({ findings: { creatures: new Map(), singleTargets: new Set([MOB]) }, recorded: new Map([[MOB, createRecordedMob(changes)]]), ...sources });
+    expect(createTarget({ killsPerPlayer: 1 })).toMatchObject({ rank: 'normal', spawnCount: 1, spawnsUp: 1 });
+    expect(createTarget({ killsPerPlayer: 4 })).toMatchObject({ spawnCount: 4, spawnsUp: 4 });
+    expect(createTarget({ killsPerPlayer: null })).toMatchObject({ spawnCount: 4, spawnsUp: 4 });
+    expect(createTarget({ killsPerPlayer: 1 }, { findings: { creatures: new Map(), singleTargets: new Set() } })).toMatchObject({ spawnCount: 4, spawnsUp: 4 });
+  });
+
+  it('keeps the spawns that the 1.12 game has for a mob that a quest asks for one of', () => {
+    const creatures = new Map([[MOB, createCreature({ spawnCount: 4, spawnsUp: 4, rank: 0 })]]);
+    expect(createRow({ creatures, findings: { creatures: new Map(), singleTargets: new Set([MOB]) }, recorded: new Map([[MOB, createRecordedMob({ killsPerPlayer: 1 })]]) })).toMatchObject({ spawnCount: 4, spawnsUp: 4 });
+  });
+
+  it('counts a mob with the name of one creature once', () => {
+    expect(createRow({}, {}, 260419)).toMatchObject({ spawnCount: 1, spawnsUp: 1 });
   });
 
   it('trusts what players report', () => {

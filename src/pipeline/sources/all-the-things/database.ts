@@ -1,5 +1,5 @@
 // The database of AllTheThings for WoW Forever, which its authors write by hand: the creatures that only WoW Forever has and
-// where they are, who drops each item, and the items that were never put into the game. https://github.com/ATTWoWAddon/AllTheThings
+// where they are, who drops each item, what quests ask for, and the items that were never put into the game. https://github.com/ATTWoWAddon/AllTheThings
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,8 +9,9 @@ import { attempt } from '../../fallback.ts';
 import { readOptionalData, writeData } from '../../files.ts';
 import type { PipelineContext } from '../../step.ts';
 import { type GameVersion, applyDirectives } from './directives.ts';
-import { type CreatureEntry, type Findings, SCAN_VERSION, findingsSchema } from './findings.ts';
+import { type CreatureEntry, type Findings, SCAN_VERSION, findingsSchema, savedFindingsSchema } from './findings.ts';
 import { type FindingSink, scanFile } from './scanner.ts';
+import { findSingleTargets } from './single-targets.ts';
 
 /** A creature while its entries are being read. */
 interface CreatureDraft {
@@ -99,12 +100,13 @@ const scanCheckout = async (folder: string, commit: string, context: PipelineCon
   const version = await attempt(context, { task: () => Promise.resolve().then(() => readVersion(config)), consequence: 'AllTheThings is read with its usual settings', fallback: USUAL_VERSION });
   const readText = (file: string): string => applyDirectives(fs.readFileSync(file, 'utf8').replace(BYTE_ORDER_MARK, ''), version);
   const mapIds = new Map(listFiles(path.join(root, 'shared')).flatMap((file) => [...readText(file).matchAll(MAP_NAME)].map(([, name = '', id]) => [name, Number(id)] as const)));
-  const files = listFiles(path.join(root, 'forever')).filter((file) => !file.includes('/.config/') && !file.includes('/.wago/'));
+  const files = listFiles(path.join(root, 'forever')).filter((file) => !file.includes('/.config/') && !file.includes('/.wago/')).map((file) => ({ file, text: readText(file) }));
   const { creatures, creatureDrops, objectDrops, neverMade, sink } = createCollector();
-  for (const file of files) scanFile({ text: readText(file), mapIds, isNeverMade: file.includes('/.nyi/') }, sink);
+  for (const { file, text } of files) scanFile({ text, mapIds, isNeverMade: file.includes('/.nyi/') }, sink);
+  const singleTargets = findSingleTargets(files.map(({ text }) => text));
   const unmade = new Set([...neverMade].filter((itemId) => !creatureDrops.has(itemId) && !objectDrops.has(itemId)));
   context.log(`AllTheThings ${commit.slice(0, 7)} is new: ${creatures.size} creatures and ${creatureDrops.size} items with drops`);
-  return { creatures, creatureDrops, objectDrops, neverMade: unmade, fileCount: files.length, commit };
+  return { creatures, creatureDrops, objectDrops, neverMade: unmade, singleTargets, fileCount: files.length, commit };
 };
 
 /** Reads the newest version of the database, or the last one when it can't be downloaded. */
@@ -113,8 +115,8 @@ const readAllTheThings = async (context: PipelineContext): Promise<Findings> => 
   const folder = path.join(sources, 'att');
   const file = path.join(sources, 'att.json');
   const commit = await attempt<string | null>(context, { task: () => updateCheckout(folder), consequence: 'AllTheThings stays as it was', fallback: null });
-  const last = readOptionalData(file, findingsSchema);
-  if (last?.version === SCAN_VERSION && (commit === null || last.commit === commit)) return last;
+  const last = readOptionalData(file, savedFindingsSchema);
+  if (last && (commit === null || last.commit === commit)) return last;
   if (commit === null) throw new Error('There is no copy of AllTheThings yet, and it can\'t be downloaded.');
   const findings = { ...(await scanCheckout(folder, commit, context)), version: SCAN_VERSION };
   writeData(file, findingsSchema, findings);

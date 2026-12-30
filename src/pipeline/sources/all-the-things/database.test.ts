@@ -32,7 +32,7 @@ beforeEach(() => {
     'shared/maps.lua': '\uFEFFMAP.SILITHUS = 1451;\n-- #if TBC\nMAP.SILITHUS = 81;\n-- #endif',
     'forever/.config/forever.config': '{ "DataPhase": "Forever", "DataPatch": [1, 60, 1], "PreProcessorTags": ["ANYCLASSIC", ], }',
     'forever/zones/silithus.lua': 'm(MAP.SILITHUS, { \n\tn(100, {\t-- Dredge\n\t\ti(17), i(18) }),\n})',
-    'forever/zones/more.lua': 'n(100, { coord = { 1, 2, MAP.SILITHUS }, groups = { i(17) } }), o(200, { i(17) }), n(101, { i(17) })',
+    'forever/zones/more.lua': 'n(100, { coord = { 1, 2, MAP.SILITHUS }, groups = { i(17) } }), o(200, { i(17) }), n(101, { i(17) })\nobjective(1, {\t-- 0/1 Dredge slain\n\tprovider = { "n", 100 },\n})',
     'forever/.nyi/items.lua': 'i(18), i(19)',
   });
 });
@@ -46,7 +46,7 @@ describe('readAllTheThings', () => {
     expect(findings.creatures.get(100)).toEqual({ name: 'Dredge', maps: new Map([[1451, 1]]), instance: null });
     expect([...findings.creatureDrops]).toEqual([[17, [100, 101]], [18, [100]]]);
     expect([...findings.objectDrops]).toEqual([[17, [200]]]);
-    expect(findings).toMatchObject({ neverMade: new Set([19]), fileCount: 3, commit: runGit('rev-parse', 'HEAD') });
+    expect(findings).toMatchObject({ neverMade: new Set([19]), singleTargets: new Set([100]), fileCount: 3, commit: runGit('rev-parse', 'HEAD') });
   });
 
   it('reads the files again only when they changed', async () => {
@@ -55,6 +55,13 @@ describe('readAllTheThings', () => {
     expect(context.messages).toHaveLength(1);
     publish({ 'forever/zones/more.lua': 'n(102, { i(17) })' });
     expect((await readAllTheThings(context)).creatureDrops.get(17)).toEqual([102, 100]);
+    expect(context.messages).toHaveLength(2);
+  });
+
+  it('reads the files again when an older version of the site saved what they say', async () => {
+    const findings = await readAllTheThings(context);
+    fs.writeFileSync(path.join(context.stateFolder, 'src/att.json'), JSON.stringify({ npc: {}, commit: findings.commit, v: 2 }));
+    expect(await readAllTheThings(context)).toEqual(findings);
     expect(context.messages).toHaveLength(2);
   });
 
